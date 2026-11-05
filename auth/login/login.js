@@ -48,6 +48,29 @@
     say(message, text);
   }
 
+  // Password hashing (crypto.subtle) and record IDs (crypto.randomUUID) exist only in a secure context: HTTPS or localhost.
+  // Over plain HTTP they are missing, sign-in would fail with a cryptic error, so say what to fix instead.
+  function insecureReason(win) {
+    // Browsers report isSecureContext as a boolean; only an explicit false means plain HTTP.
+    if (win.isSecureContext !== false) return "";
+    return document.documentElement.lang === "ar"
+      ? "هذه الصفحة تعمل عبر اتصال غير آمن (HTTP). افتح SafePermit عبر HTTPS أو من localhost حتى يعمل تسجيل الدخول."
+      : "This page is served over an insecure connection (HTTP). Open SafePermit over HTTPS or from localhost so sign-in can work.";
+  }
+  window.SafePermitSecureContext = Object.freeze({ insecureReason });
+  const insecureNow = insecureReason(window);
+  // A workspace page opened without a sign-in sends the visitor here; say why instead of showing a bare form.
+  let redirectedReason = "";
+  try { redirectedReason = new URLSearchParams(window.location.search).get("reason") || ""; } catch (_) { /* no query string available */ }
+  if (!insecureReason(window) && redirectedReason === "sign-in-required") {
+    showMessage("info", document.documentElement.lang === "ar" ? "سجّل الدخول لفتح هذه الصفحة." : "Sign in to open that page.");
+  }
+  if (insecureNow) {
+    showMessage("error", insecureNow);
+    submitButton.disabled = true;
+    demoButtons.forEach(function (button) { button.disabled = true; });
+  }
+
   function fieldFor(input) {
     return input.closest(".auth-field");
   }
@@ -181,22 +204,32 @@
 
   // Called only after a successful demo result. The release is a visual handoff, not a security check, and the
   // wording never says "approved" or "verified".
-  function openWorkspace(route) {
+  function openWorkspace(route, requiresPasswordChange) {
     setState("success");
     submitButton.disabled = true;
     submitButton.classList.remove("is-busy");
     demoButtons.forEach(function (button) { button.disabled = true; });
-    showMessage("progress", "Demo sign-in: opening your workspace…");
+    showMessage("progress", requiresPasswordChange ? "First sign-in: change your password to continue."
+      : "Demo sign-in: opening your workspace…");
     // One-time cue for the dashboard's entrance (read and removed by shared/js/theme-init.js).
     try { sessionStorage.setItem("safePermitGateArrival", String(Date.now())); } catch (_) {}
     if (typeof scene.release === "function") scene.release(function () { navigate(route); });
     else navigate(route);
   }
 
-  function failed(reason) {
+  function failed(reason, errorMessage) {
     setBusy(false);
     setState("editing");
-    if (reason === "no-demo-role") {
+    if (errorMessage && reason !== "invalid-credentials") {
+      // Preserve a useful explanation from the local sign-in adapter.
+      showMessage("error", errorMessage);
+    } else if (reason === "invalid-credentials") {
+      showMessage("error", "Email or password is incorrect.");
+    } else if (reason === "initial-password-missing") {
+      showMessage("error", "Ask your administrator to set an initial password for this account.");
+    } else if (reason === "account-disabled") {
+      showMessage("error", "This account is inactive or blocked. Please contact your administrator.");
+    } else if (reason === "no-demo-role") {
       showMessage("info", "Demo mode: no account is checked. Use an address containing worker, supervisor, safety or admin (for example worker@demo.com), or a quick role button below.");
     } else {
       showMessage("error", "Sign-in could not be completed. Please try again.");
@@ -222,7 +255,7 @@
       return;
     }
 
-    if (!auth) {
+    if (!auth || (document.getElementById("accountOnboardingScript") && !window.SafePermitAccounts)) {
       failed("unavailable");
       return;
     }
@@ -234,10 +267,10 @@
       .then(function (result) {
         if (result && result.ok && result.route) {
           scene.setProcessing(false);
-          openWorkspace(result.route);
+          openWorkspace(result.route, result.requiresPasswordChange);
           return;
         }
-        failed(result && result.reason);
+        failed(result && result.reason, result && result.message);
       })
       .catch(function () { failed("error"); });
   });

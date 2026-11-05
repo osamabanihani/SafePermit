@@ -1,16 +1,23 @@
 /* SafePermit password setup (v13.9 "The Worksite") — FRONTEND DEMONSTRATION.
- * Same policy, messages, routes and storage as v13.7: at least 8 characters, one uppercase letter and one
- * number; the confirmation must match. On success this demo only records that setup was completed for the role
- * (safePermitPasswordReady:<role>) and opens the role dashboard, or the sign-in page when no role is given.
- * The password is never stored, sent, or passed to the scene: the worksite (reset-scene.js) receives only booleans.
+ * Created accounts replace the initial browser-local salted verifier before entering their workspace.
+ * Legacy sample setup retains its role-ready flag. Raw passwords are never stored, sent or passed to the
+ * worksite scene (reset-scene.js), which receives only validation booleans.
  *
  * Explicit states: idle → editing ⇄ invalid → submitting → success. Navigation happens once, after the scene has
  * opened the gate and completed the route (at once with reduced motion or without WebGL). */
 (function () {
   "use strict";
   const params = new URLSearchParams(location.search);
-  const role = (params.get("role") || "").toLowerCase();
-  const mode = params.get("mode") || "first";
+  let role = (params.get("role") || "").toLowerCase();
+  let mode = params.get("mode") || "first";
+  let setupAccount = null, contextError = "", workspaceDestination = "";
+  if (window.SafePermitAccounts) {
+    try {
+      const account = window.SafePermitAccounts.sessionAccount();
+      if (account?.mustChangePassword === true) { setupAccount = account; role = account.workspaceRole; mode = "first-login"; }
+    } catch (_) { contextError = "Your sign-in session is unavailable. Please sign in again."; }
+  }
+  if (mode === "first-login" && !setupAccount) contextError = "Your sign-in session is unavailable. Please sign in again.";
   const routes = { worker: "../../worker/dashboard/", supervisor: "../../supervisor/dashboard/", safety: "../../safety/dashboard/", admin: "../../admin/dashboard/" };
   const labels = { worker: "Worker", supervisor: "Supervisor", safety: "Safety Officer", admin: "Admin" };
 
@@ -42,7 +49,12 @@
   }
 
   roleLabel.textContent = labels[role] || "SafePermit User";
-  if (mode === "forgot") {
+  if (setupAccount) {
+    say(title, "Change your password before continuing");
+    say(description, "Your administrator created this account. Set your password once to open your workspace.");
+    const email = document.getElementById("resetAccountEmail");
+    if (email) { email.textContent = setupAccount.email; email.hidden = false; }
+  } else if (mode === "forgot") {
     title.textContent = "Reset your password";
     description.textContent = "Create a new password for your SafePermit account. Backend identity verification will be connected later.";
   }
@@ -147,12 +159,14 @@
   function navigate() {
     if (navigated) return;
     navigated = true;
-    location.href = routes[role] || "../login/";
+    if (workspaceDestination) location.replace(workspaceDestination);
+    else location.href = routes[role] || "../login/";
   }
 
-  form.addEventListener("submit", function (event) {
+  form.addEventListener("submit", async function (event) {
     event.preventDefault();
     if (locked()) return;
+    if (contextError) { showMessage("error", contextError); return; }
     const r = render();
     if (!r.valid) {
       setState("invalid");
@@ -173,11 +187,18 @@
     setState("submitting");
     submitButton.disabled = true;
     // Demo only: remember that setup was completed for this role. The password itself is never stored.
-    if (role) {
-      try {
+    try {
+      if (setupAccount) {
+        workspaceDestination = await window.SafePermitAccounts.completePasswordSetup(setupAccount.id, pass.value);
+      } else if (role) {
         localStorage.setItem("safePermitPasswordReady:" + role, "true");
         localStorage.setItem("safePermitCurrentRole", role);
-      } catch (_) {}
+      }
+    } catch (error) {
+      setState("editing");
+      submitButton.disabled = false;
+      showMessage("error", error.code === "PASSWORD_REUSED" ? error.message : "Unable to complete password setup. Your entries are still here. Please retry or sign in again.");
+      return;
     }
     setState("success");
     showMessage("success", "Password saved for this frontend demo.");
@@ -196,4 +217,5 @@
 
   setState("idle");
   render();
+  if (contextError) { showMessage("error", contextError); submitButton.disabled = true; }
 })();

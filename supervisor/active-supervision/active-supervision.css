@@ -212,7 +212,7 @@
 .active-summary {
   margin-top: 28px;
   display: grid;
-  grid-template-columns: repeat(4,1fr);
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
   gap: 12px;
 }
 
@@ -478,6 +478,27 @@
 .active-status--scheduled {
   background: var(--sp-info-bg);
   color: var(--sp-info);
+}
+
+/* A stopped permit and an Active one past its end time are not "work in progress"; they need a decision. */
+.active-status--stopped {
+  background: var(--sp-danger-bg);
+  color: var(--sp-danger);
+}
+
+.active-status--expired {
+  background: var(--sp-warning-bg);
+  color: var(--sp-warning);
+}
+
+.active-risk--unknown {
+  background: var(--sp-surface-raised, var(--sp-surface));
+  color: var(--sp-muted);
+  border: 1px solid var(--sp-border);
+}
+
+.active-stat--attention.is-alert strong {
+  color: var(--sp-danger);
 }
 
 .active-view-button {

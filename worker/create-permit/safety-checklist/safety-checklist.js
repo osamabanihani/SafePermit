@@ -1,4 +1,5 @@
 (function () {
+  const localStorage = window.SafePermitAccountData?.storage || window.localStorage;
   const form = document.getElementById("checklistForm");
   const items = Array.from(document.querySelectorAll(".checklist-item"));
 
@@ -134,12 +135,13 @@
     setItemVisualState(item, answer, animate);
 
     if (answer === "no") {
+      if(item.dataset.required==='true')error.textContent=document.documentElement.lang==='ar'?'هذا ضبط إلزامي غير مستوفى. سجّل السبب واحفظ المسودة؛ يلزم استيفاء الضبط قبل المتابعة. التعليق ليس موافقة استثنائية.':'This mandatory control is unmet. Record the reason and save a draft; resolve the control before continuing. A comment is not a waiver.';
       note.hidden = false;
     } else {
       note.hidden = true;
     }
 
-    if (answer) {
+    if (answer && !(answer==='no'&&item.dataset.required==='true')) {
       error.textContent = "";
     }
 
@@ -173,7 +175,7 @@
         answered += 1;
       }
 
-      if (answer === "no") {
+      if (answer === "no" && (item.dataset.required === "true" || !item.querySelector("textarea")?.value.trim())) {
         issues += 1;
       }
 
@@ -199,6 +201,16 @@
       }
     }
 
+    const ar=document.documentElement.lang==='ar';
+    const label=progressPercent.parentElement.querySelector('span');
+    label.removeAttribute('data-i18n-text');label.textContent=ar?'تمت الإجابة':'Answered';
+    let readiness=document.getElementById('checklistReadiness');
+    if(!readiness){readiness=document.createElement('p');readiness.id='checklistReadiness';readiness.setAttribute('role','status');progressRing.after(readiness);}
+    readiness.dataset.ready=String(checklistComplete&&workerConfirmation.checked);
+    readiness.textContent=issues>0?(ar?'توجد متطلبات غير مستوفاة. لا يمكن المتابعة.':'Requirements unresolved. You cannot continue.'):
+      answered<total?(ar?'أجب عن كل البنود أولًا.':'Answer every item first.'):
+      !workerConfirmation.checked?(ar?'الإجابات مكتملة؛ أكّد القائمة للمتابعة.':'Answers complete; confirm the checklist to continue.'):
+      (ar?'جاهزة للمراجعة التالية؛ لا تسمح ببدء العمل.':'Ready for the next review; work is not authorized.');
     progressBar.style.width = percent + "%";
     progressRing.style.setProperty("--progress", percent + "%");
 
@@ -252,10 +264,10 @@
       item.classList.remove("has-error");
       error.textContent = "";
 
-      if (required && !answer) {
+      if (!answer) {
         valid = false;
         item.classList.add("has-error");
-        error.textContent = translateValue("This mandatory item must be answered.");
+        error.textContent = translateValue("Answer Yes, No or Not applicable for every checklist item.");
 
         if (!firstInvalid) {
           firstInvalid = item;
@@ -354,9 +366,10 @@
 
     if (textarea) {
       textarea.addEventListener("input", function () {
+        updateProgress(false);
         const error = item.querySelector(".checklist-error");
 
-        if (textarea.value.trim() !== "") {
+        if (textarea.value.trim() !== "" && !(getAnswer(item)==='no'&&item.dataset.required==='true')) {
           error.textContent = "";
           item.classList.remove("has-error");
         }
@@ -367,6 +380,7 @@
   });
 
   workerConfirmation.addEventListener("change", function () {
+    updateProgress(false);
     if (workerConfirmation.checked) {
       confirmationError.textContent = "";
       confirmationCard.classList.add("is-confirmed");
@@ -384,6 +398,11 @@
     event.preventDefault();
     draftSave.cancel();
 
+    try{
+      if(window.SafePermitAccounts?.sessionAccount()&&!window.SafePermitAssignments.wizardReadiness().slice(0,2).every(Boolean)){
+        formMessage.className='checklist-message is-error';formMessage.textContent=document.documentElement.lang==='ar'?'راجع المعلومات الأساسية وتقييم المخاطر واحفظهما قبل المتابعة.':'Review and save valid Basic Info and Risk Assessment before continuing.';return;
+      }
+    }catch(_){draftSave.fail();return;}
     if (!validateChecklist()) {
       formMessage.className = "checklist-message is-error";
       formMessage.textContent = translateValue(
@@ -419,7 +438,7 @@
       return;
     }
 
-    if (!draft || !Array.isArray(draft.answers)) return;
+    if (!draft || !Array.isArray(draft.answers) || (window.SafePermitAssignments && !window.SafePermitAssignments.evidenceIsCurrent(draft))) return;
 
     draft.answers.forEach(function (saved) {
       const item = items.find(function (candidate) {
@@ -445,7 +464,7 @@
   loadChecklistDraft();
 
   draftSave = window.SafePermitWizardSave({form, message:formMessage, key:'safePermitDraftSafetyChecklist',
-    read:() => ({answers:collectChecklist(),confirmed:workerConfirmation.checked}), className:'checklist-message', button:saveChecklistDraft});
+    read:() => ({answers:collectChecklist(),confirmed:workerConfirmation.checked,...window.SafePermitAssignments?.evidenceContext()}), className:'checklist-message', button:saveChecklistDraft});
 
   document.addEventListener("safepermit:languagechange", function () {
     updateProgress(false);

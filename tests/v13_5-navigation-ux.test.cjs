@@ -40,11 +40,11 @@ test('updated asset versions in all role pages avoid stale old shell', () => {
     for (const html of walk(path.join(root, role))) {
       const src = fs.readFileSync(html, 'utf8');
       if (!src.includes('shared/js/shared.js')) continue;
-      assert.match(src, /shared\/js\/shared\.js\?v=13\.6\.0/);
-      if (src.includes('shared/js/motion.js')) assert.match(src, /shared\/js\/motion\.js\?v=13\.6\.0/);
+      assert.match(src, /shared\/js\/shared\.js\?v=13\.10\.0/);
+      if (src.includes('shared/js/motion.js')) assert.match(src, /shared\/js\/motion\.js\?v=13\.10\.0/);
     }
   }
-  assert.ok(read('shared/js/shared.js').includes('session-sidebar.js?v=13.6.0'));
+  assert.ok(read('shared/js/shared.js').includes('session-sidebar.js?v=13.10.0'));
 });
 function walk(folder) {
   return fs.readdirSync(folder, {withFileTypes:true}).flatMap(e => e.isDirectory() ? walk(path.join(folder,e.name)) : /\.html$/.test(e.name) ? [path.join(folder,e.name)] : []);

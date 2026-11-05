@@ -1,4 +1,5 @@
 (function () {
+  const localStorage = window.SafePermitAccountData?.storage || window.localStorage;
   const sidebar = document.getElementById("workerSidebar");
   const overlay = document.getElementById("workerOverlay");
   const sidebarOpen = document.getElementById("sidebarOpen");
@@ -53,12 +54,30 @@
       originalPermit: permit
     };
 
+    const keys=['safePermitDraftBasicInfo','safePermitDraftBasicInfo:recovery:v1','safePermitDraftRiskAssessment','safePermitDraftSafetyChecklist','safePermitCorrectionContext'];
+    let before;
     try {
-      localStorage.setItem("safePermitDraftBasicInfo", JSON.stringify(permit.basicInfo || {}));
+      before=Object.fromEntries(keys.map(key=>[key,localStorage.getItem(key)]));
+      const workingContext=JSON.parse(before.safePermitCorrectionContext||'null');
+      if(workingContext?.id===permit.id){window.location.href='../create-permit/basic-info/?mode=correction&id='+encodeURIComponent(permit.id);return;}
+      const saved=window.SafePermitAssignments?.correctionDraft(permit);
+      if(window.SafePermitAssignments?.preserveDraft)window.SafePermitAssignments.preserveDraft();
+      localStorage.removeItem('safePermitDraftBasicInfo:recovery:v1');
+      // The working copy is a draft of THIS correction, not the submitted record. The submitted record carries fields the draft never has
+      // (workerName, the original submission's draft metadata with context "new"); the Basic Info page rejects such a draft as a
+      // different workflow and locks the form behind a "Start fresh" prompt. Keep only the draft fields and stamp this correction's context.
+      const draftFields = ["permitType", "workTitle", "description", "site", "area", "startDate", "startTime", "endDate", "endTime", "supervisor", "workerCount", "assignmentId", "supervisorAccountId", "supervisorAccountCreatedAt"];
+      const draft = Object.fromEntries(Object.entries(permit.basicInfo || {}).filter(([key, value]) => draftFields.includes(key) && typeof value === "string"));
+      localStorage.setItem("safePermitDraftBasicInfo", JSON.stringify({...draft, _draftMeta: {version: 1, context: "correction:" + permit.id, savedAt: new Date().toISOString()}}));
       localStorage.setItem("safePermitDraftRiskAssessment", JSON.stringify(permit.riskAssessment || { hazards: [] }));
       localStorage.setItem("safePermitDraftSafetyChecklist", JSON.stringify(permit.safetyChecklist || { answers: [], confirmed: false }));
       localStorage.setItem("safePermitCorrectionContext", JSON.stringify(context));
+      if(saved)keys.forEach(key=>saved[key]===null?localStorage.removeItem(key):localStorage.setItem(key,saved[key]));
     } catch (error) {
+      if(before)keys.forEach(key=>{try{before[key]===null?localStorage.removeItem(key):localStorage.setItem(key,before[key]);}catch(_){}});
+      let message=document.getElementById('correctionSaveError');
+      if(!message){message=document.createElement('p');message.id='correctionSaveError';message.setAttribute('role','alert');document.getElementById('correctionAction')?.after(message);}
+      message.textContent=document.documentElement.lang==='ar'?'تعذر فتح التصحيح. تم الاحتفاظ بنسخة المسودة؛ تحقق من التخزين وأعد المحاولة.':'Could not open correction. Your draft backup was preserved; check storage and retry.';
       return;
     }
 
@@ -370,6 +389,16 @@
       return;
     }
 
+    if (status === "Cancelled") {
+      current(3, "Cancelled — not authorized for work");
+      return;
+    }
+
+    if (status === "Expired") {
+      current(3, "Expired — end time passed");
+      return;
+    }
+
     if (status === "Pending Supervisor Review") {
       current(1, "Current stage");
       return;
@@ -409,6 +438,18 @@
     }
 
     current(3, "Current stage");
+  }
+
+  // The worker cannot close a permit; they file the final report (what actually happened) and the supervisor acknowledges it.
+  function renderCompletion(permit) {
+    const completion = window.SafePermitCompletion;
+    let host = document.getElementById("workerCompletionReport");
+    if (!completion || !completion.REPORTABLE.includes(permit.status)) { if (host) host.hidden = true; return; }
+    if (!host) {
+      host = document.createElement("section"); host.id = "workerCompletionReport"; host.className = "sp-worker-next-step sp-cr";
+      (document.getElementById("workerNextStep") || document.querySelector(".details-hero")).after(host);
+    }
+    completion.mountWorker(host, permit, function () { renderPermit(); });
   }
 
   function renderPermit() {
@@ -505,6 +546,27 @@
       correctionAction.setAttribute("aria-disabled", status === "Returned for Correction" ? "false" : "true");
     }
 
+    let nextPanel=document.getElementById('workerNextStep');
+    if(!nextPanel){nextPanel=document.createElement('section');nextPanel.id='workerNextStep';nextPanel.className='sp-worker-next-step';document.querySelector('.details-hero')?.after(nextPanel);}
+    nextPanel.replaceChildren();
+    const pick=(en,ar)=>document.documentElement.lang==='ar'?ar:en;
+    const messages={
+      'Returned for Correction':[pick('Changes requested — your action is needed','مطلوب تصحيح — يلزم إجراء منك'),pick('Read the reviewer’s comments, open the correction form, review the affected steps and resubmit the same permit. Work is not authorized.','اقرأ ملاحظات المراجع، ثم افتح نموذج التصحيح وراجع الخطوات المتأثرة وأعد إرسال التصريح نفسه. لا يسمح ببدء العمل.')],
+      Approved:[pick('Final approval complete — awaiting activation','اكتمل الاعتماد النهائي — بانتظار التفعيل'),pick('Admin must activate this permit separately after checking current conditions. It will appear in Active work after activation. Do not start yet.','يلزم أن يفعّل الأدمن هذا التصريح بشكل مستقل بعد التحقق من الظروف الحالية. سيظهر في العمل النشط بعد التفعيل. لا تبدأ الآن.')],
+      Rejected:[pick('Permit rejected','تم رفض التصريح'),pick('This request is closed to correction. Read the reason and contact your supervisor about the next task. It is not a stopped active permit.','هذا الطلب ليس معادًا للتصحيح. اقرأ السبب وراجع المشرف بشأن الخطوة التالية. لا يُصنّف كعمل نشط تم إيقافه.')],
+      Stopped:[pick('Work stopped','تم إيقاف العمل'),pick('Do not resume until the controlled review and activation requirements are complete.','لا تستأنف العمل قبل اكتمال المراجعة وإجراءات التفعيل المطلوبة.')],
+      Expired:[pick('Permit expired','انتهى التصريح'),pick('The scheduled end time passed, so this permit can no longer be used for work. If the work is not finished, ask your supervisor for a new task or permit.','انتهى الوقت المحدد، فلا يمكن استخدام هذا التصريح للعمل. إذا لم ينته العمل فاطلب من المشرف مهمة أو تصريحًا جديدًا.')],
+      Cancelled:[pick('Permit cancelled','تم إلغاء التصريح'),pick('Admin cancelled this permit. It cannot be activated or used for work. Contact your supervisor if the work is still needed.','ألغى الأدمن هذا التصريح. لا يمكن تفعيله ولا استعماله للعمل. راجع المشرف إذا كان العمل ما زال مطلوبًا.')]
+    };
+    nextPanel.hidden=!messages[status];
+    if(messages[status]){
+      const title=document.createElement('h2'),description=document.createElement('p');title.textContent=messages[status][0];description.textContent=messages[status][1];nextPanel.append(title,description);
+      const decision=['admin','safety','supervisor'].map(role=>submitted[role+'Decision']).find(d=>d?.newStatus===status);
+      if(decision){const author=document.createElement('p'),comment=document.createElement('blockquote');author.textContent=pick('Reviewer: ','المراجع: ')+(decision.reviewer||decision.reviewerName||'—');comment.textContent=decision.comment||pick('No comment recorded.','لم تُسجّل ملاحظة.');nextPanel.append(author,comment);}
+      if(status==='Cancelled'&&submitted.cancelReason){const why=document.createElement('p');why.textContent=pick('Reason: ','السبب: ')+submitted.cancelReason;nextPanel.append(why);}
+      if(status==='Returned for Correction'&&correctionAction){correctionAction.removeAttribute('data-i18n-text');correctionAction.textContent=pick('Open correction form','فتح نموذج التصحيح');correctionAction.classList.add('sp-btn','sp-btn--primary');nextPanel.append(correctionAction);}
+    }
+    if(stored)renderCompletion(submitted);
     const submittedText = formatTimestamp(submitted.resubmittedAt || submitted.submittedAt);
 
     document.getElementById("infoSubmitted").textContent =

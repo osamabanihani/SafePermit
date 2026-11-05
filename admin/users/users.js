@@ -28,6 +28,7 @@
   const userModalTitle = document.getElementById("userModalTitle");
   const userForm = document.getElementById("userForm");
 
+  let editingAccountSnapshot = null;
   const editingUserId = document.getElementById("editingUserId");
   const fullName = document.getElementById("fullName");
   const employeeId = document.getElementById("employeeId");
@@ -37,6 +38,10 @@
   const userDepartment = document.getElementById("userDepartment");
   const userSite = document.getElementById("userSite");
   const userStatus = document.getElementById("userStatus");
+  const initialPassword = document.getElementById("initialPassword");
+  const initialPasswordField = document.getElementById("initialPasswordField");
+  const showInitialPassword = document.getElementById("showInitialPassword");
+  let savingUser = false;
 
   const statusModal = document.getElementById("statusModal");
   const statusModalIcon = document.getElementById("statusModalIcon");
@@ -211,7 +216,20 @@
       .replace(/\s+/g, "-");
   }
 
+  // The signed-in Admin and the only remaining active Admin must stay active Admins, or nobody could manage accounts.
+  function lockoutRisk(user, nextRole, nextStatus) {
+    if (!user || user.role !== "Admin" || user.status !== "Active") return false;
+    if (nextRole === "Admin" && nextStatus === "Active") return false;
+    let me = null;
+    try { me = window.SafePermitAccounts.sessionAccount(); } catch (_) { /* no session */ }
+    const activeAdmins = window.SafePermitAccounts.listUsers().filter(function (item) { return item.role === "Admin" && item.status === "Active"; });
+    return (me && String(me.id) === String(user.id)) || activeAdmins.length <= 1;
+  }
+
   function getStatusActionButtons(user) {
+    if (lockoutRisk(user, "Admin", "Inactive")) {
+      return '<span class="admin-user-note">Your sign-in account or the only active Admin cannot be deactivated or blocked.</span>';
+    }
     if (user.status === "Active") {
       return (
         '<button class="admin-user-action admin-user-action--danger" type="button" data-status-action="deactivate">Deactivate</button>' +
@@ -409,7 +427,7 @@
   }
 
   function clearErrors() {
-    document.querySelectorAll(".admin-user-field small").forEach(function (item) {
+    document.querySelectorAll('.admin-user-field small[id$="Error"]').forEach(function (item) {
       item.textContent = "";
     });
 
@@ -426,7 +444,16 @@
   function openUserModal(user) {
     clearErrors();
     userForm.reset();
+    document.getElementById("userFormMessage").hidden = true;
+    initialPassword.type = "password";
+    showInitialPassword.setAttribute("aria-pressed", "false");
+    showInitialPassword.textContent = "Show password";
+    initialPasswordField.hidden = !!user?.passwordCredential;
+    if (!initialPasswordField.hidden) {
+      try { initialPassword.value = window.SafePermitAccounts.generateInitialPassword(); } catch (_) { initialPassword.value = ""; }
+    }
 
+    editingAccountSnapshot = user ? {id:user.id,email:user.email,createdAt:user.createdAt} : null;
     if (user) {
       userModalEyebrow.textContent = "Account details";
       userModalTitle.textContent = "Edit User";
@@ -453,7 +480,9 @@
   }
 
   function closeUserModal() {
+    if (savingUser) return;
     userModal.hidden = true;
+    initialPassword.value = "";
     document.body.style.overflow = "";
   }
 
@@ -462,6 +491,10 @@
 
     let valid = true;
     const editingId = editingUserId.value;
+    if (!initialPasswordField.hidden && !window.SafePermitAccounts.validatePassword(initialPassword.value)) {
+      showFieldError(initialPassword, "initialPasswordError", "Use 8–128 characters with an uppercase letter and a number.");
+      valid = false;
+    }
 
     if (fullName.value.trim().length < 3) {
       showFieldError(fullName, "fullNameError", "Enter the user's full name.");
@@ -534,13 +567,15 @@
     return valid;
   }
 
-  function saveUserFromForm() {
+  async function saveUserFromForm() {
     const editingId = editingUserId.value;
+    const newCredential = initialPasswordField.hidden ? null : await window.SafePermitAccounts.createCredential(initialPassword.value);
+    const currentUsers = window.SafePermitAccounts.listUsers();
 
     const userData = {
       id: employeeId.value.trim(),
       name: fullName.value.trim(),
-      email: userEmail.value.trim(),
+      email: userEmail.value.trim().toLowerCase(),
       phone: userPhone.value.trim(),
       role: userRole.value,
       department: userDepartment.value.trim(),
@@ -550,20 +585,34 @@
       createdAt: new Date().toISOString()
     };
 
+    if (currentUsers.some(user => user.id !== editingId &&
+        (user.id.toLowerCase() === userData.id.toLowerCase() || user.email.toLowerCase() === userData.email.toLowerCase()))) {
+      throw Error("This Employee ID or email already exists. Refresh the list and try again.");
+    }
     if (editingId) {
-      const index = users.findIndex(function (user) {
+      const index = currentUsers.findIndex(function (user) {
         return user.id === editingId;
       });
-
-      if (index !== -1) {
-        userData.createdAt = users[index].createdAt || userData.createdAt;
-        users[index] = userData;
+      if (index < 0) throw Error("This account no longer exists. Refresh the list and try again.");
+      if (!editingAccountSnapshot || currentUsers[index].email !== editingAccountSnapshot.email || currentUsers[index].createdAt !== editingAccountSnapshot.createdAt)
+        throw Object.assign(Error("Account changed. Close this form and reopen the user before saving."), {code:"ACCOUNT_CHANGED"});
+      if (lockoutRisk(currentUsers[index], userData.role, userData.status)) throw Object.assign(Error("Admin lockout"), {code:"ADMIN_LOCKOUT"});
+      userData.createdAt = currentUsers[index].createdAt || userData.createdAt;
+      const previousEmail = currentUsers[index].email;
+      currentUsers[index] = { ...currentUsers[index], ...userData };
+      if (previousEmail.trim().toLowerCase() !== userData.email) {
+        currentUsers[index].retiredLoginEmails = Array.from(new Set([...(currentUsers[index].retiredLoginEmails || []),previousEmail.trim().toLowerCase()]));
+        currentUsers[index].emailChangedAt = new Date().toISOString();
+      }
+      if (newCredential) {
+        if (currentUsers[index].passwordCredential) throw Error("Account changed. Refresh before setting an initial password.");
+        Object.assign(currentUsers[index], {createdByAdmin:true, passwordCredential:newCredential, mustChangePassword:true, passwordSetupCompletedAt:null});
       }
     } else {
-      users.unshift(userData);
+      currentUsers.unshift({ ...userData, createdByAdmin:true, passwordCredential:newCredential, mustChangePassword:true, passwordSetupCompletedAt:null });
     }
-
-    saveUsers();
+    localStorage.setItem(storageKey, JSON.stringify(currentUsers));
+    users = currentUsers;
     populateDepartmentFilter();
     updateSummary();
     applyFilters();
@@ -674,13 +723,40 @@
   cancelStatusButton.addEventListener("click", closeStatusModal);
   document.querySelector("[data-close-status]").addEventListener("click", closeStatusModal);
 
-  userForm.addEventListener("submit", function (event) {
+  document.getElementById("generateInitialPassword").addEventListener("click", function () {
+    if (savingUser) return;
+    try { initialPassword.value = window.SafePermitAccounts.generateInitialPassword(); }
+    catch (_) { document.getElementById("initialPasswordError").textContent = "Password tools require HTTPS or localhost."; }
+  });
+  showInitialPassword.addEventListener("click", function () {
+    const visible = initialPassword.type === "password";
+    initialPassword.type = visible ? "text" : "password";
+    showInitialPassword.setAttribute("aria-pressed", String(visible));
+    showInitialPassword.textContent = visible ? "Hide password" : "Show password";
+    window.SafePermitI18n?.apply(showInitialPassword);
+  });
+  userForm.addEventListener("submit", async function (event) {
     event.preventDefault();
-
+    if (savingUser) return;
     if (!validateUserForm()) return;
-
-    saveUserFromForm();
-    closeUserModal();
+    savingUser = true;
+    const controls = [...userForm.querySelectorAll("input,select,button")];
+    const disabledStates = controls.map(control => control.disabled);
+    controls.forEach(control => control.disabled = true);
+    try {
+      await saveUserFromForm();
+      savingUser = false;
+      closeUserModal();
+    } catch (error) {
+      const message = document.getElementById("userFormMessage");
+      message.textContent = error.code === "ADMIN_LOCKOUT" ? "Your own account and the only active Admin must stay an active Admin." : error.code === "ACCOUNT_CHANGED" ? "Account changed. Close this form and reopen the user before saving." : "Unable to save account. Your entries are still here. Please retry.";
+      message.hidden = false;
+      window.SafePermitI18n?.apply(message);
+      message.focus();
+    } finally {
+      savingUser = false;
+      controls.forEach((control, index) => control.disabled = disabledStates[index]);
+    }
   });
 
   confirmStatusButton.addEventListener("click", function () {
@@ -693,10 +769,20 @@
       return;
     }
 
-    user.status = confirmStatusButton.dataset.nextStatus;
-    user.lastActivity = "Updated now";
-
-    saveUsers();
+    try {
+      const currentUsers = window.SafePermitAccounts.listUsers();
+      const current = currentUsers.find(item => item.id === pendingStatusUserId);
+      if (!current) throw Error("Account unavailable");
+      if (lockoutRisk(current, current.role, confirmStatusButton.dataset.nextStatus)) throw Error("Admin lockout");
+      current.status = confirmStatusButton.dataset.nextStatus;
+      current.lastActivity = "Updated now";
+      localStorage.setItem(storageKey, JSON.stringify(currentUsers));
+      users = currentUsers;
+    } catch (_) {
+      statusModalText.textContent = "Unable to save account. Your entries are still here. Please retry.";
+      window.SafePermitI18n?.apply(statusModalText);
+      return;
+    }
     updateSummary();
     applyFilters();
     closeStatusModal();
@@ -716,6 +802,11 @@
     if (!statusModal.hidden) closeStatusModal();
   });
 
+  window.addEventListener('storage', function (event) {
+    if (event.key !== storageKey) return;
+    try { users = window.SafePermitAccounts.listUsers(); populateDepartmentFilter(); updateSummary(); applyFilters(); }
+    catch (_) { /* Preserve the visible list and editor; save revalidates canonical storage. */ }
+  });
   loadUsers();
   populateDepartmentFilter();
   updateSummary();

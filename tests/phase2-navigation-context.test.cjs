@@ -29,7 +29,7 @@ test('Phase 2: contextual QR, role navigation, filters and safety-preserving dee
   async function goto(route){await b.goto(route);await ready();assert.deepEqual(b.errors,[]);}
   async function setControl(id,value){await b.eval(([id,value])=>{const e=document.getElementById(id);e.value=value;e.dispatchEvent(new Event(e.tagName==='SELECT'?'change':'input',{bubbles:true}));},[id,value]);await b.delay(100);}
   const permit={id:'PTW-1876',status:'Pending Supervisor Review',submittedAt:'2026-10-16T08:00:00Z',
-    basicInfo:{permitType:'electrical',workTitle:'Context QA panel',description:'Inspect an isolated panel',workerName:'Context QA Worker',site:'factory-a',area:'electrical-room',supervisor:'sup-001',workerCount:2,startDate:'2026-10-20',startTime:'08:00',endDate:'2026-10-20',endTime:'16:00'},
+    basicInfo:{permitType:'electrical',workTitle:'Context QA panel',description:'Inspect an isolated panel',workerName:'Context QA Worker',site:'factory-a',area:'electrical-room',supervisor:'sup-001',workerCount:2,startDate:'2026-10-20',startTime:'08:00',endDate:'2099-10-20',endTime:'16:00'},
     riskAssessment:{hazards:[{hazard:'Electric shock',initialScore:12,controls:'Isolate and verify',residualScore:4}]},
     safetyChecklist:{permitId:'PTW-1876',confirmed:true,answers:[{item:'Required PPE',required:true,answer:'yes'}]}};
   try{
@@ -96,7 +96,7 @@ test('Phase 2: contextual QR, role navigation, filters and safety-preserving dee
         if(role!=='safety')assert.deepEqual(restricted,[]);else assert.ok(restricted.length>0);
         if(role==='safety')assert.equal(await b.eval(()=>!!document.querySelector('.sp-session-priority [data-sp-nav-id=resume]')),true);
       }
-      assert.match(await b.eval(()=>document.querySelector('[data-sp-nav-id=approved]').textContent),/activation checks/);
+      assert.match(await b.eval(()=>document.querySelector('[data-sp-nav-id=approved]').textContent),/activation checks/i);
     });
 
     await t.test('Supervisor queue preserves search/sort/risk and includes QR in desktop and mobile records',async()=>{
@@ -124,7 +124,8 @@ test('Phase 2: contextual QR, role navigation, filters and safety-preserving dee
       await goto('/worker/permits/?status=draft&q=1022');
       assert.equal(await b.eval(()=>document.querySelector('.sp-session-link[aria-current=page]').dataset.spNavId),'drafts');
       await b.eval(()=>document.querySelector('.sp-list-feedback button').click());await b.delay(70);
-      assert.equal(await b.eval(()=>document.querySelector('.sp-session-link[aria-current=page]').dataset.spNavId),'permits');
+      assert.equal(await b.eval(()=>document.querySelector('.sp-session-link[aria-current=page]').dataset.spNavId),'drafts','Clearing search keeps the worker’s Drafts workspace');
+      assert.equal(await b.eval(()=>new URLSearchParams(location.search).has('q')),false);
       assert.match(await b.eval(()=>SafePermitNav.permitRoute('admin','PTW-1876','Approved')),/status=approved&q=PTW-1876/);
     });
 

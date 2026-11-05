@@ -103,8 +103,8 @@
     const box = el("div", "spc-emptystate");
     box.append(el("p", "spc-emptystate__title", tr("No permits stored in this browser yet.")),
       el("p", "spc-emptystate__text", tr("Your journey appears here as soon as you save or submit a permit. Each stage then shows where your permits stand and what needs you.")));
-    const a = el("a", "spc-emptystate__action", tr("Create a new permit"));
-    a.href = ctx.url("worker/create-permit/basic-info/");
+    const a = el("a", "spc-emptystate__action", tr("Open my work assignments"));
+    a.href = ctx.url("worker/tasks/");
     box.append(a);
     return box;
   }

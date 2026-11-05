@@ -21,7 +21,7 @@
   const profileInitials = document.getElementById("profileInitials");
   const sidebarAvatar = document.getElementById("sidebarAvatar");
 
-  const storageKey = "safePermitSupervisorProfile";
+  const storageKey = window.SafePermitAccounts ? window.SafePermitAccounts.profileKey("supervisor") : "safePermitSupervisorProfile";
 
   let editMode = false;
   let originalState = {
@@ -64,6 +64,7 @@
     editMode = enabled;
 
     email.disabled = !enabled;
+    if (window.SafePermitAccounts?.sessionAccount()) { email.disabled = false; email.readOnly = true; }
     phone.disabled = !enabled;
     changePhotoButton.disabled = !enabled;
 
@@ -82,7 +83,7 @@
         photo: getCurrentPhoto()
       };
 
-      email.focus();
+      phone.focus();
     }
   }
 
@@ -155,7 +156,7 @@
 
       sidebarAvatar.style.backgroundImage = "";
       sidebarAvatar.style.backgroundColor = "";
-      sidebarAvatar.textContent = "AK";
+      sidebarAvatar.textContent = window.SafePermitAccounts ? window.SafePermitAccounts.profileInitials("AK") : "AK";
     }
   }
 
@@ -169,7 +170,7 @@
     try {
       const data = JSON.parse(stored);
 
-      if (data.email) {
+      if (data.email && !window.SafePermitAccounts?.sessionAccount()) {
         email.value = data.email;
       }
 
@@ -283,6 +284,7 @@
 
     message.className = "profile-message is-success";
     message.textContent = "Profile updated successfully.";
+    document.dispatchEvent(new CustomEvent("safepermit:profilechange"));
   });
 
   email.addEventListener("input", function () {
@@ -296,4 +298,28 @@
   });
 
   loadProfile();
+  function refreshActivity() {
+    const actor = window.SafePermitAccounts?.sessionAccount();
+    if (!actor) return;
+    const permits = window.SafePermitData.readKnownPermits();
+    const own = permits.flatMap(permit => [permit, ...(permit.workflowHistory || [])].map(cycle => cycle.supervisorDecision)).filter(record => record && record.reviewerAccountId === String(actor.id) && record.reviewerAccountCreatedAt === String(actor.createdAt || 'legacy'));
+    const values = [permits.filter(p => p.status === 'Pending Supervisor Review').length, permits.filter(p => p.status === 'Active' && !(window.SafePermitData && window.SafePermitData.endHasPassed && window.SafePermitData.endHasPassed(p))).length, own.filter(d => d.decision === 'approve').length, own.filter(d => d.decision === 'return').length];
+    document.querySelectorAll('.profile-stats strong').forEach((node,index) => {node.textContent = values[index];});
+  }
+  window.addEventListener('safepermit:permits-updated',refreshActivity);
+  window.addEventListener('storage',refreshActivity);
+  refreshActivity();
+
+  function syncSignInEmail() {
+    let account;
+    try { account = window.SafePermitAccounts?.sessionAccount(); } catch (_) { return; }
+    if (!account) return;
+    email.value = account.email; email.readOnly = true;
+    originalState.email = account.email;
+    const display = document.getElementById('profileDisplayEmail');
+    if (display) display.textContent = account.email;
+  }
+  form.addEventListener('submit', syncSignInEmail, true);
+  document.addEventListener('safepermit:accountemailchange', syncSignInEmail);
+  syncSignInEmail();
 })();

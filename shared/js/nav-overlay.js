@@ -230,7 +230,10 @@
         if (samePage && target) {
           if (window.location.hash !== destination.hash) window.history.pushState(null, "", destination.hash);
           const story = window.SafePermitSafetySections;
-          if (story && story.goToAnchor && story.goToAnchor(destination.hash, { behavior: reduced.matches ? "auto" : "smooth", focus: true })) return;
+          if (story && story.goToAnchor && story.goToAnchor(destination.hash, { behavior: reduced.matches ? "auto" : "smooth", focus: true })) {
+            window.dispatchEvent(new Event("hashchange"));
+            return;
+          }
           target.scrollIntoView({ behavior: reduced.matches ? "auto" : "smooth", block: "start" });
           // Focus the destination after restoring the background; temporary tabindex is cleaned on blur.
           const focusTarget = target.closest("section") || target;

@@ -236,7 +236,7 @@ html[data-theme="dark"] #shared-navbar[data-variant="home"] .is-overlay-visible 
 .sc-page #shared-navbar[data-variant="home"] .sp-navbar--scrolled .sp-brand { color: var(--sc-text); }
 .sc-page #shared-navbar[data-variant="home"] .is-overlay-visible .sp-brand { color: var(--sp-nav-ink); }
 .sc-page #shared-navbar[data-variant="home"] .sp-navbar--scrolled:not(.is-overlay-visible) .sp-navbar__inner { background: var(--sc-paper); }
-.sc-page .sc-nav-anchor { display: block; block-size: 0; scroll-margin-block-start: 88px; }
+.sc-page .sc-nav-anchor { position: absolute; inset-block-start: 0; inset-inline-start: 0; display: block; block-size: 0; scroll-margin-block-start: 88px; }
 
 html[lang="ar"] #shared-navbar[data-variant="home"] { --sp-nav-font: "Tajawal", "SC Tajawal", Tahoma, sans-serif; }
 html[lang="ar"] #shared-navbar[data-variant="home"] .sp-nav-overlay__links .sp-navbar__link { line-height: 1.06; letter-spacing: 0; text-transform: none; }

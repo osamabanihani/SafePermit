@@ -53,6 +53,12 @@ test('admin notification renderer escapes untrusted localStorage strings',()=>{
  const list=fakeElement(),filter={value:'all',addEventListener(){}},mark=fakeElement();
  const ctx={document:{getElementById:id=>id==='notificationList'?list:id==='notificationFilter'?filter:mark},
  localStorage:{getItem:()=>JSON.stringify([{id:3,type:'approval',title:payload,text:payload,time:payload,read:false}]),setItem(){}},alert(){}};
+ ctx.window=ctx;
  vm.createContext(ctx);vm.runInContext(src,ctx);
+ assert.doesNotMatch(list.innerHTML,/<img/i);assert.match(list.innerHTML,/&lt;img/);
+ // Created accounts render canonical records rather than the sample cache.
+ ctx.SafePermitAccounts={sessionAccount:()=>({id:'QA-ADMIN'})};
+ ctx.SafePermitData={readKnownPermits:()=>[{id:payload,status:'Pending Admin Approval',basicInfo:{workTitle:payload}}]};
+ vm.runInContext(src,ctx);
  assert.doesNotMatch(list.innerHTML,/<img/i);assert.match(list.innerHTML,/&lt;img/);
 });

@@ -4,7 +4,7 @@
 
 # SafePermit
 
-### Industrial Permit-to-Work Management · 
+### Industrial Permit-to-Work Management · v13.9
 
 **Plan the work. Verify the risks. Approve with evidence. Stay in control.**
 
@@ -18,6 +18,25 @@ A bilingual, role-oriented **Permit-to-Work (PTW) frontend prototype** for explo
 
 > [!IMPORTANT]
 > **Frontend demonstration — not an operational authorization system.** SafePermit v13.9 does **not** implement real identity verification, server-enforced permissions, a transactional database, durable file uploads, or certified industrial safety controls. Its review, activation, Stop-Work, QR, and AI experiences illustrate intended workflows using browser-local data. **Nothing displayed by this prototype authorizes real work.**
+
+## Current QA and backend handoff (2026-10-30)
+
+Worker/supervisor update (2026-11-02): named team assignments now lead to a separate four-step permit
+for each worker. Supervisor queues, notifications and active work are scoped to the assigned account;
+final submission checks complete evidence. See [the current frontend workflow](docs/WORKER-SUPERVISOR-WORKFLOW-2026-11-02.ar.md).
+No backend or database was added. Older QA snapshots below remain historical.
+
+**Current working copy (2026-11-01): frontend-only restored.** The server/database package is archived outside
+this project. Verification passed: 505 tests, 106 browser page visits, and the 14-step permit workflow.
+See [the restoration report](docs/FRONTEND-RESTORE-2026-11-01.ar.md). The handoff below remains historical context.
+
+The subsequent [comprehensive site audit](docs/SITE-QA-2026-11-01.ar.md) passed **506 tests** and
+**212 browser visits** across four viewport/language/theme combinations. It fixed mobile menu icon contrast
+and records the remaining optional image-size optimization and untested physical-device/accessibility scope.
+
+The maintained QA snapshot and executed scope are documented in [QA-RELEASE-2026-10-30.ar.md](docs/QA-RELEASE-2026-10-30.ar.md). The older Phase 6 counts below describe that historical baseline, not the latest working tree.
+
+Read [BACKEND-HANDOFF-2026-10-30.ar.md](docs/BACKEND-HANDOFF-2026-10-30.ar.md) before connecting a server. The HTTP account-settings adapter is opt-in; the permit and safety stores remain local, the API proposal has incomplete module schemas, and there is no production authentication or database in this release. Frontend test success does not establish live authorization or backend readiness.
 
 ## Overview
 
@@ -89,6 +108,7 @@ The integrated review considers applicable unverified gates, unresolved stop cas
 - **Draft recovery and feedback:** recovery prompts, safeguards around unsaved edits, truthful persistence outcomes and retry behavior.
 - **Notifications and navigation:** responsive sidebars, context-preserving links, filters and distinct empty/error/loading feedback.
 - **Advisory AI experiences:** local, deterministic, role-sensitive suggestions. Workers receive guidance; Supervisor, Safety and Admin views highlight omissions or inconsistencies. **AI never submits a human decision, approves, activates or resumes a permit.**
+- **Contact inbox:** Contact Us submissions are readable in Admin → Organization → Messages, with read/unread state, in the same browser profile and origin. Cross-device delivery still requires a backend; see [CONTACT-MESSAGES.md](docs/CONTACT-MESSAGES.md).
 - **Public experience:** cinematic landing page, animated workflow explanation, informational resources, About/Contact pages and a clearly disclosed demo sign-in.
 
 ## Permit lifecycle
@@ -166,7 +186,7 @@ There is **no `npm install`, React app, bundler, database or backend server** re
 4. Select **Login**, then choose a **demo role** to explore its workspace.
 5. Use a disposable browser profile for test scenarios and keep the same origin/port during a multi-step journey so the demo storage remains accessible.
 
-> **Do not enter real credentials, identity information or operational PTW records.** The demo login does not verify a password or identify the user. Opening pages directly with `file://` is unsupported because components and language resources are fetched over HTTP.
+> **Do not enter real credentials, identity information or operational PTW records.** Sample role buttons are demonstrations; accounts created in the prototype use browser-local password verifiers and first-login setup. Neither provides server-authenticated identity. Opening pages directly with `file://` is unsupported because components and language resources are fetched over HTTP.
 
 ### Suggested demonstration
 
@@ -250,6 +270,12 @@ For non-negotiable safety invariants, change discipline, test expectations, stor
 - QR records are **references for demonstration**, not a verified site access or authorization service.
 
 Do not use real employee information, confidential industrial details, or live safety evidence in the demo. A browser reset, origin change, quota issue or code/storage incompatibility can cause loss of local data.
+
+### Frontend-only working copy
+
+The MySQL/Prisma backend, migrations and database documentation have been archived outside this project.
+The current pages use browser-local demonstration data and need only a static HTTP server; no database or API service is required.
+See [the frontend restoration report](docs/FRONTEND-RESTORE-2026-11-01.ar.md) for the actual checks and archive location.
 
 ## Quality assurance
 
@@ -342,10 +368,10 @@ The repository intentionally keeps these two Markdown files as its primary maint
 
 <div align="center">
 
-**SafePermit · Stable Frontend Prototype**
+**SafePermit v13.9 · Stable Frontend Prototype**
 
 *Designed to demonstrate clearer work preparation, accountable review, visible safety blockers and safer decision workflows.*
 
- ملخص بالعربية: سيف بيرميت هو نموذج واجهة أمامية ثنائي اللغة لإدارة تصاريح العمل، يشمل إعداد التصاريح وتقييم المخاطر وقوائم التحقق والموافقات المتسلسلة وإيقاف العمل واستئنافه بضوابط واضحة. النسخة تجريبية ولا تمثل نظام اعتماد أو تصريح عمل صناعي فعلي.
+**Arabic summary — ملخص بالعربية:** سيف بيرميت هو نموذج واجهة أمامية ثنائي اللغة لإدارة تصاريح العمل، يشمل إعداد التصاريح وتقييم المخاطر وقوائم التحقق والموافقات المتسلسلة وإيقاف العمل واستئنافه بضوابط واضحة. النسخة تجريبية ولا تمثل نظام اعتماد أو تصريح عمل صناعي فعلي.
 
 </div>

@@ -1,4 +1,21 @@
 (function () {
+  function updatePermitSummary() {
+    if (!window.SafePermitAccountData || window.SafePermitAccountData.samplesAllowed()) return;
+    const counts = Array.from(document.querySelectorAll('.profile-stats strong'));
+    try {
+      const permits = window.SafePermitData.readKnownPermits();
+      const values = [permits.length + (window.SafePermitAccountData.readDraft() ? 1 : 0), permits.filter(p => /^Pending /.test(p.status)).length,
+        permits.filter(p => ['Approved','Active','Completed','Closed'].includes(p.status)).length,
+        permits.filter(p => p.status === 'Returned for Correction').length];
+      counts.forEach((node, index) => {node.setAttribute('data-i18n-ignore','');node.textContent=String(values[index]);});
+    } catch (_) { counts.forEach(node => {node.textContent='—';}); }
+  }
+  updatePermitSummary();
+  window.addEventListener('safepermit:permits-updated', updatePermitSummary);
+  window.addEventListener('storage', updatePermitSummary);
+
+  const localStorage = window.SafePermitAccountData?.storage || window.localStorage;
+  const storageKey = window.SafePermitAccounts ? window.SafePermitAccounts.profileKey("worker") : "safePermitWorkerProfile";
   const form = document.getElementById("profileForm");
   const editButton = document.getElementById("editProfileButton");
   const cancelButton = document.getElementById("cancelEditButton");
@@ -56,6 +73,7 @@
 
   function setEditing(enabled) {
     email.disabled = !enabled;
+    if (window.SafePermitAccounts?.sessionAccount()) { email.disabled = false; email.readOnly = true; }
     phone.disabled = !enabled;
     profilePicture.disabled = !enabled;
     removePhotoButton.disabled = !enabled;
@@ -66,7 +84,7 @@
     editButton.hidden = enabled;
 
     if (enabled) {
-      email.focus();
+      phone.focus();
     }
   }
 
@@ -118,13 +136,13 @@
   }
 
   function loadProfile() {
-    const saved = localStorage.getItem("safePermitWorkerProfile");
+    const saved = localStorage.getItem(storageKey);
 
     if (saved) {
       try {
         const data = JSON.parse(saved);
 
-        if (data.email) {
+        if (data.email && !window.SafePermitAccounts?.sessionAccount()) {
           email.value = data.email;
         }
 
@@ -238,7 +256,7 @@
 
     try {
       localStorage.setItem(
-        "safePermitWorkerProfile",
+        storageKey,
         JSON.stringify(data)
       );
     } catch (error) {
@@ -259,6 +277,7 @@
 
     message.className = "profile-message is-success";
     message.textContent = "Profile changes saved locally.";
+    document.dispatchEvent(new CustomEvent("safepermit:profilechange"));
   });
 
   email.addEventListener("input", function () {
@@ -272,4 +291,16 @@
   });
 
   loadProfile();
+  function syncSignInEmail() {
+    let account;
+    try { account = window.SafePermitAccounts?.sessionAccount(); } catch (_) { return; }
+    if (!account) return;
+    email.value = account.email; email.readOnly = true;
+    originalEmail = account.email;
+    const display = document.getElementById('profileDisplayEmail');
+    if (display) display.textContent = account.email;
+  }
+  form.addEventListener('submit', syncSignInEmail, true);
+  document.addEventListener('safepermit:accountemailchange', syncSignInEmail);
+  syncSignInEmail();
 })();

@@ -8,7 +8,8 @@ async function addAction(incidentId,details){
  if(!incident)throw Error("Incident record not found");
  if(incident.status==="Closed")throw Error("Reopen the incident before adding corrective actions");
  if(!String(details.title||"").trim()||!String(details.owner||"").trim()||!String(details.due||"").trim())throw Error("Action, owner and due date are required");
- if(!/^\d{4}-\d{2}-\d{2}$/.test(details.due)||Number.isNaN(Date.parse(details.due+"T00:00:00Z")))throw Error("A valid due date is required");
+ const dueDate=String(details.due),parsedDue=new Date(dueDate+"T00:00:00Z");
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(dueDate)||!Number.isFinite(+parsedDue)||parsedDue.toISOString().slice(0,10)!==dueDate)throw Error("A valid due date is required");
  return api.upsert("actions",{title:String(details.title).trim(),owner:String(details.owner).trim(),due:details.due,controls:String(details.controls||"").trim(),incidentId,permitId:incident.permitId||"",area:incident.area||"",status:"Open",priority:details.priority||"Medium",mandatory:true,verificationEvidence:"",verifiedBy:""});
 }
 async function verifyAction(actionId,details){

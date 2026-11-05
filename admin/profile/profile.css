@@ -695,3 +695,5 @@ html[data-theme="dark"] .admin-profile-field input:disabled {
   color: var(--sp-text-soft);
   -webkit-text-fill-color: var(--sp-text-soft);
 }
+.sp-refined .admin-profile-card p,
+.sp-refined .admin-profile-side-card p { font-size: 14px; line-height: 1.6; }

@@ -190,8 +190,9 @@ test('page: labelled as a demo, accessible form, autofill-friendly, scripts in c
  const h=read('auth/login/index.html');
  assert.match(h,/id="demoNotice"/);
  assert.match(h,/<form[^>]*aria-describedby="demoNotice"/);
- assert.match(h,/No identity is verified and no password is checked/);
- assert.match(h,/never a real password/);
+ assert.match(h,/Created accounts check browser-local passwords/);
+ assert.match(h,/sample role buttons do not verify identity/);
+ assert.match(h,/Do not use a real password/);
  // v13.9: the permit band (SP-ACCESS · DEMO) is gone with the Living Permit; the demo notice above stays.
  assert.match(h,/<input[^>]*autocomplete="email"[^>]*id="email"[^>]*required/);
  assert.match(h,/<input[^>]*autocomplete="current-password"[^>]*id="password"[^>]*minlength="6"/);

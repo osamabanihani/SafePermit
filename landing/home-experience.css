@@ -116,7 +116,7 @@ html[dir="rtl"] .sc-page .sx-dial svg { transform: scaleX(-1); }
 .sc-page .sx-dial__arc { fill: none; stroke-width: 14; opacity: .28; transition: opacity .35s; }
 .sc-page .sx-dial__arc--0 { stroke: #4e8e69; } .sc-page .sx-dial__arc--1 { stroke: #de8c48; } .sc-page .sx-dial__arc--2 { stroke: #c96a3a; } .sc-page .sx-dial__arc--3 { stroke: #b54747; }
 .sc-page .sx-intel[data-risk="0"] .sx-dial__arc--0, .sc-page .sx-intel[data-risk="1"] .sx-dial__arc--1, .sc-page .sx-intel[data-risk="2"] .sx-dial__arc--2, .sc-page .sx-intel[data-risk="3"] .sx-dial__arc--3 { opacity: 1; }
-.sc-page .sx-dial__needle { transform-box: view-box; transform-origin: 100px 100px; transform: rotate(calc(-67.5deg + var(--sx-risk) * 45deg)); transition: transform .7s cubic-bezier(.3, 1.4, .5, 1); }
+.sc-page .sx-dial__needle { transform-box: view-box; transform-origin: 100px 100px; transform: rotate(calc(-67.5deg + var(--sx-risk) * 45deg)); transition: transform .85s cubic-bezier(.32, 1.12, .48, 1); } /* damped gauge: a few percent overshoot, then settles */
 .sc-page .sx-dial__needle line { stroke: var(--sc-text); stroke-width: 3; stroke-linecap: round; }
 .sc-page .sx-dial__needle circle { fill: var(--sc-text); }
 .sc-page .sx-dial__value { margin-top: -6px; font-family: var(--sc-display); font-size: 30px; font-weight: 800; line-height: 1; text-transform: uppercase; }

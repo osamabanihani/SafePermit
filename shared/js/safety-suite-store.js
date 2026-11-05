@@ -5,7 +5,17 @@ const TYPES=Object.freeze(["risks","zones","gates","conflicts","indicators","iso
 const clone=x=>JSON.parse(JSON.stringify(x));
 const normStatus=x=>String(x||"").trim().toLowerCase();
 function typeOK(type){if(!TYPES.includes(type))throw new Error("Unknown collection: "+type);}
-function read(type){typeOK(type);let result;try{result=JSON.parse(root.localStorage.getItem(PREFIX+type)||"[]");}catch(_){result=[];}return Array.isArray(result)?clone(result):[];}
+function read(type){
+ typeOK(type);
+ const invalid=()=>{const error=Error("Unverifiable safety records: "+type);error.code="SAFETY_STORAGE_INVALID";error.collection=type;return error;};
+ // Missing storage is an empty collection; unreadable data is never one.
+ // All mutation paths use this reader before touching the original bytes.
+ let raw;try{raw=root.localStorage.getItem(PREFIX+type);}catch(_){throw invalid();}
+ if(raw===null)return [];
+ let result;try{result=JSON.parse(raw);}catch(_){throw invalid();}
+ if(!Array.isArray(result)||result.some(item=>!item||typeof item!=="object"||Array.isArray(item)))throw invalid();
+ return clone(result);
+}
 function write(type,items){typeOK(type);root.localStorage.setItem(PREFIX+type,JSON.stringify(items));root.dispatchEvent(new CustomEvent("safepermit:safety-updated",{detail:{type}}));}
 function validateRisk(record){
  for(const field of ["severity","likelihood","residualLikelihood"]){

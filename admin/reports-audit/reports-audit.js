@@ -296,8 +296,29 @@
     ].join("|");
   }
 
+  // Lifecycle actions recorded on the permit itself: activation, closure, cancellation and HSE resume decisions.
+  function lifecycleEvents() {
+    const out = [];
+    let permits = [];
+    try { permits = window.SafePermitData ? window.SafePermitData.readPermits() : []; } catch (error) { return out; }
+    permits.forEach(function (permit) {
+      (Array.isArray(permit.auditTrail) ? permit.auditTrail : []).forEach(function (entry) {
+        if (!entry) return;
+        const base = { permitId: permit.id, reviewedAt: entry.at, previousStatus: entry.from || "—", newStatus: entry.to || "—" };
+        if (entry.type === "PERMIT_ACTIVATED") out.push({ ...base, reviewer: entry.actor || "Unknown Reviewer", role: "Admin", decision: "activate", comment: entry.reason || "Permit activated for the authorized work window." });
+        else if (entry.type === "PERMIT_CLOSED") out.push({ ...base, reviewer: entry.actor || "Unknown Reviewer", role: "Admin", decision: "close", comment: entry.reason || "Permit closure recorded by Admin." });
+        else if (entry.type === "PERMIT_CANCELLED") out.push({ ...base, reviewer: entry.actor || "Unknown Reviewer", role: "Admin", decision: "cancel", comment: entry.reason || "No reason recorded." });
+        else if (entry.type === "RESUME_REVIEW") out.push({ ...base, previousStatus: "Stopped", reviewer: entry.reviewer || "Unknown Reviewer", role: "Safety Officer", decision: entry.action === "approve" ? "approve" : "reject", comment: entry.notes || "No comment recorded." });
+      });
+    });
+    return out.filter(function (event) { return event.reviewedAt && !Number.isNaN(Date.parse(event.reviewedAt)); });
+  }
+
   function loadEvents() {
-    const all = clone(demoEvents);
+    // Sample audit events are only for the signed-out demo; a signed-in account sees only its recorded history.
+    const samples = !window.SafePermitAccountData || window.SafePermitAccountData.samplesAllowed();
+    const all = samples ? clone(demoEvents) : [];
+    all.push.apply(all, lifecycleEvents());
 
     all.push.apply(
       all,
@@ -350,6 +371,7 @@
     if (decision === "reject") return "Rejected";
     if (decision === "activate") return "Activated";
     if (decision === "close") return "Closed";
+    if (decision === "cancel") return "Cancelled";
     return "Updated";
   }
 

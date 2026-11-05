@@ -45,6 +45,8 @@
           checks: ["Complete, documented approval trail", "Final decision with a comment", "Activation of the approved permit"],
           workspace: "Review the approval trail and make the final permit decision." }
       ],
+      deskChoose:"Choose the work.", deskPermit:"Illustrative work permit", deskPaperHint:"Run the demo, then select a note on the permit.", deskPaperFoot:"Illustrative record. Not a work authorization.", deskIdle:"Start the demo, explore each suggestion, and decide what to keep.", deskPrevious:"Previous suggestion", deskNext:"Next suggestion", deskBrowse:"Review each note", deskAwaiting:"Awaiting simulated review", deskWhy:"Why it is highlighted", deskReasons:{hazard:"Identifies the potential harm that needs controlling.",control:"Shows proposed safeguards for the human reviewer to verify.",ppe:"Flags protective equipment to review against the task.",missing:"Highlights information that needs confirmation.",check:"Points to a check that needs supporting evidence."},
+      aiIdleTitle: "A second look. A human decision.", aiIdleBody: "Explore the suggested hazards, controls and missing information, then choose which suggestions to keep in this demo.",
       aiKicker: "AI DECISION SUPPORT", aiTitle1: "AI SUGGESTS.", aiTitle2: "PEOPLE DECIDE.",
       aiIntro: "Pick a scenario and run a review to see how decision support works: suggested hazards, controls and PPE, plus missing information to confirm.",
       simBadge: "Simulation with predefined scenarios. No live AI analysis runs here.",
@@ -130,6 +132,8 @@
           checks: ["سجل اعتمادات كامل وموثّق", "قرار نهائي مع تعليق", "تفعيل التصريح المعتمد"],
           workspace: "راجع سجل الاعتمادات واتخذ القرار النهائي للتصريح." }
       ],
+      deskChoose:"اختر نوع العمل.", deskPermit:"تصريح عمل توضيحي", deskPaperHint:"شغّل المحاكاة، ثم اختر ملاحظة على التصريح.", deskPaperFoot:"سجل توضيحي. لا يسمح ببدء العمل.", deskIdle:"ابدأ المحاكاة، استكشف كل اقتراح، وقرّر ما تريد الاحتفاظ به.", deskPrevious:"الاقتراح السابق", deskNext:"الاقتراح التالي", deskBrowse:"راجع كل ملاحظة", deskAwaiting:"بانتظار المراجعة التجريبية", deskWhy:"لماذا تم تحديده؟", deskReasons:{hazard:"يوضّح الضرر المحتمل الذي يحتاج إلى وسائل تحكم.",control:"يعرض ضوابط مقترحة ليتحقق منها المراجع البشري.",ppe:"يلفت الانتباه إلى معدات الوقاية لمراجعة ملاءمتها للمهمة.",missing:"يبرز معلومات تحتاج إلى تأكيد.",check:"يشير إلى تحقق يحتاج إلى أدلة داعمة."},
+      aiIdleTitle: "نظرة إضافية. وقرار بشري.", aiIdleBody: "استكشف المخاطر ووسائل التحكم المقترحة والمعلومات الناقصة، ثم اختر الاقتراحات التي تريد الاحتفاظ بها في هذه المحاكاة.",
       aiKicker: "دعم القرار بالذكاء الاصطناعي", aiTitle1: "الذكاء الاصطناعي يقترح.", aiTitle2: "الإنسان يقرّر.",
       aiIntro: "اختر سيناريو وشغّل المراجعة لترى كيف يعمل دعم القرار: مخاطر وضوابط ومعدات وقاية مقترحة، ومعلومات ناقصة يجب تأكيدها.",
       simBadge: "محاكاة بسيناريوهات معدّة مسبقًا. لا يجري هنا أي تحليل حيّ بالذكاء الاصطناعي.",
@@ -217,113 +221,62 @@
 
   /* 2. The Four Decisions (Permit Journey) lives in home-journey.js and reads this copy. */
 
-  /* ---------------- 4. AI Decision Support simulation ---------------- */
+  /* ---------------- 4. AI Decision Support simulation: review desk ---------------- */
   const ai = (function () {
     const section = $("#ai-support");
     if (!section) return null;
-    const scenarioButtons = $$("[data-sx-scenario]", section);
-    const list = $("[data-sx-findings]", section);
-    const status = $("[data-sx-status]", section);
-    const runButton = $("[data-sx-run]", section);
-    const summary = $("[data-sx-summary]", section);
-    let scenario = 0, state = "idle", decisions = [], timers = [];
-
-    function clearTimers() { timers.forEach((id) => window.clearTimeout(id)); timers = []; }
+    const scenarioButtons = $$("[data-sx-scenario]", section), list = $("[data-sx-findings]",section);
+    const status = $("[data-sx-status]",section), runButton = $("[data-sx-run]",section), summary = $("[data-sx-summary]",section);
+    const noteTrack = $("[data-sx-note-track]",section), previous = $("[data-sx-note-prev]",section), next = $("[data-sx-note-next]",section);
+    let scenario = 0, state = "idle", decisions = [], timers = [], active = 0, shown = 0;
+    function clearTimers() { timers.forEach(id=>window.clearTimeout(id)); timers=[]; }
     function renderScenario() {
-      const s = t("scenarios")[scenario];
-      scenarioButtons.forEach((b, i) => {
-        b.setAttribute("aria-checked", String(i === scenario));
-        b.tabIndex = i === scenario ? 0 : -1;
-        const sc = t("scenarios")[i];
-        $("[data-sx-scenario-name]", b).textContent = sc.name;
-        $("[data-sx-scenario-place]", b).textContent = sc.place;
-      });
-      $("[data-sx-console-name]", section).textContent = s.name;
-      $("[data-sx-console-place]", section).textContent = s.place;
-      $("[data-sx-console-icon]", section).setAttribute("data-sp-icon", s.icon);
+      const s=t("scenarios")[scenario];
+      scenarioButtons.forEach((button,i)=>{button.setAttribute("aria-checked",String(i===scenario));button.tabIndex=i===scenario?0:-1;$("[data-sx-scenario-name]",button).textContent=t("scenarios")[i].name;$("[data-sx-scenario-place]",button).textContent=t("scenarios")[i].place;});
+      $("[data-sx-console-name]",section).textContent=s.name;$("[data-sx-console-place]",section).textContent=s.place;$("[data-sx-console-icon]",section).setAttribute("data-sp-icon",s.icon);
     }
-    function renderFindings(count, revealIndex) {
-      const s = t("scenarios")[scenario];
-      const kinds = t("kinds");
-      list.replaceChildren(...s.findings.slice(0, count).map((f, i) => {
-        const li = el("li", "sx-finding" + (i === revealIndex ? " is-new" : ""));
-        li.dataset.kind = f[0];
-        li.dataset.decision = decisions[i] || "";
-        li.append(el("span", "sx-finding__kind", kinds[f[0]]), el("p", "sx-finding__text", f[1]));
-        const actions = el("div", "sx-finding__actions");
-        ["accept", "dismiss"].forEach((act) => {
-          const b = el("button", "sx-finding__btn sx-finding__btn--" + act, decisions[i] === act ? t(act === "accept" ? "accepted" : "dismissed") : t(act));
-          b.type = "button";
-          b.setAttribute("aria-pressed", String(decisions[i] === act));
-          b.addEventListener("click", () => {
-            decisions[i] = decisions[i] === act ? "" : act;
-            renderFindings(count);
-            renderSummary();
-            const again = list.children[i] && list.children[i].querySelector(".sx-finding__btn--" + act);
-            if (again) again.focus({ preventScroll: true });
-          });
-          actions.append(b);
-        });
-        li.append(actions);
-        return li;
+    function selectNote(index, focusAction) {
+      if(index<0||index>=shown)return;active=index;renderTrack();renderFindings();renderNavigation();
+      if(!reduced.matches && list.children[active]?.animate) list.children[active].animate([{opacity:.5,transform:"translateY(4px)"},{opacity:1,transform:"none"}],{duration:420,easing:"cubic-bezier(.16,1,.3,1)"});
+      if(focusAction) list.children[active]?.querySelector("button")?.focus({preventScroll:true});
+    }
+    function renderTrack() {
+      noteTrack.replaceChildren(...t("scenarios")[scenario].findings.map((finding,i)=>{
+        const button=el("button","sx-review-stop");button.type="button";button.disabled=i>=shown;button.dataset.kind=finding[0];button.dataset.decision=decisions[i]||"";button.setAttribute("aria-pressed",String(i<shown&&i===active));
+        const label=el("span","sx-review-stop__label",t("kinds")[finding[0]]),number=el("span","sx-review-stop__number",String(i+1).padStart(2,"0"));number.setAttribute("aria-hidden","true");
+        button.append(number,label);
+        button.addEventListener("click",()=>{selectNote(i);noteTrack.children[i].focus({preventScroll:true});});return button;
       }));
     }
-    function renderSummary() {
-      const total = t("scenarios")[scenario].findings.length;
-      const a = decisions.filter((d) => d === "accept").length, d = decisions.filter((x) => x === "dismiss").length;
-      summary.replaceChildren();
-      if (state !== "done") return;
-      summary.append(el("strong", null, fill(t("summary"), { a, d, p: total - a - d })), el("span", null, t("summaryNote")));
+    function renderFindings() {
+      list.replaceChildren(...t("scenarios")[scenario].findings.slice(0,shown).map((finding,i)=>{
+        const li=el("li","sx-finding");li.hidden=i!==active;li.dataset.note=String(i+1).padStart(2,"0");li.dataset.kind=finding[0];li.dataset.decision=decisions[i]||"";
+        li.append(el("span","sx-finding__kind",t("kinds")[finding[0]]),el("p","sx-finding__text",finding[1]));
+        const reason=el("div","sx-desk-reason");reason.append(el("strong",null,t("deskWhy")),el("p",null,t("deskReasons")[finding[0]]));li.append(reason);
+        const actions=el("div","sx-finding__actions");["accept","dismiss"].forEach(action=>{
+          const button=el("button","sx-finding__btn sx-finding__btn--"+action,decisions[i]===action?t(action==="accept"?"accepted":"dismissed"):t(action));button.type="button";button.setAttribute("aria-pressed",String(decisions[i]===action));
+          button.addEventListener("click",()=>{decisions[i]=decisions[i]===action?"":action;renderFindings();renderTrack();renderSummary();list.children[i]?.querySelector(".sx-finding__btn--"+action)?.focus({preventScroll:true});});actions.append(button);
+        });li.append(actions);return li;
+      }));
     }
-    function renderState() {
-      runButton.textContent = t(state === "done" ? "rerun" : "run");
-      runButton.disabled = state === "running";
-      section.dataset.state = state;
-      if (state === "idle") status.textContent = t("ready");
-      if (state === "done") status.textContent = t("done");
+    function renderNavigation() { previous.textContent=rtl()?"→":"←";next.textContent=rtl()?"←":"→";previous.disabled=active<=0||!shown;next.disabled=active>=shown-1||!shown;$("[data-sx-note-count]",section).textContent=shown?(active+1)+" / "+shown:""; }
+    function renderSummary() { summary.replaceChildren();if(state!=="done")return;const a=decisions.filter(x=>x==="accept").length,d=decisions.filter(x=>x==="dismiss").length;summary.append(el("strong",null,fill(t("summary"),{a,d,p:t("scenarios")[scenario].findings.length-a-d})),el("span",null,t("summaryNote"))); }
+    function renderState() { runButton.textContent=t(state==="done"?"rerun":"run");runButton.disabled=state==="running";section.dataset.state=state;if(state==="idle")status.textContent=t("ready");if(state==="done")status.textContent=t("done"); }
+    function reset(){clearTimers();state="idle";decisions=[];active=shown=0;renderState();renderTrack();renderFindings();renderSummary();renderNavigation();}
+    function run(){
+      clearTimers();decisions=[];active=shown=0;const total=t("scenarios")[scenario].findings.length;
+      function finish(){state="done";shown=total;active=0;renderTrack();renderFindings();renderState();renderSummary();renderNavigation();}
+      if(reduced.matches){finish();return;}
+      state="running";renderState();renderTrack();renderFindings();renderSummary();renderNavigation();
+      const steps=t("checking");steps.forEach((line,i)=>timers.push(window.setTimeout(()=>{status.textContent=line;},i*650)));
+      for(let i=1;i<=total;i++)timers.push(window.setTimeout(()=>{shown=i;active=i-1;renderTrack();renderFindings();renderNavigation();},steps.length*650+(i-1)*950));
+      timers.push(window.setTimeout(finish,steps.length*650+total*950));
     }
-    function reset() {
-      clearTimers();
-      state = "idle";
-      decisions = [];
-      list.replaceChildren();
-      renderState();
-      renderSummary();
-    }
-    function run() {
-      clearTimers();
-      decisions = [];
-      const findings = t("scenarios")[scenario].findings.length;
-      if (reduced.matches) {
-        state = "done"; renderFindings(findings); renderState(); renderSummary(); return;
-      }
-      state = "running";
-      list.replaceChildren();
-      renderState();
-      renderSummary();
-      const steps = t("checking");
-      steps.forEach((line, i) => timers.push(window.setTimeout(() => { status.textContent = line; }, i * 420)));
-      for (let i = 1; i <= findings; i++) timers.push(window.setTimeout(() => renderFindings(i, i - 1), steps.length * 420 + (i - 1) * 380));
-      timers.push(window.setTimeout(() => { state = "done"; renderState(); renderSummary(); }, steps.length * 420 + findings * 380));
-    }
-    function pick(i) {
-      if (i === scenario && state !== "running") { renderScenario(); return; }
-      scenario = i;
-      renderScenario();
-      reset();
-    }
-    scenarioButtons.forEach((b, i) => b.addEventListener("click", () => pick(i)));
-    arrowKeys(scenarioButtons, pick);
-    runButton.addEventListener("click", run);
-    return {
-      render() {
-        renderScenario();
-        renderState();
-        const shown = list.children.length;
-        if (shown) renderFindings(shown);
-        renderSummary();
-      }
-    };
+    function pick(i){if(i===scenario&&state!=="running"){renderScenario();return;}scenario=i;renderScenario();reset();}
+    scenarioButtons.forEach((button,i)=>button.addEventListener("click",()=>pick(i)));arrowKeys(scenarioButtons,pick);runButton.addEventListener("click",run);previous.addEventListener("click",()=>selectNote(active-1));next.addEventListener("click",()=>selectNote(active+1));
+    window.addEventListener("pagehide",()=>{if(state==="running")reset();else clearTimers();});
+    reduced.addEventListener("change",()=>{if(reduced.matches&&state==="running"){clearTimers();shown=t("scenarios")[scenario].findings.length;active=0;state="done";renderState();renderTrack();renderFindings();renderNavigation();renderSummary();}});
+    return {render(){renderScenario();renderState();renderTrack();renderFindings();renderNavigation();renderSummary();}};
   })();
 
   /* ---------------- 5. Permit Intelligence inspector ---------------- */

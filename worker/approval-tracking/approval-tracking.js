@@ -1,4 +1,5 @@
 (function () {
+  const localStorage = window.SafePermitAccountData?.storage || window.localStorage;
   const sidebar = document.getElementById("workerSidebar");
   const overlay = document.getElementById("workerOverlay");
   const sidebarOpen = document.getElementById("sidebarOpen");
@@ -636,6 +637,20 @@
       currentReviewer = "HSE";
       reviewerRole = "Resume reviewer";
       workerAction = "Do not continue work. Resumption requires a documented, authorized HSE review.";
+    } else if (status === "Expired") {
+      currentStage = "Expired";
+      nextStage = "No further approval";
+      currentNote = "Scheduled end time passed — not authorized for work";
+      currentReviewer = "System";
+      reviewerRole = "Automatic expiry";
+      workerAction = "Do not use this permit. Ask your supervisor if the work is still needed.";
+    } else if (status === "Cancelled") {
+      currentStage = "Cancelled";
+      nextStage = "No further approval";
+      currentNote = "Permit cancelled by Admin — not authorized for work";
+      currentReviewer = "Admin";
+      reviewerRole = "Final approver";
+      workerAction = "Do not start work on this permit. Contact your supervisor if the work is still needed.";
     } else if (status === "Returned for Correction") {
       if (adminDecision && adminDecision.newStatus === status) {
         approved("supervisor");
@@ -827,6 +842,20 @@
     const decidedHere = function (decision) { return decision && decision.newStatus === status; };
     const supervisorPassed = !((status === "Returned for Correction" || status === "Rejected") &&
       !decidedHere(adminDecision) && !decidedHere(safetyDecision));
+
+    if (status === "Expired") {
+      addItem("Expired", "Current",
+        "The scheduled end time passed. This permit can no longer be used for work.", "is-current");
+      finishHistoryMotion();
+      return;
+    }
+
+    if (status === "Cancelled") {
+      addItem("Cancelled", "Current",
+        "Admin cancelled this permit. It cannot be activated or used for work.", "is-current");
+      finishHistoryMotion();
+      return;
+    }
 
     if (status === "Stopped") {
       addItem("Stopped", "Current",

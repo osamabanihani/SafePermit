@@ -115,8 +115,8 @@ test('THE GUARDIAN studio: callouts on real anchors, rotation limits, pausing an
  assert.ok(!/localStorage|sessionStorage|indexedDB|fetch\(|XMLHttpRequest|SafePermitData/.test(guardianJs+sceneJs),'presentation only');
 });
 
-test('THE GUARDIAN layout: dark studio in both themes, one viewport on desktop, adaptive on mobile',()=>{
- assert.ok(!/data-theme/.test(guardianCss),'no light-theme variant: the studio stays dark');
+test('THE GUARDIAN layout: themed studio, one viewport on desktop, adaptive on mobile',()=>{
+ assert.match(guardianCss,/html\[data-theme="light"\] \.sc-page \.sp-guardian \{/,'studio follows the selected theme');
  assert.match(guardianCss,/\.sc-page \.sp-guardian \{[^}]*--spg-bg: #060b10/);
  assert.match(guardianCss,/min-height: 100svh/);
  assert.match(guardianCss,/@media \(max-width: 1100px\) \{\s*\.sc-page \.sp-guardian__layout \{ min-height: 0;/);

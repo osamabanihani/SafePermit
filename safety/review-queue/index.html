@@ -3,16 +3,18 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"/>
+<link rel="stylesheet" href="../../shared/css/page-loader.css?v=13.10.0" data-sp-loader-style>
+<script src="../../shared/js/page-loader.js?v=13.10.0"></script>
 <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
 <meta content="SafePermit - Safety Review Queue" name="description"/>
 <title data-i18n-text="safety.review_queue.safety_review_queue_safepermit">Safety Review Queue | SafePermit</title>
-<script src="../../shared/js/theme-init.js?v=13.6.0"></script>
+<script src="../../shared/js/theme-init.js?v=13.10.0"></script>
 <script src="../../shared/js/language-init.js"></script>
 <link href="../../shared/css/shared.css" rel="stylesheet"/>
-<link href="review-queue.css" rel="stylesheet"/>
-<link href="../../shared/css/theme.css" rel="stylesheet"/>
+<link href="review-queue.css?v=13.10.0" rel="stylesheet"/>
+<link href="../../shared/css/theme.css?v=13.10.0" rel="stylesheet"/>
 <link href="../../shared/css/i18n.css" rel="stylesheet"/>
-<link href="../../shared/css/ai-entry.css" rel="stylesheet"/><link rel="stylesheet" href="../../shared/css/refinement.css?v=13.9.4">
+<link href="../../shared/css/ai-entry.css" rel="stylesheet"/><link rel="stylesheet" href="../../shared/css/task-hazards.css?v=13.10.0"><link rel="stylesheet" href="../../shared/css/refinement.css?v=13.9.4">
 </head>
 <body class="safety-queue-body sp-refined">
 <main class="safety-queue-app">
@@ -69,9 +71,6 @@
               Review permits already approved by the Supervisor before they move to Admin Approval.
             </p>
 </div>
-<a class="safety-back-link" data-i18n-text="safety.review_queue.back_dashboard" href="../dashboard/">
-            ← Back to Dashboard
-          </a>
 </header>
 <section class="safety-queue-summary">
 <article class="safety-queue-stat">
@@ -107,6 +106,7 @@
 <a data-i18n-text="safety.review_queue.review_now" href="../review-permit/?id=PTW-1042">Review now →</a>
 </section>
 <section class="safety-queue-panel">
+<p class="safety-queue-elevated"><a data-i18n-text="safety.review_queue.elevated_link" href="../risk-overview/">Elevated-risk permits at every stage, including active work →</a></p>
 <div class="safety-queue-toolbar">
 <div class="safety-queue-search">
 <span aria-hidden="true">
@@ -324,7 +324,7 @@
 </div>
 <footer class="safety-queue-panel__footer">
 <span data-i18n-text="safety.review_queue.4_permits_shown" id="queueVisibleCount">4 permits shown</span>
-<span data-i18n-text="safety.review_queue.safety_decisions_made_only_inside_safety_review">Safety decisions are made only inside Safety Review Permit</span>
+<span data-i18n-text="safety.review_queue.safety_decisions_made_only_inside_safety_review">Open a permit with Review to record your decision.</span>
 </footer>
 </section>
 </section>
@@ -332,13 +332,20 @@
 <div class="safety-overlay" id="safetyOverlay"></div>
 </main>
 <div id="shared-footer"></div>
-<script src="../../shared/js/paths.js"></script>
-<script src="../../shared/js/theme.js"></script>
+<script src="../../shared/js/paths.js?v=13.10.0"></script>
+
+
+
+<script src="../../shared/js/account-onboarding.js?v=13.10.0"></script>
+<script src="../../shared/js/account-data.js?v=13.10.0"></script>
+<script src="../../shared/js/work-assignments.js?v=13.10.0"></script>
+<script src="../../shared/js/task-hazards.js?v=13.10.0"></script>
+<script src="../../shared/js/theme.js?v=13.10.0"></script>
 <script src="../../shared/js/i18n.js"></script>
-<script src="../../shared/js/data-adapter.js"></script>
+<script src="../../shared/js/data-adapter.js?v=13.10.0"></script>
 <link rel="stylesheet" href="../../shared/css/async-view.css">
 <script src="../../shared/js/async-view.js"></script>
-<script src="../../shared/js/shared.js?v=13.6.0"></script>
-<script src="review-queue.js"></script>
+<script src="../../shared/js/shared.js?v=13.10.0"></script>
+<script src="review-queue.js?v=13.10.0"></script>
 <script src="../../shared/js/ai-entry-nav.js"></script></body>
 </html>

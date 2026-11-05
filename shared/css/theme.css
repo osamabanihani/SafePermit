@@ -1,4 +1,10 @@
 /* Light and dark token values moved to tokens.css (v13). */
+/* Mobile workspace hamburger strokes must follow the foreground, not the
+   permanently navy brand token used by the original page-specific styles. */
+html[data-theme] #sidebarOpen > span:empty {
+  background: var(--sp-text);
+}
+
 html[data-theme="dark"] {
   color-scheme: dark;
 }

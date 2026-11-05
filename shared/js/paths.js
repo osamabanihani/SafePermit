@@ -21,7 +21,7 @@
     home: new URL("index.html", projectRoot).href,
     workflow: new URL("index.html#workflow", projectRoot).href,
     features: new URL("index.html#features", projectRoot).href,
-    roles: new URL("index.html#roles", projectRoot).href,
+    roles: new URL("roles/", projectRoot).href,
     about: new URL("about/", projectRoot).href,
     contact: new URL("contact/", projectRoot).href,
     riskAssessmentInfo: new URL("resources/risk-assessment/", projectRoot).href,

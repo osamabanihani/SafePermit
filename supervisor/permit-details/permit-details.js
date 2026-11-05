@@ -30,6 +30,10 @@
   function riskLevel(score){ if(score<=4)return{label:"Low",className:"low"}; if(score<=9)return{label:"Medium",className:"medium"}; if(score<=16)return{label:"High",className:"high"}; return{label:"Critical",className:"critical"}; }
 
   function findSubmittedPermit(id){
+    // A signed-in supervisor sees only permits this account may review; never the raw store (it holds other supervisors' permits).
+    if(window.SafePermitAccounts&&window.SafePermitAccounts.sessionAccount()&&window.SafePermitData&&window.SafePermitData.readKnownPermits){
+      return window.SafePermitData.readKnownPermits().find(function(p){return p&&String(p.id)===String(id);})||null;
+    }
     let list=[];
     try{ list=JSON.parse(localStorage.getItem("safePermitSubmittedPermits")||"[]"); if(!Array.isArray(list))list=[]; }catch(e){ list=[]; }
     let found=list.find(function(p){return p&&p.id===id;});
@@ -44,7 +48,7 @@
     let maxI=0,maxR=0; hazards.forEach(function(h){maxI=Math.max(maxI,Number(h.initialScore)||0);maxR=Math.max(maxR,Number(h.residualScore)||0);});
     const r=riskLevel(maxR||1);
     const checklist=permit.safetyChecklist&&Array.isArray(permit.safetyChecklist.answers)?permit.safetyChecklist.answers:[];
-    return { type:typeLabels[b.permitType]||titleCase(b.permitType), title:b.workTitle||"Permit Details", description:b.description||"No work description available.", worker:b.workerName||"Omar Worker", site:siteLabels[b.site]||titleCase(b.site), area:titleCase(b.area), start:formatDateTime(b.startDate,b.startTime), end:formatDateTime(b.endDate,b.endTime), schedule:formatDateTime(b.startDate,b.startTime)+" → "+formatDateTime(b.endDate,b.endTime), workers:String(b.workerCount||"—"), status:permit.status||"Pending Supervisor Review", risk:r.label, riskClass:r.className, initialScore:maxI, residualScore:maxR, hazards:hazards, checklist:checklist, timeText:"See permit schedule" };
+    return { type:typeLabels[b.permitType]||titleCase(b.permitType), title:b.workTitle||"Permit Details", description:b.description||"No work description available.", worker:permit.workerName||b.workerName||"Worker not recorded", site:siteLabels[b.site]||titleCase(b.site), area:(window.SafePermitAssignments&&window.SafePermitAssignments.areaName?window.SafePermitAssignments.areaName(b):titleCase(b.area)), start:formatDateTime(b.startDate,b.startTime), end:formatDateTime(b.endDate,b.endTime), schedule:formatDateTime(b.startDate,b.startTime)+" → "+formatDateTime(b.endDate,b.endTime), workers:String(b.workerCount||"—"), status:permit.status||"Pending Supervisor Review", risk:r.label, riskClass:r.className, initialScore:maxI, residualScore:maxR, hazards:hazards, checklist:checklist, timeText:"See permit schedule" };
   }
 
   function renderHazards(data){
@@ -105,4 +109,15 @@
     renderHazards(data); renderChecklist(data); document.title=finalId+" | SafePermit";
   }
   applyPermit();
+
+  // Final work report: the supervisor reads what the worker says happened, then acknowledges it or sends it back.
+  (function mountCompletionReport(){
+    const id=new URLSearchParams(window.location.search).get("id");
+    const completion=window.SafePermitCompletion,repository=window.SafePermitData&&window.SafePermitData.repository,anchor=document.getElementById("permitStatusLayers");
+    if(!id||!completion||!repository||!anchor)return;
+    let host=document.getElementById("supervisorCompletionReport");
+    if(!host){host=document.createElement("section");host.id="supervisorCompletionReport";host.className="sp-cr";host.hidden=true;anchor.after(host);}
+    function show(){repository.getPermit(id).then(function(permit){if(permit)completion.mountSupervisor(host,permit,show);}).catch(function(){});}
+    show();
+  })();
 })();

@@ -256,7 +256,7 @@
     const start = getStartInfo(basic);
     const waitingMinutes = getWaitingMinutes(permit);
 
-    const worker = basic.workerName || "Omar Worker";
+    const worker = permit.workerName || basic.workerName || "Worker not recorded";
     const site = getSite(basic.site);
     const siteKey = basic.site || "other";
     const area = titleCase(basic.area) || "Area";
@@ -311,8 +311,11 @@
   function injectStoredPermits() {
     const known = getKnownPermits();
     const authoritative = new Map(known.map(permit => [String(permit.id), permit]));
+    // A signed-in account never sees the bundled sample rows or their invented waiting times.
+    const sampleRows = !window.SafePermitAccountData || window.SafePermitAccountData.samplesAllowed();
     tableBody.querySelectorAll('tr:not([data-dynamic="true"])').forEach(function (row) {
-      if (authoritative.has(String(row.dataset.id))) row.hidden = true;
+      if (!sampleRows) row.remove();
+      else if (authoritative.has(String(row.dataset.id))) row.hidden = true;
     });
     tableBody.querySelectorAll('tr[data-dynamic="true"]').forEach(row => row.remove());
     known.forEach(function (permit) {

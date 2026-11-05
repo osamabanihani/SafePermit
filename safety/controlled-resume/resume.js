@@ -48,6 +48,44 @@
     }
     return dl;
   }
+  // Worklist of stopped permits: the officer picks one instead of typing its ID, and sees which step comes next.
+  const openStop = item => !['resolved', 'closed', 'released'].includes(String(item.status ?? '').trim().toLowerCase());
+  async function renderStopped() {
+    $('stoppedTitle').textContent = pick('Stopped permits', 'التصاريح الموقوفة');
+    $('stoppedHelp').textContent = pick('Three steps: 1) close the stop-work report once controls are verified, 2) request resumption with evidence, 3) record the HSE decision. Pick a permit to continue.', 'ثلاث خطوات: 1) أغلق بلاغ الإيقاف بعد التحقق من الضوابط، 2) اطلب الاستئناف مع الأدلة، 3) سجّل قرار السلامة. اختر تصريحًا للمتابعة.');
+    const list = $('stoppedList'); list.replaceChildren();
+    let permits, cases;
+    try { [permits, cases] = await Promise.all([SafePermitSafety.permits(), SafePermitSafety.list('stopworks')]); }
+    catch (_) { list.append(node('li', pick('Stopped permits could not be loaded. Enter a permit ID below.', 'تعذر تحميل التصاريح الموقوفة. أدخل رقم التصريح أدناه.'))); return; }
+    const stopped = permits.filter(p => String(p.status ?? '').trim().toLowerCase() === 'stopped');
+    if (!stopped.length) { list.append(node('li', pick('No permit is stopped right now.', 'لا يوجد تصريح موقوف حاليًا.'))); return; }
+    for (const p of stopped) {
+      const id = String(p.id), mine = cases.filter(c => String(c.permitId).trim().toUpperCase() === id.toUpperCase());
+      const next = mine.some(openStop) ? 'close' : p.resumeRequest?.status === 'Pending HSE Review' ? 'decide' : 'request';
+      const li = node('li'); li.className = 'resume-queue__row'; li.dataset.next = next;
+      const who = node('div'); who.className = 'resume-queue__who';
+      who.append(node('strong', id + ' · ' + (p.basicInfo?.workTitle || p.workTitle || pick('Untitled permit', 'تصريح بلا عنوان'))));
+      const reason = mine.find(openStop)?.title || mine[mine.length - 1]?.title;
+      if (reason) who.append(node('small', pick('Stop reason: ', 'سبب الإيقاف: ') + reason));
+      const hint = node('span', next === 'close' ? pick('Step 1: the stop-work report is still open. Close it first.', 'الخطوة 1: بلاغ الإيقاف ما زال مفتوحًا. أغلقه أولًا.')
+        : next === 'request' ? pick('Step 2: ready for a resume request with evidence.', 'الخطوة 2: جاهز لطلب استئناف مع الأدلة.')
+        : pick('Step 3: waiting for your HSE decision.', 'الخطوة 3: بانتظار قرار السلامة.'));
+      hint.className = 'resume-queue__next';
+      const actions = node('div'); actions.className = 'resume-queue__actions';
+      if (next === 'close') {
+        const a = node('a', pick('Open Stop-Work center', 'فتح مركز إيقاف العمل')); a.className = 'sp-btn sp-btn--primary'; a.href = '../risk-command-center/?id=' + encodeURIComponent(id) + '#stopworks'; actions.append(a);
+      } else {
+        const b = node('button', next === 'request' ? pick('Request resumption', 'طلب الاستئناف') : pick('Review and decide', 'مراجعة وقرار')); b.type = 'button'; b.className = 'sp-btn sp-btn--primary';
+        b.onclick = () => { $('permit').value = id; run(inspect).then(() => $('resumeEvidenceTitle').scrollIntoView({ block: 'start' })); };
+        actions.append(b);
+      }
+      li.append(who, hint, actions); list.append(li);
+    }
+  }
+  function lockReviewer() {
+    const account = window.SafePermitAccounts?.sessionAccount?.();
+    if (account?.name) { $('reviewer').value = account.name; $('reviewer').readOnly = true; }
+  }
   function section(parent, title, content) { parent.append(node('h3',title),content); }
   function details(title, content) {
     const disclosure = node('details'); disclosure.append(node('summary',title),content); return disclosure;
@@ -143,6 +181,7 @@
       feedback(en+' Evidence refresh failed; reload before another action.', ar+' فشل تحديث الأدلة؛ أعد التحميل قبل إجراء آخر.',true);
     }
     $('result').focus({preventScroll:true});
+    renderStopped();
   }
   function required(ids) {
     ids.forEach(id => $(id).setAttribute('aria-invalid',String(!$(id).value.trim())));
@@ -171,8 +210,8 @@
   $('inspect').onclick = () => run(inspect);
   $('permit').addEventListener('input',() => { ++generation; current = null; snapshot = null; $('decision').value = ''; render(); });
   $('permit').addEventListener('change',() => run(inspect));
-  document.addEventListener('safepermit:languagechange',render);
+  document.addEventListener('safepermit:languagechange',() => { render(); renderStopped(); });
   document.addEventListener('safepermit:i18nready',render);
-  render();
-  if (query) run(inspect); else feedback('Enter a permit ID and refresh its evidence.','أدخل رقم التصريح وحدّث أدلته.');
+  render(); lockReviewer(); renderStopped();
+  if (query) run(inspect); else feedback('Pick a stopped permit above, or enter its ID, to load its evidence.','اختر تصريحًا موقوفًا من القائمة أعلاه أو أدخل رقمه لتحميل أدلته.');
 })();

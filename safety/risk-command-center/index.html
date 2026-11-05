@@ -2,16 +2,18 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<link rel="stylesheet" href="../../shared/css/page-loader.css?v=13.10.0" data-sp-loader-style>
+<script src="../../shared/js/page-loader.js?v=13.10.0"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="SafePermit Safety & Risk Command Center">
 <title>Safety &amp; Risk Command Center | SafePermit</title>
-<script src="../../shared/js/theme-init.js?v=13.6.0"></script>
+<script src="../../shared/js/theme-init.js?v=13.10.0"></script>
 <script src="../../shared/js/language-init.js"></script>
 <link rel="stylesheet" href="../../shared/css/shared.css">
-<link rel="stylesheet" href="../../shared/css/theme.css">
+<link rel="stylesheet" href="../../shared/css/theme.css?v=13.10.0">
 <link rel="stylesheet" href="../../shared/css/i18n.css">
 <link rel="stylesheet" href="../../shared/css/app-shell.css">
-<link rel="stylesheet" href="./suite.css">
+<link rel="stylesheet" href="./suite.css?v=13.10.0">
 <link rel="stylesheet" href="../../shared/css/refinement.css?v=13.9.4">
 </head>
 <body class="sp-app-body sp-refined">
@@ -36,19 +38,19 @@
 <div>
 <span class="sp-kicker">Safety &amp; Risk Command Center</span>
 <h1 class="sp-page-title" id="suite-title">Risk Register</h1>
-<p class="sp-page-lede">Manage risk information, oversight and supporting workflows. Human HSE approval remains mandatory.</p>
+<p class="sp-page-lede" id="suite-lede"></p>
 </div>
 <button class="sp-button sp-button--primary" id="suite-new" type="button">+ Add record</button>
 </header>
 <nav id="suite-nav" aria-label="Safety modules" hidden></nav>
 <div id="suite-error" class="sp-alert" role="alert" hidden></div>
 <section id="workflow-panel" class="visual">
-<h2>Integrated Permit Safety Review</h2>
-<p>Check a submitted permit against open safety gates, stop-work, isolation, residual risks and SIMOPS. Demo guidance only.</p>
+<h2 id="workflow-title">Integrated Permit Safety Review</h2>
+<p id="workflow-help">Check a submitted permit against open safety gates, stop-work, isolation, residual risks and SIMOPS. Demo guidance only.</p>
 <div class="toolbar">
 <input id="workflow-permit" placeholder="Permit ID" aria-label="Permit ID to review">
 <button id="workflow-check" class="sp-button" type="button">Run safety review</button>
-<button id="workflow-scan" class="sp-button" type="button">Scan SIMOPS</button>
+<button id="workflow-scan" class="sp-button" type="button" hidden>Scan SIMOPS</button>
 </div>
 <div id="workflow-result" aria-live="polite"></div>
 </section>
@@ -69,14 +71,12 @@
 <option>Closed</option>
 <option>Stopped</option>
 </select>
-<button id="suite-scan" class="sp-button" type="button" hidden>Scan existing permits for overlaps</button>
 <span id="suite-count"></span>
 </div>
 <p id="suite-loading" hidden>Loading…</p>
 <div id="suite-list" class="records"></div>
 </section>
 <p class="sp-notice">Demo records are stored only in this browser. No real work permits, authorization, IoT feed or employee credentials are validated here.</p>
-<p class="footnote">Risk levels are illustrative. All authorizations, stop-work decisions, isolation verifications, competencies and incident closure require trusted backend validation and site policies. “Intelligence” is descriptive; “map” is a zone listing until actual GIS data is available.</p>
 </section>
 </div>
 <div class="sp-app-overlay" id="safetyOverlay"></div>
@@ -91,16 +91,22 @@
 <button type="submit" form="suite-form" class="sp-button sp-button--primary save">Save demo record</button>
 </div>
 </div>
-<script src="../../shared/js/paths.js"></script>
-<script src="../../shared/js/theme.js"></script>
+<script src="../../shared/js/paths.js?v=13.10.0"></script>
+
+
+
+<script src="../../shared/js/account-onboarding.js?v=13.10.0"></script>
+<script src="../../shared/js/account-data.js?v=13.10.0"></script>
+<script src="../../shared/js/work-assignments.js?v=13.10.0"></script>
+<script src="../../shared/js/theme.js?v=13.10.0"></script>
 <script src="../../shared/js/i18n.js"></script>
-<script src="../../shared/js/data-adapter.js"></script>
-<script src="../../shared/js/safety-suite-store.js"></script>
-<script src="../../shared/js/safety-workflow.js"></script>
-<script src="../../shared/js/incident-workflow.js"></script>
+<script src="../../shared/js/data-adapter.js?v=13.10.0"></script>
+<script src="../../shared/js/safety-suite-store.js?v=13.10.0"></script>
+<script src="../../shared/js/safety-workflow.js?v=13.10.0"></script>
+<script src="../../shared/js/incident-workflow.js?v=13.10.0"></script>
 <script src="../../shared/js/suite-editor.js"></script>
-<script src="../../shared/js/safety-suite-ui.js"></script>
-<script src="../../shared/js/shared.js?v=13.6.0"></script>
+<script src="../../shared/js/safety-suite-ui.js?v=13.10.0"></script>
+<script src="../../shared/js/shared.js?v=13.10.0"></script>
 <script src="../../shared/js/app-shell.js"></script>
 </body>
 </html>

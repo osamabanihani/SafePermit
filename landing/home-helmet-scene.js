@@ -37,6 +37,18 @@
     let sweep = null;
     const now = function () { return window.performance && window.performance.now ? window.performance.now() : Date.now(); };
     const approach = function (a, b, dt, tau) { return tau <= 0 ? b : a + (b - a) * (1 - Math.exp(-dt / tau)); };
+    // The camera rig has mass: rig moves use a critically damped spring, which eases in as well as
+    // out and never overshoots. Lighting values keep the first-order approach.
+    const RIG = ["yaw", "pitch", "dist", "lookX", "lookY"];
+    const rigVelocity = { yaw: 0, pitch: 0, dist: 0, lookX: 0, lookY: 0 };
+    function springRig(k, dt, tau) {
+      if (tau <= 0) { cur[k] = tgt[k]; rigVelocity[k] = 0; return; }
+      const omega = 2.2 / tau, steps = dt > 1 / 50 ? 2 : 1, h = dt / steps;
+      for (let i = 0; i < steps; i++) {
+        rigVelocity[k] += (omega * omega * (tgt[k] - cur[k]) - 2 * omega * rigVelocity[k]) * h;
+        cur[k] += rigVelocity[k] * h;
+      }
+    }
     const clampValue = function (v, limit) { return Math.max(-limit, Math.min(limit, v)); };
     function resize(w, h) {
       if (disposed) return;
@@ -56,18 +68,24 @@
       const keys = ["yaw", "pitch", "dist", "lookX", "lookY", "exposure", "rim", "tech", "focusAmt", "field", "scanOn"];
       for (let i = 0; i < keys.length; i++) if (Math.abs(cur[keys[i]] - tgt[keys[i]]) > .0005) return false;
       for (let i = 0; i < 4; i++) if (Math.abs(cur.focus[i] - tgt.focus[i]) > .0005) return false;
+      for (let i = 0; i < RIG.length; i++) if (Math.abs(rigVelocity[RIG[i]]) > .0005) return false;
       return Math.abs(user.yaw - user.tYaw) < .0005 && Math.abs(user.pitch - user.tPitch) < .0005 && !user.dragging && Math.abs(user.velocity) < .001;
     }
     function step(dt) {
       const tau = reduced ? 0 : tgt.tau;
-      ["yaw", "pitch", "dist", "lookX", "lookY", "tech", "focusAmt", "scanOn"].forEach(function (k) { cur[k] = approach(cur[k], tgt[k], dt, tau); });
+      RIG.forEach(function (k) { springRig(k, dt, tau); });
+      ["tech", "focusAmt", "scanOn"].forEach(function (k) { cur[k] = approach(cur[k], tgt[k], dt, tau); });
       ["exposure", "rim", "field"].forEach(function (k) { cur[k] = approach(cur[k], tgt[k], dt, reduced ? 0 : tgt.tau * 1.3); });
       for (let i = 0; i < 4; i++) cur.focus[i] = approach(cur.focus[i], tgt.focus[i], dt, tau);
       // Inertia: a released drag keeps turning and decays; touch rotation drifts home after a pause.
       if (!user.dragging && Math.abs(user.velocity) > .001) {
         user.tYaw = clampValue(user.tYaw + user.velocity * dt, YAW_LIMIT);
-        user.velocity *= Math.exp(-dt / .32);
-        if (Math.abs(user.tYaw) >= YAW_LIMIT) user.velocity = 0;
+        // Bearing friction, plus extra drag inside the last 25% of travel so a hard flick eases
+        // to rest against the end stop instead of hitting a wall.
+        const edge = Math.max(0, Math.abs(user.tYaw) / YAW_LIMIT - .75) / .25;
+        const outward = Math.sign(user.velocity) === Math.sign(user.tYaw);
+        user.velocity *= Math.exp(-dt / .32) * (outward ? Math.exp(-dt * 14 * edge * edge) : 1);
+        if (Math.abs(user.tYaw) >= YAW_LIMIT && outward) user.velocity = 0;
       }
       if (user.touch && !user.dragging && Math.abs(user.velocity) <= .001 && now() - user.releasedAt > 2600) { user.tYaw = 0; user.tPitch = 0; user.touch = false; }
       const pointerTau = reduced ? 0 : user.dragging ? .06 : .28;
@@ -76,11 +94,13 @@
     }
     function applyStudio() {
       const mirror = rtl ? -1 : 1;
-      model.rotation.y = mirror * (cur.yaw + user.yaw);
+      // Idle: a slow display-turntable sway. The helmet stays seated on the floor (no hovering bob),
+      // so its contact shadow and the studio light never drift apart.
+      const idle = idleFloat && !reduced && !lowPower ? Math.sin(clock * .38) * .07 + Math.sin(clock * .17 + 1.3) * .025 : 0;
+      model.rotation.y = mirror * (cur.yaw + user.yaw + idle);
       model.rotation.x = cur.pitch + user.pitch;
-      const float = idleFloat && !reduced && !lowPower ? Math.sin(clock * 1.1) * .018 : 0;
-      model.position.y = -.42 + float;
-      model.rotation.z = idleFloat && !reduced && !lowPower ? Math.sin(clock * .7) * .006 : 0;
+      model.position.y = -.42;
+      model.rotation.z = 0;
       placeCamera();
       // The key light follows the pointer a little, so rotation reads as light moving over the shell.
       studio.uKey.value.set(-2.6 - user.yaw * 3.2 * mirror, 4.0 + user.pitch * 6, 3.2);
@@ -138,7 +158,7 @@
     function setPose(pose, immediate) {
       tgt = Object.assign({}, BASE, pose || {});
       tgt.focus = (pose && pose.focus ? pose.focus : BASE.focus).slice();
-      if (immediate) { Object.keys(tgt).forEach(function (k) { if (k !== "focus") cur[k] = tgt[k]; }); cur.focus = tgt.focus.slice(); }
+      if (immediate) { Object.keys(tgt).forEach(function (k) { if (k !== "focus") cur[k] = tgt[k]; }); cur.focus = tgt.focus.slice(); RIG.forEach(function (k) { rigVelocity[k] = 0; }); }
       dirty = true; wake();
     }
     const vector = new T.Vector3(), normal = new T.Vector3(), toCamera = new T.Vector3();
@@ -183,7 +203,8 @@
       drag: function (dx, dt) {
         const delta = dx * 1.6 * (rtl ? -1 : 1);
         user.tYaw = clampValue(user.tYaw + delta, YAW_LIMIT);
-        if (dt > 0) user.velocity = user.velocity * .4 + (delta / dt) * .6;
+        // Time-weighted release velocity: the same flick gives the same spin at any input event rate.
+        if (dt > 0) user.velocity += (delta / dt - user.velocity) * (1 - Math.exp(-dt / .045));
         wake();
       },
       dragEnd: function () { user.dragging = false; user.releasedAt = now(); if (reduced) user.velocity = 0; user.velocity = clampValue(user.velocity, 3); wake(); },

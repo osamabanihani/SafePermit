@@ -4,10 +4,7 @@
   const sidebarOpen = document.getElementById("sidebarOpen");
   const sidebarClose = document.getElementById("sidebarClose");
 
-  const organizationName = document.getElementById("organizationName");
   const supportEmail = document.getElementById("supportEmail");
-  const defaultLandingPage = document.getElementById("defaultLandingPage");
-  const itemsPerPage = document.getElementById("itemsPerPage");
 
   const defaultPermitValidity = document.getElementById("defaultPermitValidity");
   const maximumPermitDuration = document.getElementById("maximumPermitDuration");
@@ -36,10 +33,7 @@
   const storageKey = "safePermitAdminSettings";
 
   const defaults = {
-    organizationName: "SafePermit Demo Organization",
     supportEmail: "support@safepermit.com",
-    defaultLandingPage: "dashboard",
-    itemsPerPage: 20,
     defaultPermitValidity: 8,
     maximumPermitDuration: 24,
     autoExpirePermits: true,
@@ -109,10 +103,8 @@
   }
 
   function clearValidation() {
-    organizationName.classList.remove("is-invalid");
     supportEmail.classList.remove("is-invalid");
 
-    document.getElementById("organizationNameError").textContent = "";
     document.getElementById("supportEmailError").textContent = "";
   }
 
@@ -120,13 +112,6 @@
     clearValidation();
 
     let valid = true;
-
-    if (organizationName.value.trim().length < 3) {
-      organizationName.classList.add("is-invalid");
-      document.getElementById("organizationNameError").textContent =
-        "Organization name must be at least 3 characters.";
-      valid = false;
-    }
 
     const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -153,14 +138,12 @@
 
   function readForm() {
     return {
-      organizationName: organizationName.value.trim(),
       supportEmail: supportEmail.value.trim(),
-      defaultLandingPage: defaultLandingPage.value,
-      itemsPerPage: Number(itemsPerPage.value),
       defaultPermitValidity: Number(defaultPermitValidity.value),
       maximumPermitDuration: Number(maximumPermitDuration.value),
-      autoExpirePermits: autoExpirePermits.checked,
-      requireDecisionConfirmation: requireDecisionConfirmation.checked,
+      // Always on: these are safety rules, not preferences.
+      autoExpirePermits: true,
+      requireDecisionConfirmation: true,
       requireActivationConfirmation: requireActivationConfirmation ? requireActivationConfirmation.checked : true,
       requireClosureComment: requireClosureComment ? requireClosureComment.checked : true,
       notifications: {
@@ -176,18 +159,6 @@
   }
 
   function applySettings(settings) {
-    organizationName.value =
-      settings.organizationName || defaults.organizationName;
-
-    supportEmail.value =
-      settings.supportEmail || defaults.supportEmail;
-
-    defaultLandingPage.value =
-      settings.defaultLandingPage || defaults.defaultLandingPage;
-
-    itemsPerPage.value =
-      String(settings.itemsPerPage || defaults.itemsPerPage);
-
     defaultPermitValidity.value =
       String(
         settings.defaultPermitValidity ||
@@ -199,12 +170,6 @@
         settings.maximumPermitDuration ||
         defaults.maximumPermitDuration
       );
-
-    autoExpirePermits.checked =
-      settings.autoExpirePermits !== false;
-
-    requireDecisionConfirmation.checked =
-      settings.requireDecisionConfirmation !== false;
 
     if (requireActivationConfirmation) requireActivationConfirmation.checked = settings.requireActivationConfirmation !== false;
     if (requireClosureComment) requireClosureComment.checked = settings.requireClosureComment !== false;
@@ -357,14 +322,6 @@
       "click",
       closeResetModal
     );
-
-  organizationName.addEventListener(
-    "input",
-    function () {
-      organizationName.classList.remove("is-invalid");
-      document.getElementById("organizationNameError").textContent = "";
-    }
-  );
 
   supportEmail.addEventListener(
     "input",

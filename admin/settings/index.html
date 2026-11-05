@@ -4,14 +4,16 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"/>
+<link rel="stylesheet" href="../../shared/css/page-loader.css?v=13.10.0" data-sp-loader-style>
+<script src="../../shared/js/page-loader.js?v=13.10.0"></script>
 <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
 <meta content="SafePermit - Admin Settings" name="description"/>
 <title data-i18n-text="admin.settings.settings_safepermit">Settings | SafePermit</title>
-<script src="../../shared/js/theme-init.js?v=13.6.0"></script>
+<script src="../../shared/js/theme-init.js?v=13.10.0"></script>
 <script src="../../shared/js/language-init.js"></script>
 <link href="../../shared/css/shared.css" rel="stylesheet"/>
 <link href="settings.css" rel="stylesheet"/>
-<link href="../../shared/css/theme.css" rel="stylesheet"/>
+<link href="../../shared/css/theme.css?v=13.10.0" rel="stylesheet"/>
 <link href="../../shared/css/i18n.css" rel="stylesheet"/>
 <link href="../../shared/css/ai-entry.css" rel="stylesheet"/><link rel="stylesheet" href="../../shared/css/refinement.css?v=13.9.4">
 </head>
@@ -52,7 +54,7 @@
 <span class="admin-kicker" data-i18n-text="admin.settings.administration">Administration</span>
 <h1 data-i18n-text="admin.settings.settings">Settings</h1>
 <p data-i18n-text="admin.settings.configure_safepermit_defaults_notification_behavior_permit_control">
-              Configure SafePermit defaults, notification behavior, and permit-control preferences.
+              Saved in this browser only. Permit rules are fixed (approval order, risk limits, automatic expiry, a note on every decision). These settings change: the default and maximum length of new tasks, which Admin notifications you receive and when an expiry alert appears, and the support contact shown in the account menu.
             </p>
 </div>
 <div class="admin-settings-header__actions">
@@ -70,39 +72,15 @@
 <div class="admin-settings-card__header">
 <div>
 <span class="admin-settings-card__eyebrow" data-i18n-text="admin.settings.general">General</span>
-<h2 data-i18n-text="admin.settings.system_information">System Information</h2>
-<p data-i18n-text="admin.settings.basic_information_used_across_safepermit_frontend">Basic information used across the SafePermit frontend.</p>
+<h2 data-i18n-text="admin.settings.system_information">Support contact</h2>
+<p data-i18n-text="admin.settings.basic_information_used_across_safepermit_frontend">Shown in every account menu as a “Contact support” link.</p>
 </div>
 </div>
 <div class="admin-settings-fields">
 <div class="admin-settings-field">
-<label data-i18n-text="admin.settings.organization_name" for="organizationName">Organization Name</label>
-<input id="organizationName" maxlength="80" type="text" value="SafePermit Demo Organization"/>
-<small id="organizationNameError"></small>
-</div>
-<div class="admin-settings-field">
 <label data-i18n-text="admin.settings.support_email" for="supportEmail">Support Email</label>
 <input id="supportEmail" maxlength="100" type="email" value="support@safepermit.com"/>
 <small id="supportEmailError"></small>
-</div>
-<div class="admin-settings-field">
-<label data-i18n-text="admin.settings.admin_default_landing_page" for="defaultLandingPage">Admin Default Landing Page</label>
-<select id="defaultLandingPage">
-<option data-i18n-text="admin.settings.dashboard" value="dashboard">Dashboard</option>
-<option data-i18n-text="admin.settings.pending_permits" value="pending-permits">Pending Permits</option>
-<option value="active-permits">Active Permits</option>
-<option data-i18n-text="admin.settings.reports_audit" value="reports-audit">Reports &amp; Audit</option>
-</select>
-<small></small>
-</div>
-<div class="admin-settings-field">
-<label data-i18n-text="admin.settings.default_items_per_page" for="itemsPerPage">Default Items Per Page</label>
-<select id="itemsPerPage">
-<option value="10">10</option>
-<option value="20">20</option>
-<option value="50">50</option>
-</select>
-<small></small>
 </div>
 </div>
 </section>
@@ -140,16 +118,16 @@
 <label class="admin-setting-switch">
 <span>
 <strong data-i18n-text="admin.settings.auto_expire_permits_after_end_time">Auto-expire permits after end time</strong>
-<small data-i18n-text="admin.settings.permits_automatically_move_expired_after_their_approved">Permits automatically move to Expired after their approved end time.</small>
+<small data-i18n-text="admin.settings.permits_automatically_move_expired_after_their_approved">Always on: permits move to Expired automatically once their end time passes.</small>
 </span>
-<input checked="" id="autoExpirePermits" type="checkbox"/>
+<input checked="" disabled="" id="autoExpirePermits" type="checkbox"/>
 </label>
 <label class="admin-setting-switch">
 <span>
 <strong data-i18n-text="admin.settings.require_final_confirmation_before_decisions">Require final confirmation before decisions</strong>
-<small data-i18n-text="admin.settings.reviewers_must_confirm_they_checked_permit_details">Reviewers must confirm they checked permit details before submitting a decision.</small>
+<small data-i18n-text="admin.settings.reviewers_must_confirm_they_checked_permit_details">Always on: reviewers must confirm they checked the permit before submitting a decision.</small>
 </span>
-<input checked="" id="requireDecisionConfirmation" type="checkbox"/>
+<input checked="" disabled="" id="requireDecisionConfirmation" type="checkbox"/>
 </label>
 <label class="admin-setting-switch">
 <span>
@@ -162,7 +140,7 @@
 </section>
 <section class="admin-settings-card">
 <div class="admin-settings-card__header"><div><span class="admin-settings-card__eyebrow">Lifecycle Control</span><h2>Activation &amp; Closure</h2><p>Admin owns the transitions from Approved to Active and from Active to Closed.</p></div><span class="admin-profile-readonly-badge">Admin controlled</span></div>
-<div class="admin-setting-switches"><label class="admin-setting-switch"><span><strong>Require confirmation before activation</strong><small>Prevents accidental start of an Approved permit.</small></span><input checked="" id="requireActivationConfirmation" type="checkbox"/></label><label class="admin-setting-switch"><span><strong>Require closure comment</strong><small>Admin records why and when an Active permit is closed.</small></span><input checked="" id="requireClosureComment" type="checkbox"/></label></div>
+<div class="admin-setting-switches"><label class="admin-setting-switch"><span><strong>Require confirmation before activation</strong><small>Always on: activation rechecks every condition immediately before it is saved.</small></span><input checked="" disabled="" id="requireActivationConfirmation" type="checkbox"/></label><label class="admin-setting-switch"><span><strong>Require closure comment</strong><small>Always on: closing needs a note of at least 10 characters.</small></span><input checked="" disabled="" id="requireClosureComment" type="checkbox"/></label></div>
 <div class="admin-settings-fields"><div class="admin-settings-field"><label>Permit control page</label><a class="sp-btn sp-btn--secondary" href="../active-permits/">Open Active Permits</a><small>Use the lifecycle page for Activate and Close actions.</small></div></div></section>
 <section class="admin-settings-card">
 <div class="admin-settings-card__header">
@@ -344,11 +322,17 @@
 </div>
 </div>
 <div id="shared-footer"></div>
-<script src="../../shared/js/paths.js"></script>
-<script src="../../shared/js/theme.js"></script>
+<script src="../../shared/js/paths.js?v=13.10.0"></script>
+
+
+
+<script src="../../shared/js/account-onboarding.js?v=13.10.0"></script>
+<script src="../../shared/js/account-data.js?v=13.10.0"></script>
+<script src="../../shared/js/work-assignments.js?v=13.10.0"></script>
+<script src="../../shared/js/theme.js?v=13.10.0"></script>
 <script src="../../shared/js/i18n.js"></script>
-<script src="../../shared/js/data-adapter.js"></script>
-<script src="../../shared/js/shared.js?v=13.6.0"></script>
-<script src="settings.js"></script>
+<script src="../../shared/js/data-adapter.js?v=13.10.0"></script>
+<script src="../../shared/js/shared.js?v=13.10.0"></script>
+<script src="settings.js?v=13.10.0"></script>
 <script src="../../shared/js/ai-entry-nav.js"></script></body>
 </html>

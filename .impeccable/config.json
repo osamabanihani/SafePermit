@@ -1,0 +1,419 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "plus jakarta sans",
+        "files": [
+          "shared/css/nav-overlay.css"
+        ],
+        "createdAt": "2026-10-27T21:45:52.242Z",
+        "reason": "Agent: existing bundled navigation typeface declared by @font-face and --sp-nav-font before this change; AGENTS.md requires preserving the incumbent design during maintenance. This task only fixes section navigation."
+      },
+      {
+        "rule": "overused-font",
+        "value": "arial",
+        "files": [
+          "shared/js/shared.js"
+        ],
+        "createdAt": "2026-10-27T22:17:48.564Z",
+        "reason": "Agent: Arial is the pre-existing emergency fallback for the component-load failure message at line 184, shown when shared markup cannot load. A system font is appropriate when site resources fail; the theme change only edits the handler at line 392."
+      },
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "shared/css/session-sidebar.css"
+        ],
+        "createdAt": "2026-10-27T22:23:25.578Z",
+        "reason": "Agent: pre-existing 3px active-navigation indicator on .sp-session-link.is-active::before communicates the current page, rather than decorating a card. AGENTS.md requires preserving role navigation and the established design; the requested change only hides scrollbars."
+      },
+      {
+        "rule": "buried-raster",
+        "value": "*",
+        "files": [
+          "auth/login/index.html"
+        ],
+        "createdAt": "2026-10-27T22:38:07.608Z",
+        "reason": "Agent: spw-fallback is deliberately hidden while WebGL is live and is revealed by .spw-scene.is-fallback after WebGL failure. Verified CSS and existing fallback tests; not a buried decorative image."
+      },
+      {
+        "rule": "buried-raster",
+        "value": "*",
+        "files": [
+          "auth/reset-password/index.html"
+        ],
+        "createdAt": "2026-10-27T22:38:07.854Z",
+        "reason": "Agent: spw-fallback is deliberately hidden while WebGL is live and is revealed by .spw-scene.is-fallback after WebGL failure. Verified CSS and existing fallback tests; not a buried decorative image."
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "auth/login/index.html"
+        ],
+        "createdAt": "2026-10-27T22:38:08.109Z",
+        "reason": "Agent: browser-computed role rows have 12px vertical padding under their dividers, and the demo note has 14px top padding under its only border. Detector mistakes container padding and overridden border sides for flush text."
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "auth/reset-password/index.html"
+        ],
+        "createdAt": "2026-10-27T22:38:08.380Z",
+        "reason": "Agent: .spg-demo-note.spw-note has only a top divider with 14px top padding; browser screenshot confirms no bottom border. The detector reads an overridden dashed border from auth.css."
+      },
+      {
+        "rule": "ai-color-palette",
+        "value": "*",
+        "files": [
+          "admin/users/index.html"
+        ],
+        "createdAt": "2026-10-27T22:38:08.671Z",
+        "reason": "Agent: browser scan of rendered main content found no purple hues; actual role badges use navy, blue, orange and muted green. Static detector reports non-rendered or overridden shared styles."
+      },
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "admin/users/index.html"
+        ],
+        "createdAt": "2026-10-27T22:38:08.951Z",
+        "reason": "Agent: detector names .sp-ai-entry::before but the actual Admin Users DOM has zero .sp-ai-entry elements. Shared CSS for another surface is not a rendered stripe on this page."
+      },
+      {
+        "rule": "codex-grid-background",
+        "value": "*",
+        "files": [
+          "auth/login/index.html"
+        ],
+        "createdAt": "2026-10-27T22:38:09.245Z",
+        "reason": "Agent: established Worksite design uses an engineering grid behind its actual WebGL industrial miniature. This backdrop predates the onboarding change; AGENTS.md requires preserving the incumbent worksite design."
+      },
+      {
+        "rule": "codex-grid-background",
+        "value": "*",
+        "files": [
+          "auth/reset-password/index.html"
+        ],
+        "createdAt": "2026-10-27T22:38:09.496Z",
+        "reason": "Agent: established Worksite design uses an engineering grid behind its actual WebGL industrial miniature. This backdrop predates the onboarding change; AGENTS.md requires preserving the incumbent worksite design."
+      },
+      {
+        "rule": "broken-image",
+        "value": "*",
+        "files": [
+          "worker/profile/index.html"
+        ],
+        "createdAt": "2026-10-27T23:07:51.326Z",
+        "reason": "Agent: these are hidden optional profile photo image elements. They receive a src only after a user selects or restores a photo; otherwise initials are shown. Browser identity tests verify absent photos stay hidden and no sample photo leaks into created accounts."
+      },
+      {
+        "rule": "broken-image",
+        "value": "*",
+        "files": [
+          "supervisor/profile/index.html"
+        ],
+        "createdAt": "2026-10-27T23:07:51.862Z",
+        "reason": "Agent: these are hidden optional profile photo image elements. They receive a src only after a user selects or restores a photo; otherwise initials are shown. Browser identity tests verify absent photos stay hidden and no sample photo leaks into created accounts."
+      },
+      {
+        "rule": "broken-image",
+        "value": "*",
+        "files": [
+          "safety/profile/index.html"
+        ],
+        "createdAt": "2026-10-27T23:07:52.142Z",
+        "reason": "Agent: these are hidden optional profile photo image elements. They receive a src only after a user selects or restores a photo; otherwise initials are shown. Browser identity tests verify absent photos stay hidden and no sample photo leaks into created accounts."
+      },
+      {
+        "rule": "broken-image",
+        "value": "*",
+        "files": [
+          "admin/profile/index.html"
+        ],
+        "createdAt": "2026-10-27T23:07:52.488Z",
+        "reason": "Agent: these are hidden optional profile photo image elements. They receive a src only after a user selects or restores a photo; otherwise initials are shown. Browser identity tests verify absent photos stay hidden and no sample photo leaks into created accounts."
+      },
+      {
+        "rule": "broken-image",
+        "value": "*",
+        "files": [
+          "shared/components/navbar.html"
+        ],
+        "createdAt": "2026-10-29T09:36:00.231Z",
+        "reason": "Agent: this fetched navbar template intentionally uses data-sp-logo. shared.js applyLinks sets assets/images/logo/logo-mark.png; real browser checks confirm the logo loads with naturalWidth above zero on desktop and mobile in English and Arabic."
+      },
+      {
+        "rule": "overused-font",
+        "value": "plus jakarta sans",
+        "createdAt": "2026-10-29T11:58:42.795Z",
+        "reason": "Agent: retaining the existing navbar typeface because the user explicitly requested restoring the original navbar and stopping its redesign. This font belongs to that restored design."
+      },
+      {
+        "rule": "pulsing-dot",
+        "value": "*",
+        "files": [
+          "auth/login/index.html"
+        ],
+        "createdAt": "2026-10-30T09:08:42.879Z",
+        "reason": "User explicitly requested animated gold loading dots. Verified finding is .sp-loader__dots span using sp-loader-dot: a real readiness indicator removed on completion or timeout and static under reduced motion. This rule exposes no narrower extractable ignore value."
+      },
+      {
+        "rule": "pulsing-dot",
+        "value": "*",
+        "files": [
+          "admin/users/index.html"
+        ],
+        "createdAt": "2026-10-30T09:08:42.902Z",
+        "reason": "User explicitly requested animated gold loading dots. Verified finding is .sp-loader__dots span using sp-loader-dot: a real readiness indicator removed on completion or timeout and static under reduced motion. This rule exposes no narrower extractable ignore value."
+      },
+      {
+        "rule": "pulsing-dot",
+        "value": "*",
+        "files": [
+          "auth/reset-password/index.html"
+        ],
+        "createdAt": "2026-10-30T09:08:42.922Z",
+        "reason": "User explicitly requested animated gold loading dots. Verified finding is .sp-loader__dots span using sp-loader-dot: a real readiness indicator removed on completion or timeout and static under reduced motion. This rule exposes no narrower extractable ignore value."
+      },
+      {
+        "rule": "pulsing-dot",
+        "value": "*",
+        "files": [
+          "worker/profile/index.html"
+        ],
+        "createdAt": "2026-10-30T09:08:42.943Z",
+        "reason": "User explicitly requested animated gold loading dots. Verified finding is .sp-loader__dots span using sp-loader-dot: a real readiness indicator removed on completion or timeout and static under reduced motion. This rule exposes no narrower extractable ignore value."
+      },
+      {
+        "rule": "pulsing-dot",
+        "value": "*",
+        "files": [
+          "supervisor/profile/index.html"
+        ],
+        "createdAt": "2026-10-30T09:08:42.964Z",
+        "reason": "User explicitly requested animated gold loading dots. Verified finding is .sp-loader__dots span using sp-loader-dot: a real readiness indicator removed on completion or timeout and static under reduced motion. This rule exposes no narrower extractable ignore value."
+      },
+      {
+        "rule": "pulsing-dot",
+        "value": "*",
+        "files": [
+          "supervisor/assignments/index.html"
+        ],
+        "createdAt": "2026-11-02T12:55:16.903Z",
+        "reason": "Assistant: inherited sp-loader dots indicate actual document readiness; the existing loader was explicitly requested by the user and remains unchanged."
+      },
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "supervisor/assignments/index.html"
+        ],
+        "createdAt": "2026-11-02T12:55:16.928Z",
+        "reason": "Assistant: detector points to inherited shared sp-ai-entry affordance, unchanged to preserve the existing site design; no task surface adds a side accent."
+      },
+      {
+        "rule": "ai-color-palette",
+        "value": "*",
+        "files": [
+          "supervisor/assignments/index.html"
+        ],
+        "createdAt": "2026-11-02T12:55:16.951Z",
+        "reason": "Assistant: shared AI entry colors are inherited unchanged; assignment controls use existing SafePermit navy and orange tokens. Exception is scoped to these two pages."
+      },
+      {
+        "rule": "pulsing-dot",
+        "value": "*",
+        "files": [
+          "worker/tasks/index.html"
+        ],
+        "createdAt": "2026-11-02T12:55:16.974Z",
+        "reason": "Assistant: inherited sp-loader dots indicate actual document readiness; the existing loader was explicitly requested by the user and remains unchanged."
+      },
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "worker/tasks/index.html"
+        ],
+        "createdAt": "2026-11-02T12:55:16.996Z",
+        "reason": "Assistant: detector points to inherited shared sp-ai-entry affordance, unchanged to preserve the existing site design; no task surface adds a side accent."
+      },
+      {
+        "rule": "ai-color-palette",
+        "value": "*",
+        "files": [
+          "worker/tasks/index.html"
+        ],
+        "createdAt": "2026-11-02T12:55:17.017Z",
+        "reason": "Assistant: shared AI entry colors are inherited unchanged; assignment controls use existing SafePermit navy and orange tokens. Exception is scoped to these two pages."
+      },
+      {
+        "rule": "pulsing-dot",
+        "value": "*",
+        "files": [
+          "platform-owner/login/index.html"
+        ],
+        "createdAt": "2026-11-04T17:20:30.323Z",
+        "reason": "Agent: the user requested three animated gold loading dots; this shared page loader tracks actual window readiness, has a maximum timeout, and respects reduced motion. It is a genuine loading indicator, not decorative live status."
+      },
+      {
+        "rule": "pulsing-dot",
+        "value": "*",
+        "files": [
+          "platform-owner/dashboard/index.html"
+        ],
+        "createdAt": "2026-11-04T17:20:30.464Z",
+        "reason": "Agent: the user requested three animated gold loading dots; this shared page loader tracks actual window readiness, has a maximum timeout, and respects reduced motion. It is a genuine loading indicator, not decorative live status."
+      },
+      {
+        "rule": "pulsing-dot",
+        "value": "*",
+        "files": [
+          "platform-owner/requests/index.html"
+        ],
+        "createdAt": "2026-11-04T17:20:30.682Z",
+        "reason": "Agent: the user requested three animated gold loading dots; this shared page loader tracks actual window readiness, has a maximum timeout, and respects reduced motion. It is a genuine loading indicator, not decorative live status."
+      },
+      {
+        "rule": "pulsing-dot",
+        "value": "*",
+        "files": [
+          "platform-owner/companies/index.html"
+        ],
+        "createdAt": "2026-11-04T17:20:30.879Z",
+        "reason": "Agent: the user requested three animated gold loading dots; this shared page loader tracks actual window readiness, has a maximum timeout, and respects reduced motion. It is a genuine loading indicator, not decorative live status."
+      },
+      {
+        "rule": "pulsing-dot",
+        "value": "*",
+        "files": [
+          "platform-owner/quotes/index.html"
+        ],
+        "createdAt": "2026-11-04T17:20:31.169Z",
+        "reason": "Agent: the user requested three animated gold loading dots; this shared page loader tracks actual window readiness, has a maximum timeout, and respects reduced motion. It is a genuine loading indicator, not decorative live status."
+      },
+      {
+        "rule": "pulsing-dot",
+        "value": "*",
+        "files": [
+          "platform-owner/subscriptions/index.html"
+        ],
+        "createdAt": "2026-11-04T17:20:31.257Z",
+        "reason": "Agent: the user requested three animated gold loading dots; this shared page loader tracks actual window readiness, has a maximum timeout, and respects reduced motion. It is a genuine loading indicator, not decorative live status."
+      },
+      {
+        "rule": "pulsing-dot",
+        "value": "*",
+        "files": [
+          "platform-owner/invoices/index.html"
+        ],
+        "createdAt": "2026-11-04T17:20:31.321Z",
+        "reason": "Agent: the user requested three animated gold loading dots; this shared page loader tracks actual window readiness, has a maximum timeout, and respects reduced motion. It is a genuine loading indicator, not decorative live status."
+      },
+      {
+        "rule": "pulsing-dot",
+        "value": "*",
+        "files": [
+          "platform-owner/audit/index.html"
+        ],
+        "createdAt": "2026-11-04T17:20:31.394Z",
+        "reason": "Agent: the user requested three animated gold loading dots; this shared page loader tracks actual window readiness, has a maximum timeout, and respects reduced motion. It is a genuine loading indicator, not decorative live status."
+      },
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "platform-owner/dashboard/index.html"
+        ],
+        "createdAt": "2026-11-04T18:01:11.289Z",
+        "reason": "Agent: user explicitly requested the original site visual identity. This is the existing shared sidebar current-page navigation indicator, verified at 2px in the final shared CSS, not a decorative card border. Preserve the functional selected-page cue."
+      },
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "platform-owner/requests/index.html"
+        ],
+        "createdAt": "2026-11-04T18:01:11.351Z",
+        "reason": "Agent: user explicitly requested the original site visual identity. This is the existing shared sidebar current-page navigation indicator, verified at 2px in the final shared CSS, not a decorative card border. Preserve the functional selected-page cue."
+      },
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "platform-owner/companies/index.html"
+        ],
+        "createdAt": "2026-11-04T18:01:11.410Z",
+        "reason": "Agent: user explicitly requested the original site visual identity. This is the existing shared sidebar current-page navigation indicator, verified at 2px in the final shared CSS, not a decorative card border. Preserve the functional selected-page cue."
+      },
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "platform-owner/quotes/index.html"
+        ],
+        "createdAt": "2026-11-04T18:01:11.478Z",
+        "reason": "Agent: user explicitly requested the original site visual identity. This is the existing shared sidebar current-page navigation indicator, verified at 2px in the final shared CSS, not a decorative card border. Preserve the functional selected-page cue."
+      },
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "platform-owner/subscriptions/index.html"
+        ],
+        "createdAt": "2026-11-04T18:01:11.539Z",
+        "reason": "Agent: user explicitly requested the original site visual identity. This is the existing shared sidebar current-page navigation indicator, verified at 2px in the final shared CSS, not a decorative card border. Preserve the functional selected-page cue."
+      },
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "platform-owner/invoices/index.html"
+        ],
+        "createdAt": "2026-11-04T18:01:11.590Z",
+        "reason": "Agent: user explicitly requested the original site visual identity. This is the existing shared sidebar current-page navigation indicator, verified at 2px in the final shared CSS, not a decorative card border. Preserve the functional selected-page cue."
+      },
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "platform-owner/audit/index.html"
+        ],
+        "createdAt": "2026-11-04T18:01:11.644Z",
+        "reason": "Agent: user explicitly requested the original site visual identity. This is the existing shared sidebar current-page navigation indicator, verified at 2px in the final shared CSS, not a decorative card border. Preserve the functional selected-page cue."
+      },
+      {
+        "rule": "low-contrast",
+        "value": "*",
+        "files": [
+          "platform-owner/dashboard/index.html"
+        ],
+        "createdAt": "2026-11-04T18:52:47.555Z",
+        "reason": "Agent: false positive on shared sidebar emergency fallback #7c8a93. Verified in the real light-theme browser: headings, Ctrl K and account meta compute to #65737C on #FFFFFF from existing tokens, exceeding 4.5:1. The reported fallback is not rendered."
+      },
+      {
+        "rule": "low-contrast",
+        "value": "*",
+        "files": [
+          "platform-owner/quotes/index.html"
+        ],
+        "createdAt": "2026-11-04T18:52:47.591Z",
+        "reason": "Agent: false positive on shared sidebar emergency fallback #7c8a93. Verified in the real light-theme browser: headings, Ctrl K and account meta compute to #65737C on #FFFFFF from existing tokens, exceeding 4.5:1. The reported fallback is not rendered."
+      },
+      {
+        "rule": "low-contrast",
+        "value": "*",
+        "files": [
+          "platform-owner/invoices/index.html"
+        ],
+        "createdAt": "2026-11-04T18:52:47.638Z",
+        "reason": "Agent: false positive on shared sidebar emergency fallback #7c8a93. Verified in the real light-theme browser: headings, Ctrl K and account meta compute to #65737C on #FFFFFF from existing tokens, exceeding 4.5:1. The reported fallback is not rendered."
+      }
+    ]
+  }
+}

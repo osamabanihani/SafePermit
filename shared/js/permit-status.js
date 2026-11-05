@@ -16,9 +16,9 @@
   // How far through the approval chain a stored status claims to be (number of approvals it implies).
   const IMPLIED = {
     "Pending Supervisor Review": 0, "Pending Safety Review": 1, "Pending Admin Approval": 2,
-    "Approved": 3, "Active": 3, "Closed": 3
+    "Approved": 3, "Active": 3, "Closed": 3, "Expired": 3
   };
-  const TERMINAL = new Set(["Rejected", "Closed", "Cancelled", "Canceled"]);
+  const TERMINAL = new Set(["Rejected", "Closed", "Cancelled", "Canceled", "Expired"]);
 
   // Integrated-review blocker text (safety-workflow.js) → where it is resolved.
   const BLOCKER_SECTIONS = [
@@ -62,7 +62,8 @@
     let tone = "neutral";
     if (/^Pending /.test(status)) tone = "info";
     else if (status === "Returned for Correction") tone = "warning";
-    else if (status === "Rejected" || status === "Stopped") tone = "danger";
+    else if (status === "Rejected" || status === "Stopped" || status === "Cancelled") tone = "danger";
+    else if (status === "Expired") tone = "warning";
     // Approved/Active stay neutral on purpose: the stored word is not evidence.
     return { status, tone, previousStatus: text(permit && permit.previousStatusBeforeStop) };
   }

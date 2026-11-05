@@ -337,7 +337,7 @@
   function loadDraftIntoForm(draft) {
     permitType.value = draft.permitType || "";
     workTitle.value = draft.workTitle || "";
-    description.value = draft.description || "";
+    description.value = assignedTask ? assignedTask.description : draft.description || "";
     site.value = draft.site || "";
     updateAreaOptions();
     area.value = draft.area || "";
@@ -380,6 +380,10 @@
       return;
     }
 
+    if(!/\.(pdf|jpe?g|png)$/i.test(file.name)||!['','application/pdf','image/jpeg','image/png'].includes(file.type)){
+      attachment.value='';selectedFile.hidden=true;formMessage.className='wizard-message is-error';
+      formMessage.textContent=document.documentElement.lang==='ar'?'اختر ملف PDF أو JPG أو PNG فقط.':'Choose a PDF, JPG or PNG file only.';return;
+    }
     const maximumSize = 5 * 1024 * 1024;
 
     if (file.size > maximumSize) {
@@ -408,10 +412,12 @@
     selectedFile.hidden = true;
   });
 
+  let assignedTask = null;
   function readDraft() {
     return {
+      ...(assignedTask ? {assignmentId:assignedTask.id,supervisorAccountId:assignedTask.supervisorId,supervisorAccountCreatedAt:assignedTask.supervisorCreatedAt} : {}),
       permitType: permitType.value, workTitle: workTitle.value,
-      description: description.value, site: site.value, area: area.value,
+      description: assignedTask ? assignedTask.description : description.value, site: site.value, area: area.value,
       startDate: startDate.value, startTime: startTime.value,
       endDate: endDate.value, endTime: endTime.value,
       supervisor: supervisor.value, workerCount: workerCount.value
@@ -430,7 +436,51 @@
       [startDate,endDate].every(input => !draft[input.id] || /^\d{4}-\d{2}-\d{2}$/.test(draft[input.id])) &&
       [startTime,endTime].every(input => !draft[input.id] || /^\d{2}:\d{2}$/.test(draft[input.id]));
   }
-  const draftRecovery = window.SafePermitDraft({form, fields:validationFields, read:readDraft, restore:loadDraftIntoForm, compatible:compatibleDraft});
+  const pickTask=(en,ar)=>document.documentElement.lang==='ar'?ar:en;
+  const actor=window.SafePermitAccounts?.sessionAccount();
+  if(actor&&window.SafePermitAssignments) {
+    const storage=window.SafePermitAccountData.storage;
+    let context,storedBasic;
+    try {context=JSON.parse(storage.getItem('safePermitCorrectionContext')||'null');storedBasic=JSON.parse(storage.getItem('safePermitDraftBasicInfo')||'null');}
+    catch(_){form.hidden=true;form.style.display='none';formMessage.textContent=pickTask('Draft data could not be read. Existing data was preserved.','تعذرت قراءة المسودة. تم الاحتفاظ بالبيانات الحالية.');return;}
+    const explicitTask=new URLSearchParams(location.search).get('task');
+    if(explicitTask&&explicitTask!==storedBasic?.assignmentId){
+      try{window.SafePermitAssignments.switchDraft(explicitTask);storedBasic=JSON.parse(storage.getItem('safePermitDraftBasicInfo')||'null');context=JSON.parse(storage.getItem('safePermitCorrectionContext')||'null');}
+      catch(error){form.hidden=true;form.style.display='none';const notice=document.createElement('p');notice.className='wizard-message is-error';notice.setAttribute('role','alert');notice.textContent=pickTask('Could not open this task safely. Your saved work was preserved. ','تعذر فتح المهمة بأمان. تم الاحتفاظ بعملك المحفوظ. ')+error.message;form.before(notice);return;}
+    }
+    const id=explicitTask||storedBasic?.assignmentId;
+    assignedTask=id?window.SafePermitAssignments.get(id):null;
+    if(!assignedTask&&!(context?.id&&window.SafePermitData.getPermit(context.id)&&!storedBasic?.assignmentId)) {
+      form.hidden=true;form.style.display='none';
+      const message=document.createElement('section');message.className='wizard-message';
+      const text=document.createElement('p');text.textContent=pickTask('Choose a task assigned by your supervisor before preparing a permit. Each worker submits a separate permit.','اختر مهمة كلّفك بها المشرف لتجهيز تصريحك المستقل.');
+      const link=document.createElement('a');link.href='../../tasks/';link.className='sp-btn sp-btn--primary';link.textContent=pickTask('Open My tasks','فتح مهامي');
+      message.append(text,link);form.before(message);return;
+    }
+    if(assignedTask) {
+      const task=assignedTask;
+      if(!storedBasic){try{window.SafePermitAssignments.switchDraft(task.id);const restored=storage.getItem('safePermitDraftBasicInfo');if(restored){location.reload();return;}}catch(error){formMessage.textContent=error.message;return;}}
+      // Keep the original four-step form; assignment fields identify the approved work scope.
+      site.replaceChildren(new Option(task.site,task.site));areasBySite[task.site]=[task.area];updateAreaOptions();
+      supervisor.replaceChildren(new Option(task.supervisorName,task.supervisorId));
+      const fixed={permitType:task.permitType,workTitle:task.title,site:task.site,area:task.area.toLowerCase().replaceAll(' ','-'),startDate:task.startDate,startTime:task.startTime,endDate:task.endDate,endTime:task.endTime,supervisor:task.supervisorId,workerCount:'1'};
+      Object.entries(fixed).forEach(([key,value])=>{const input=document.getElementById(key);input.value=value;input.disabled=true;input.setAttribute('aria-description',pickTask('Set by your supervisor’s assignment','محدد من تكليف المشرف'));});
+      description.value=task.description;description.readOnly=true;description.setAttribute('aria-description',pickTask('Work scope assigned by your supervisor. Contact the supervisor to change it.','نطاق العمل محدد من المشرف. راجعه إذا احتاج تعديلًا.'));
+      const note=document.createElement('p');note.className='wizard-message sp-assignment-note';
+      const localizeTask=()=>{const label=document.querySelector('label[for=description]');if(label){label.removeAttribute('data-i18n-text');label.setAttribute('data-i18n-ignore','');label.textContent=pickTask('Assigned work scope — set by supervisor','نطاق العمل المكلّف به — محدد من المشرف');}note.textContent=pickTask('Individual permit · '+task.title+'. Work scope and details are set by your supervisor. Contact them if a change is needed.','تصريح فردي · '+task.title+'. نطاق العمل وتفاصيله محددة من المشرف. راجعه إذا احتاجت تعديلًا.');};
+      localizeTask();document.addEventListener('safepermit:languagechange',localizeTask);form.before(note);
+      titleCounter.textContent=workTitle.value.length+' / 80';descriptionCounter.textContent=description.value.length+' / 500';
+      const team=form.querySelector('#workerCount')?.closest('.wizard-card');
+      if(team){
+        team.setAttribute('aria-label',pickTask('Individual permit responsibility','مسؤولية التصريح الفردي'));
+        const title=team.querySelector('h2'),hint=team.querySelector('.wizard-card__header p'),countLabel=team.querySelector('label[for=workerCount]');
+        const updateTeam=()=>{[[title,pickTask('Permit responsibility','مسؤولية التصريح')],[hint,pickTask('Your supervisor is assigned to this task. This permit covers you only.','المشرف محدد من التكليف. هذا التصريح يغطيك أنت فقط.')],[countLabel,pickTask('Workers covered by this permit','العمال المشمولون بهذا التصريح')]].forEach(([el,value])=>{if(el){el.removeAttribute('data-i18n-text');el.textContent=value;}});};
+        updateTeam();document.addEventListener('safepermit:languagechange',updateTeam);
+      }
+
+    }
+  }
+  const draftRecovery = window.SafePermitDraft({form, fields:validationFields, extraFields:['assignmentId','supervisorAccountId','supervisorAccountCreatedAt'],read:readDraft, restore:loadDraftIntoForm, compatible:compatibleDraft});
   saveDraftButton.addEventListener("click", function () { draftRecovery.save(); });
 
   form.addEventListener("submit", function (event) {
@@ -463,6 +513,9 @@
 
       return;
     }
+
+    try { window.SafePermitAssignments?.validateBasic(readDraft(),{existing:new URLSearchParams(location.search).get('mode')==='correction'?window.SafePermitData.getPermit(new URLSearchParams(location.search).get('id')):null}); }
+    catch(error){formMessage.className='wizard-message is-error';formMessage.textContent=error.message;return;}
 
     if (!draftRecovery.save()) return;
     formMessage.className = "wizard-message is-success";

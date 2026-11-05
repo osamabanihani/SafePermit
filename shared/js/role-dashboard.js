@@ -10,7 +10,7 @@
 
   const ROLE_LABEL = { worker: "Worker", supervisor: "Supervisor", safety: "Safety Officer", admin: "Admin" };
   const STAGE = { supervisor: "Pending Supervisor Review", safety: "Pending Safety Review", admin: "Pending Admin Approval" };
-  const TERMINAL = new Set(["Rejected", "Closed", "Cancelled", "Canceled"]);
+  const TERMINAL = new Set(["Rejected", "Closed", "Cancelled", "Canceled", "Expired"]);
   const HISTORY_KEYS = [
     ["safePermitSupervisorDecisions", "Supervisor"],
     ["safePermitSupervisorDecisionHistory", "Supervisor"],
@@ -179,7 +179,7 @@
   function tilesFor(role, c) {
     const t = (label, route, count) => ({ label, route, count: count == null ? null : count });
     if (role === "worker") return [
-      t("Create a new permit", "worker/create-permit/basic-info/"),
+      t("Open my work assignments", "worker/tasks/"),
       t("Correct returned permits", "worker/permits/?status=returned", c.returnedReady),
       t("Active permits in date with documented approvals", "worker/permits/?status=active", c.activeClear)
     ];
@@ -390,7 +390,8 @@
     }));
     let stops = [];
     try { if (root.SafePermitSafety) stops = await root.SafePermitSafety.list("stopworks"); } catch (_) { stops = []; }
-    return { permits, reviews, stops, history: readHistory(root.localStorage) };
+    const ids = new Set(permits.map(p => String(p.id)));
+    return { permits, reviews, stops:stops.filter(s => ids.has(String(s.permitId))), history:readHistory(root.localStorage).filter(h => ids.has(String(h.permitId))) };
   }
 
   function mount(container) {

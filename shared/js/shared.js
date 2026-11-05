@@ -18,7 +18,7 @@
     home: resolved ? resolved.home : new URL("index.html", projectRoot).href,
     workflow: resolved ? resolved.workflow : new URL("index.html#workflow", projectRoot).href,
     features: resolved ? resolved.features : new URL("index.html#features", projectRoot).href,
-    roles: resolved ? resolved.roles : new URL("index.html#roles", projectRoot).href,
+    roles: resolved ? resolved.roles : new URL("roles/", projectRoot).href,
     about: resolved ? resolved.about : new URL("about/", projectRoot).href,
     contact: resolved ? resolved.contact : new URL("contact/", projectRoot).href,
     riskAssessmentInfo: resolved ? resolved.riskAssessmentInfo : new URL("resources/risk-assessment/", projectRoot).href,
@@ -81,7 +81,7 @@
     return iconAssets;
   }
   // Bump with every release so browsers do not keep serving older cached copies of loaded assets.
-  const ASSET_VERSION = "13.2.4";
+  const ASSET_VERSION = "13.10.0";
   function stylesheet(name) {
       const base = new URL("../css/" + name, jsBase).href;
       const href = base + "?v=" + ASSET_VERSION;
@@ -138,8 +138,8 @@
     return decodeURIComponent(route).replace(/index\.html$/, "").toLowerCase();
   }
   // The animated public footer goes on every sidebar-free public page that has a shared footer host
-  // (home, About, Contact, Resources, Sign In, Reset Password). Role workspaces keep footer.html.
-  const PUBLIC_FOOTER_ROUTES = ["", "about/", "contact/", "resources/risk-assessment/", "resources/safety-review/", "resources/approval-tracking/", "auth/login/", "auth/reset-password/"];
+  // (home, About, Contact, Resources, Sign In, Reset Password). Role workspaces have no public footer.
+  const PUBLIC_FOOTER_ROUTES = ["", "roles/", "about/", "contact/", "resources/risk-assessment/", "resources/safety-review/", "resources/approval-tracking/", "auth/login/", "auth/reset-password/"];
   // A sidebar counts even when collapsed or hidden on mobile: check the layout, not visibility.
   function hasSidebar() {
     return !!document.querySelector('aside[id$="Sidebar"], [id$="-sidebar"], [class*="-sidebar"], [class^="sidebar"], [data-sp-session-sidebar], [data-sp-sidebar]');
@@ -221,6 +221,8 @@
       item.href = paths.about;
     });
 
+    scope.querySelectorAll("[data-sp-nav-pricing]").forEach(function (item) { item.href = new URL("pricing/", projectRoot).href; });
+
     scope.querySelectorAll("[data-sp-nav-contact]").forEach(function (item) {
       item.href = paths.contact;
     });
@@ -262,7 +264,9 @@
       const sections = { "#workflow": "[data-sp-nav-workflow]", "#features": "[data-sp-nav-features]", "#roles": "[data-sp-nav-roles]" };
       selector = sections[hash] || "[data-sp-nav-home]";
       if (sections[hash]) current = "location";
-    } else if (route.indexOf("about/") === 0) selector = "[data-sp-nav-about]";
+    } else if (route.indexOf("roles/") === 0) selector = "[data-sp-nav-roles]";
+    else if (route.indexOf("about/") === 0) selector = "[data-sp-nav-about]";
+    else if (route.indexOf("pricing/") === 0 || route.indexOf("request-demo/") === 0) selector = "[data-sp-nav-pricing]";
     else if (route.indexOf("contact/") === 0) selector = "[data-sp-nav-contact]";
     else if (route.indexOf("resources/") === 0) selector = "[data-sp-nav-resources]";
     const link = selector ? scope.querySelector(".sp-navbar__link" + selector) : null;
@@ -330,12 +334,12 @@
     }
     if (document.querySelector("script[data-sp-session-script],script[data-sp-nav-script]")) return;
     const sidebarScript = document.createElement("script");
-    sidebarScript.src = new URL("session-sidebar.js?v=13.6.0", jsBase).href;
+    sidebarScript.src = new URL("session-sidebar.js?v=13.10.0", jsBase).href;
     sidebarScript.setAttribute("data-sp-session-script", "");
     // The central role navigation must exist before the sidebar reads its links.
     if (window.SafePermitNav) { document.head.appendChild(sidebarScript); return; }
     const navScript = document.createElement("script");
-    navScript.src = new URL("nav-config.js?v=13.6.0", jsBase).href;
+    navScript.src = new URL("nav-config.js?v=13.10.0", jsBase).href;
     navScript.setAttribute("data-sp-nav-script", "");
     navScript.onload = navScript.onerror = function () { document.head.appendChild(sidebarScript); };
     document.head.appendChild(navScript);
@@ -389,7 +393,7 @@
         button.addEventListener("click", function(){ if (window.SafePermitI18n && window.SafePermitI18n.setLanguage) window.SafePermitI18n.setLanguage(button.dataset.spLanguageChoice); syncChoices(); });
       });
       tools.querySelectorAll("[data-sp-theme-choice]").forEach(function(button){
-        button.addEventListener("click", function(){ if (window.SafePermitTheme && window.SafePermitTheme.setTheme) window.SafePermitTheme.setTheme(button.dataset.spThemeChoice); syncChoices(); });
+        button.addEventListener("click", function(){ if (window.SafePermitTheme && window.SafePermitTheme.setThemeAnimated) window.SafePermitTheme.setThemeAnimated(button.dataset.spThemeChoice, button); syncChoices(); });
       });
       document.addEventListener("safepermit:languagechange", syncChoices);
       document.addEventListener("safepermit:themechange", syncChoices);
@@ -468,6 +472,14 @@
     }
 
     if (!config) return;
+    if (window.SafePermitAccounts) {
+      const role = path.match(/\/(worker|supervisor|safety|admin)\//)?.[1];
+      try {
+        config.storageKey = window.SafePermitAccounts.profileKey(role);
+        config.initials = window.SafePermitAccounts.profileInitials(config.initials);
+        window.SafePermitAccounts.applyIdentity();
+      } catch (_) { return; }
+    }
 
     let photo = "";
     let storedProfile = null;
@@ -541,6 +553,19 @@
   }
 
   async function init() {
+    if (getRolePageConfig()) {
+      try {
+        await javascript("account-onboarding.js", "SafePermitAccounts");
+        const destination = window.SafePermitAccounts.guardWorkspace(getRolePageConfig().role);
+        if (destination) { window.location.replace(destination); return; }
+        window.SafePermitAccounts.applyIdentity();
+      } catch (error) {
+        // A missing onboarding helper must not allow a pending account through.
+        if (sessionStorage.getItem("safePermitAccountSession:v1")) {
+          window.location.replace(paths.login); return;
+        }
+      }
+    }
     ensureFavicon();
     await ensureIcons();
     syncRoleProfileAvatar();
@@ -550,21 +575,30 @@
     if (isRolePage) {
       const navbarHost = document.querySelector("#shared-navbar");
       if (navbarHost) navbarHost.remove();
+      const footerHost = document.querySelector("#shared-footer");
+      if (footerHost) footerHost.remove();
       setupRoleSidebar();
       ensureSessionSidebar();
+      if (/\/(?:profile)\/(?:index\.html)?$/.test(window.location.pathname)) {
+        Promise.all([stylesheet("profile-password.css"), javascript("profile-password.js", "SafePermitProfilePassword"), javascript("account-settings.js", "SafePermitAccountSettings").then(() => javascript("profile-email.js", "SafePermitProfileEmail"))])
+          .catch(error => console.error("Password settings unavailable", error));
+      }
       // Read-only contextual actions and URL-backed list preferences; no safety mutations.
       Promise.all([
         stylesheet("permit-qr.css"), stylesheet("permit-context.css"),
         javascript("permit-qr.js", "SafePermitPermitQR"),
         javascript("permit-context.js", "SafePermitContext")
       ]).catch(error => console.error("SafePermit permit context:", error));
-      const footerHost = await inject("#shared-footer", "footer.html");
-      applyLinks(footerHost);
-      if (window.SafePermitI18n) window.SafePermitI18n.apply(footerHost);
       return;
     }
 
     const route = relativeRoute();
+    if (!route.startsWith("auth/")) {
+      try {
+        await javascript("account-onboarding.js", "SafePermitAccounts");
+        await javascript("workspace-navigation.js", "SafePermitWorkspaceNavigation");
+      } catch (error) { console.error("Workspace navigation unavailable", error); }
+    }
     const navbarHost = document.querySelector("#shared-navbar");
     const slideTabs = !!navbarHost && slideTabsEligible(route);
     // Authentication pages used the secondary bar, which hides the public links; eligible pages use the public bar.
@@ -638,6 +672,7 @@
 
   window.addEventListener("storage", syncRoleProfileAvatar);
   document.addEventListener("safepermit:i18nready", syncRoleProfileAvatar);
+  document.addEventListener("safepermit:profilechange", syncRoleProfileAvatar);
   document.addEventListener("safepermit:languagechange", function(){ window.setTimeout(syncRoleProfileAvatar, 0); });
 
   if (document.readyState === "loading") {

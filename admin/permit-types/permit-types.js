@@ -370,8 +370,8 @@
       permitTypeValidity.value = String(item.validityHours);
       permitTypeSafetyReview.value = item.safetyReview;
       permitTypeDescription.value = item.description;
-      permitTypeChecklist.checked = Boolean(item.checklistRequired);
-      permitTypeRiskAssessment.checked = Boolean(item.riskAssessmentRequired);
+      permitTypeChecklist.checked = true; // required by the permit workflow for every type
+      permitTypeRiskAssessment.checked = true;
     } else {
       permitTypeModalEyebrow.textContent = "New permit category";
       permitTypeModalTitle.textContent = "Add Permit Type";
@@ -488,8 +488,8 @@
       controlLevel: permitTypeControl.value,
       validityHours: Number(permitTypeValidity.value),
       safetyReview: permitTypeSafetyReview.value,
-      checklistRequired: permitTypeChecklist.checked,
-      riskAssessmentRequired: permitTypeRiskAssessment.checked,
+      checklistRequired: true,
+      riskAssessmentRequired: true,
       description: permitTypeDescription.value.trim()
     };
 

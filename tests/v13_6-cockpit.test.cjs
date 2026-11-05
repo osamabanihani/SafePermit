@@ -150,6 +150,10 @@ test('Safety landscape: matrix cells, unplaced hazards and the approval-rule fla
  // LOTO / SIMOPS / stop-work come only from the integrated review of each permit.
  const stop=R.resolve('ctl:stop',ctx).permits.map(p=>p.id);
  assert.deepEqual(plain(stop),['T-8']);
+ // A permit with several unresolved checks is one affected permit in the summary.
+ const p=ctx.all.find(p=>p.id==='T-1');
+ const overlapping={...ctx,all:[p],reviews:{[p.id]:{counts:{isolations:1,missingIsolation:1,simops:2,stopworks:1}}}};
+ assert.equal(R.motion(overlapping)[2].value,1);
 });
 
 test('Admin pulse: columns are current statuses; ribbons are recorded transitions only',async()=>{
@@ -169,7 +173,7 @@ test('Admin pulse: columns are current statuses; ribbons are recorded transition
 test('dashboards load the cockpit, label demo data, and keep the AI entry and the role engine',()=>{
  for(const [role,viz] of [['worker','viz-journey'],['supervisor','viz-review-flow'],['safety','viz-risk-landscape'],['admin','viz-operational-pulse']]){
   const html=read(role+'/dashboard/index.html');
-  for(const s of ['cockpit.css?v=13.7.0','cockpit/cockpit-data.js?v=13.6.0','cockpit/cockpit-core.js?v=13.7.0','cockpit/'+viz+'.js?v=13.6.0','role-dashboard.js?v=13.6.0','risk-engine.js'])assert.ok(html.includes(s),role+' '+s);
+  for(const s of ['cockpit.css?v=13.7.0','cockpit/cockpit-data.js?v=13.10.0','cockpit/cockpit-core.js?v=13.7.0','cockpit/'+viz+'.js?v=13.10.0','role-dashboard.js?v=13.10.0','risk-engine.js'])assert.ok(html.includes(s),role+' '+s);
   assert.ok(html.indexOf('cockpit-core.js')<html.indexOf('role-dashboard.js'));
   assert.ok(html.includes('id="ai-assistant-entry"'));
  }

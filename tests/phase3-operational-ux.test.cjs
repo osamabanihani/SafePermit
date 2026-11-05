@@ -8,7 +8,7 @@ const root = path.resolve(__dirname,'..');
 const basic = '/worker/create-permit/basic-info/';
 const draftKey = 'safePermitDraftBasicInfo';
 const recoveryKey = draftKey+':recovery:v1';
-const values = {permitType:'electrical',workTitle:'Isolated panel inspection',description:'Inspect panel with verified controls',site:'factory-a',area:'electrical-room',startDate:'2099-10-20',startTime:'08:00',endDate:'2099-10-20',endTime:'12:00',supervisor:'sup-001',workerCount:'2'};
+const values = {permitType:'electrical',workTitle:'Isolated panel inspection',description:'Inspect panel with verified controls',site:'factory-a',area:'electrical-room',startDate:'2020-01-01',startTime:'08:00',endDate:'2099-10-20',endTime:'12:00',supervisor:'sup-001',workerCount:'2'};
 function permit(id='PTW-8801',status='Approved') {
   return {id,status,...safety(id),supervisorDecision:decision(id,'supervisor'),safetyDecision:decision(id,'safety'),adminDecision:decision(id,'admin'),
     basicInfo:{...values,site:'QA site',area:'QA zone'}};
@@ -158,7 +158,8 @@ test('Phase 3 operational UX in a real browser', {timeout:180000}, async t => {
     });
     await t.test('activation shows every evidence category and visible expiration blocker without a tooltip',async()=>{
       const p=permit();p.basicInfo.endDate='2020-01-01';delete p.safetyDecision;
-      await admin(p);
+      // Hold the overdue permit as Approved: the automatic expiry would otherwise turn it into Expired before the blockers are read.
+      await admin(p,{'safepermit:expiry-sweep':'off'});
       assert.equal(await b.eval(()=>document.querySelector('[data-action=activate]').disabled),true);
       const text=await b.eval(()=>document.querySelector('[data-readiness]').textContent);
       for(const pattern of [/Activation blocked/,/expired/,/safety/,/chronology/,/checklist/,/risk/,/Integrated/])assert.match(text,pattern);

@@ -14,6 +14,73 @@
   const emptyState = document.getElementById("activeEmpty");
   const visibleCount = document.getElementById("activeVisibleCount");
 
+  function escapeHTML(value) { return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+  if(window.SafePermitAccounts?.sessionAccount()) {
+    tableBody.replaceChildren();
+    const now=Date.now();
+    const ar=document.documentElement.lang==='ar',pick=(en,arText)=>ar?arText:en;
+    const slug=v=>String(v??'').trim().toLowerCase().replaceAll(' ','-');
+    // Permits store the area as a slug; show the catalog's own name, falling back to a readable form.
+    function areaLabel(basic){
+      try{
+        const site=(window.SafePermitAssignments?.locations?.()||[]).find(s=>s.name===basic.site);
+        const area=site&&site.areas.find(a=>slug(a.name)===basic.area);
+        if(area)return area.name;
+      }catch(_){/* catalog unreadable: fall back to the stored slug */}
+      return String(basic.area||'').replace(/-/g,' ').replace(/\b\w/g,c=>c.toUpperCase());
+    }
+    const RISK_LABEL={critical:['Critical','حرج'],high:['High','مرتفع'],medium:['Medium','متوسط'],low:['Low','منخفض'],unknown:['Not assessed','غير مقيَّم']};
+    const duration=ms=>{const m=Math.max(0,Math.round(ms/60000)),h=Math.floor(m/60),hu=ar?'س ':'h ',mu=ar?'د':'m';return h>=1?h+hu+(m%60)+mu:m+mu;};
+    const dayText=(date)=>{
+      if(!date)return pick('Not recorded','غير مسجّل');
+      const d=new Date();const iso=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');
+      const today=iso(d);d.setDate(d.getDate()-1);const yesterday=iso(d);d.setDate(d.getDate()+2);
+      return date===today?pick('Today','اليوم'):date===iso(d)?pick('Tomorrow','غدًا'):date===yesterday?pick('Yesterday','أمس'):date;
+    };
+    // The status shown is a record of the lifecycle plus the clock: an Active permit past its end time is not "work in progress".
+    const STATE={
+      active:{label:['Active','نشط'],badge:'active'},ending:{label:['Active','نشط'],badge:'active'},
+      starting:{label:['Approved — awaiting activation','معتمد — بانتظار التفعيل'],badge:'scheduled'},
+      stopped:{label:['Stopped — review required','موقوف — يلزم مراجعة'],badge:'stopped'},
+      expired:{label:['Active — past end time','نشط — تجاوز وقت الانتهاء'],badge:'expired'}
+    };
+    window.SafePermitData.readKnownPermits().filter(p=>['Active','Approved','Stopped'].includes(p.status)).forEach(permit=>{
+      const basic=permit.basicInfo||{},start=Date.parse(basic.startDate+'T'+basic.startTime),end=Date.parse(basic.endDate+'T'+basic.endTime);
+      const starting=permit.status==='Approved'&&Number.isFinite(start)&&start>now&&start-now<=7200000;
+      if(permit.status==='Approved'&&!starting)return;
+      const expired=permit.status==='Active'&&Number.isFinite(end)&&end<=now;
+      const ending=permit.status==='Active'&&!expired&&Number.isFinite(end)&&end-now<=14400000;
+      const state=permit.status==='Stopped'?'stopped':expired?'expired':starting?'starting':ending?'ending':'active';
+      const values=(permit.riskAssessment?.hazards||[]).map(h=>Number(h.residualScore)).filter(n=>Number.isInteger(n)&&n>=1&&n<=25);
+      const score=values.length?Math.max(...values):null,risk=score===null?'unknown':score>=17?'critical':score>=10?'high':score>=5?'medium':'low';
+      const area=areaLabel(basic),worker=permit.workerName||basic.workerName||pick('Worker not recorded','العامل غير مسجّل');
+      const timing=state==='starting'?pick('Starts in ','يبدأ بعد ')+duration(start-now):state==='expired'?pick('Ended ','انتهى منذ ')+duration(now-end)+pick(' ago',''):
+        state==='stopped'?pick('Work stopped','العمل متوقف'):Number.isFinite(end)?pick('Ends in ','ينتهي بعد ')+duration(end-now):pick('End not recorded','النهاية غير مسجلة');
+      const range=dayText(basic.startDate)+' · '+(basic.startTime||'—')+' → '+(basic.endDate&&basic.endDate!==basic.startDate?dayText(basic.endDate)+' ':'')+(basic.endTime||'—');
+      const row=document.createElement('tr');Object.assign(row.dataset,{id:permit.id,worker,location:[basic.site,area].join(' '),risk,status:state,startorder:String(Number.isFinite(start)?start:0),endorder:String(Number.isFinite(end)?end:0)});
+      const riskText=RISK_LABEL[risk][ar?1:0],stateInfo=STATE[state];
+      row.innerHTML='<td><div class="active-permit"><strong>'+escapeHTML(permit.id)+'</strong><span>'+escapeHTML(basic.workTitle||basic.permitType)+'</span></div></td><td>'+escapeHTML(worker)+'</td><td><div class="active-location"><strong>'+escapeHTML(basic.site)+'</strong><span>'+escapeHTML(area)+'</span></div></td><td><span class="active-risk active-risk--'+risk+'">'+escapeHTML(riskText)+'</span></td><td><span class="active-status active-status--'+stateInfo.badge+'">'+escapeHTML(stateInfo.label[ar?1:0])+'</span></td><td><div class="active-schedule"><strong>'+escapeHTML(timing)+'</strong><span>'+escapeHTML(range)+'</span></div></td><td><a class="active-view-button" href="../permit-details/?id='+encodeURIComponent(permit.id)+'">'+pick('View Permit','عرض التصريح')+'</a></td>';
+      tableBody.append(row);
+    });
+    const rows=[...tableBody.querySelectorAll('tr')];
+    // A fifth figure and two filter choices exist only for real accounts, where stopped or lapsed permits can occur.
+    const summary=document.querySelector('.active-summary');
+    const attention=document.createElement('article');attention.className='active-stat active-stat--attention';
+    attention.innerHTML='<span>'+pick('Needs attention','يحتاج انتباهًا')+'</span><strong id="attentionCount">0</strong><small>'+pick('Stopped or past its end time','موقوف أو تجاوز وقت الانتهاء')+'</small>';
+    summary&&summary.append(attention);
+    [['stopped',pick('Stopped','موقوف')],['expired',pick('Past end time','تجاوز وقت الانتهاء')]].forEach(([value,text])=>{
+      const option=document.createElement('option');option.value=value;option.textContent=text;statusFilter.append(option);
+    });
+    const count=pred=>rows.filter(pred).length,attentionCount=count(r=>['stopped','expired'].includes(r.dataset.status));
+    document.getElementById('activeCount').textContent=count(r=>['active','ending'].includes(r.dataset.status));
+    document.getElementById('priorityCount').textContent=count(r=>['high','critical'].includes(r.dataset.risk));
+    document.getElementById('endingCount').textContent=count(r=>r.dataset.status==='ending');
+    document.getElementById('startingCount').textContent=count(r=>r.dataset.status==='starting');
+    document.getElementById('attentionCount').textContent=attentionCount;
+    attention.classList.toggle('is-alert',attentionCount>0);
+    document.querySelector('.active-focus').hidden=true;
+    document.querySelector('.active-focus').style.display='none';
+  }
   const rows = Array.from(tableBody.querySelectorAll("tr"));
 
   const riskOrder = {
@@ -119,32 +186,33 @@
           ? "active-risk--high"
           : row.dataset.risk === "medium"
           ? "active-risk--medium"
+          : row.dataset.risk === "unknown"
+          ? "active-risk--unknown"
           : "active-risk--low";
 
-      const statusClass =
-        row.dataset.status === "starting"
-          ? "active-status--scheduled"
-          : "active-status--active";
+      const statusClass = "active-status--" + (
+        { starting: "scheduled", stopped: "stopped", expired: "expired" }[row.dataset.status] || "active");
 
       const card = document.createElement("article");
       card.className = "active-mobile-card";
 
+      // Every value here was read back from the table as plain text, so it must be escaped again before it becomes markup.
       card.innerHTML =
         '<div class="active-mobile-card__top">' +
           '<div>' +
-            '<strong>' + permitId + '</strong>' +
-            '<p>' + permitType + ' · ' + worker + '</p>' +
+            '<strong>' + escapeHTML(permitId) + '</strong>' +
+            '<p>' + escapeHTML(permitType) + ' · ' + escapeHTML(worker) + '</p>' +
           '</div>' +
-          '<span class="active-risk ' + riskClass + '">' + riskText + '</span>' +
+          '<span class="active-risk ' + riskClass + '">' + escapeHTML(riskText) + '</span>' +
         '</div>' +
         '<div class="active-mobile-card__details">' +
-          '<span>Location: ' + locationSite + ' · ' + locationArea + '</span>' +
-          '<span>Schedule: ' + scheduleSpan + '</span>' +
-          '<span>' + scheduleStrong + '</span>' +
+          '<span>Location: ' + escapeHTML(locationSite) + ' · ' + escapeHTML(locationArea) + '</span>' +
+          '<span>Schedule: ' + escapeHTML(scheduleSpan) + '</span>' +
+          '<span>' + escapeHTML(scheduleStrong) + '</span>' +
         '</div>' +
         '<div class="active-mobile-card__bottom">' +
-          '<span class="active-status ' + statusClass + '">' + statusText + '</span>' +
-          '<a class="active-view-button" href="../permit-details/?id=' + permitId + '">View Permit</a>' +
+          '<span class="active-status ' + statusClass + '">' + escapeHTML(statusText) + '</span>' +
+          '<a class="active-view-button" href="../permit-details/?id=' + encodeURIComponent(permitId) + '">' + escapeHTML(cells[6] ? cells[6].textContent.trim() : "View Permit") + '</a>' +
         '</div>';
 
       mobileList.appendChild(card);
@@ -173,6 +241,8 @@
         matchesStatus = row.dataset.status === "starting";
       } else if (status === "ending") {
         matchesStatus = row.dataset.status === "ending";
+      } else if (status === "stopped" || status === "expired") {
+        matchesStatus = row.dataset.status === status;
       }
 
       return matchesSearch && matchesRisk && matchesStatus;

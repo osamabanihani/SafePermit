@@ -633,3 +633,10 @@
     padding-block: 12px;
   }
 }
+
+#notificationsList[data-account-updates] .notification-item{grid-template-columns:minmax(0,1fr)}
+#notificationsList[data-account-updates] .notification-item__content{min-width:0}
+#notificationsList[data-account-updates] h2{font-size:1rem;line-height:1.6;margin:0}
+#notificationsList[data-account-updates] p{max-width:76ch;line-height:1.7;overflow-wrap:anywhere}
+#notificationsList[data-account-updates] .notification-item__top{flex-wrap:wrap;gap:12px}
+.notifications-feedback:empty{display:none}.notifications-feedback{padding:16px;color:var(--color-danger)}

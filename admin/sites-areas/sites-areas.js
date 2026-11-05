@@ -148,7 +148,7 @@
     const stored = localStorage.getItem(storageKey);
 
     if (!stored) {
-      sites = clone(defaultSites);
+      sites = window.SafePermitAccounts?.sessionAccount() ? [] : clone(defaultSites);
       saveSites();
       return;
     }
@@ -163,6 +163,7 @@
 
   function saveSites() {
     localStorage.setItem(storageKey, JSON.stringify(sites));
+    window.dispatchEvent(new CustomEvent('safepermit:locations-updated'));
   }
 
   function activeAreaCount(site) {

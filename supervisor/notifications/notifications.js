@@ -1,4 +1,65 @@
 (function () {
+  const localStorage = window.SafePermitAccountData?.storage || window.localStorage;
+  const actor = window.SafePermitAccounts?.sessionAccount();
+  if (actor) {
+    const list = document.getElementById('notificationsList');
+    list.replaceChildren();
+    const ar = document.documentElement.lang === 'ar', pick = (en, arText) => ar ? arText : en;
+    // A notification says what the permit needs from the supervisor, not just its stored status word.
+    function describe(permit) {
+      const basic = permit.basicInfo || {}, end = Date.parse((basic.endDate || '') + 'T' + (basic.endTime || ''));
+      if (permit.completionReport && String(permit.completionReport.status).toLowerCase() === 'submitted') return { title: pick('Final work report awaiting your review', 'تقرير العمل النهائي بانتظار مراجعتك'), icon: 'R' };
+      if (permit.status === 'Pending Supervisor Review') return { title: pick('Permit awaiting your review', 'تصريح بانتظار مراجعتك'), icon: 'R' };
+      if (permit.status === 'Stopped') return { title: pick('Work stopped — review required', 'تم إيقاف العمل — يلزم مراجعة'), icon: '!' };
+      if (permit.status === 'Expired') return { title: pick('Permit expired — end time passed', 'انتهى التصريح — مرّ وقت الانتهاء'), icon: 'X' };
+      if (permit.status === 'Cancelled') return { title: pick('Permit cancelled by Admin', 'ألغى الأدمن التصريح'), icon: 'C', detail: permit.cancelReason };
+      if (Number.isFinite(end) && end <= Date.now()) return { title: pick('Active permit past its end time', 'تصريح نشط تجاوز وقت الانتهاء'), icon: '!' };
+    }
+    const stamp = permit => Date.parse(permit.updatedAt || permit.resubmittedAt || permit.submittedAt || '') || 0;
+    // The worker may be recorded on the permit or only as its owner account.
+    const ownerName = permit => {
+      try { return window.SafePermitAccounts.listUsers().find(u => String(u.id) === String(permit.ownerAccountId))?.name || ''; } catch (_) { return ''; }
+    };
+    window.SafePermitData.readKnownPermits().filter(p => ['Pending Supervisor Review','Active','Stopped','Cancelled','Expired'].includes(p.status) && (p.status !== 'Active' || !!describe(p))).sort((a, b) => stamp(b) - stamp(a)).forEach(permit => {
+      const info = describe(permit);
+      const item = document.createElement('article');item.className = 'notification-item is-unread';
+      item.dataset.read = 'false';item.dataset.type = permit.status === 'Pending Supervisor Review' ? 'review' : 'active';
+      item.dataset.id = permit.id + ':' + (permit.revision || 1) + ':' + permit.status + ':' + (permit.updatedAt || permit.submittedAt || 'legacy');
+      item.dataset.search = [permit.id,permit.status,permit.basicInfo?.workTitle,permit.workerName].join(' ').toLowerCase();
+      const icon=document.createElement('div');icon.className='notification-item__icon notification-item__icon--warning';icon.textContent=info.icon;
+      const content=document.createElement('div');content.className='notification-item__content';
+      const top=document.createElement('div');top.className='notification-item__top';
+      const title=document.createElement('h2');title.textContent=info.title;top.append(title);
+      if(stamp(permit)){const when=document.createElement('time');when.className='notification-item__time';when.dateTime=new Date(stamp(permit)).toISOString();when.textContent=new Date(stamp(permit)).toLocaleString(ar?'ar-JO':'en-GB');top.append(when);}
+      const text=document.createElement('p');text.textContent=permit.id+' · '+(permit.basicInfo?.workTitle || permit.workTitle || '')+' · '+(permit.workerName || permit.basicInfo?.workerName || ownerName(permit) || pick('Worker not recorded', 'العامل غير مسجّل'))+(info.detail?' · '+info.detail:'');
+      const footer=document.createElement('div');footer.className='notification-item__footer';
+      const link=document.createElement('a');link.href='../'+(item.dataset.type==='review'?'review-permit':'permit-details')+'/?id='+encodeURIComponent(permit.id);link.textContent=item.dataset.type==='review'?pick('Review permit','مراجعة التصريح'):pick('Open permit','فتح التصريح');link.setAttribute('aria-label',link.textContent+' '+permit.id);
+      const read=document.createElement('button');read.type='button';read.dataset.markRead='';read.dataset.i18nText='supervisor.notifications.mark_as_read';read.textContent='Mark as read';
+      footer.append(link,read);content.append(top,text,footer);item.append(icon,content);list.append(item);
+    });
+    // The safety officer answered the planned hazards of a task: release it, or fix and send it again.
+    const tasks = window.SafePermitAssignments;
+    if (tasks) {
+      try {
+        tasks.list().filter(task => ['recommended', 'returned'].includes(tasks.stageOf(task))).forEach(task => {
+          const stage = tasks.stageOf(task), note = (task.baseline && task.baseline.recommendation) || {};
+          const item = document.createElement('article');item.className = 'notification-item is-unread';
+          item.dataset.read = 'false';item.dataset.type = 'review';item.dataset.id = 'task:' + task.id + ':' + stage + ':' + (note.at || '');
+          item.dataset.search = [task.title, stage, note.by].join(' ').toLowerCase();
+          const icon = document.createElement('div');icon.className = 'notification-item__icon notification-item__icon--warning';icon.textContent = stage === 'returned' ? '!' : 'R';
+          const content = document.createElement('div');content.className = 'notification-item__content';
+          const top = document.createElement('div');top.className = 'notification-item__top';
+          const title = document.createElement('h2');title.textContent = stage === 'returned' ? pick('Safety officer returned the planned hazards', 'أعاد موظف السلامة المخاطر المخططة') : pick('Hazards recommended — release the task', 'تمت التوصية بالمخاطر — أطلق المهمة');top.append(title);
+          if (Number.isFinite(Date.parse(note.at))) { const when = document.createElement('time');when.className = 'notification-item__time';when.dateTime = note.at;when.textContent = new Date(note.at).toLocaleString(ar ? 'ar-JO' : 'en-GB');top.append(when); }
+          const text = document.createElement('p');text.textContent = [task.title, note.by, note.comment].filter(Boolean).join(' · ');
+          const footer = document.createElement('div');footer.className = 'notification-item__footer';
+          const link = document.createElement('a');link.href = '../assignments/';link.textContent = pick('Open work assignments', 'فتح تكليفات العمل');
+          const read = document.createElement('button');read.type = 'button';read.dataset.markRead = '';read.dataset.i18nText = 'supervisor.notifications.mark_as_read';read.textContent = 'Mark as read';
+          footer.append(link, read);content.append(top, text, footer);item.append(icon, content);list.append(item);
+        });
+      } catch (_) { /* assignments unreadable: the page reports it elsewhere */ }
+    }
+  }
   const sidebar = document.getElementById("supervisorSidebar");
   const overlay = document.getElementById("supervisorOverlay");
   const sidebarOpen = document.getElementById("sidebarOpen");
@@ -126,31 +187,36 @@
   }
 
   notificationItems.forEach(function (item, index) {
-    item.dataset.notificationIndex = index;
+    item.dataset.notificationIndex = actor ? item.dataset.id : index;
 
     const button = item.querySelector("[data-mark-read]");
 
     if (button) {
       button.addEventListener("click", function () {
-        markAsRead(item);
-        saveReadState();
+        saveReadState([item]);
       });
     }
   });
 
-  function saveReadState() {
+  function saveReadState(targets) {
     const readIndexes = notificationItems
       .filter(function (item) {
-        return item.dataset.read === "true";
+        return item.dataset.read === "true" || targets.includes(item);
       })
       .map(function (item) {
         return item.dataset.notificationIndex;
       });
 
-    localStorage.setItem(
-      "safePermitSupervisorNotificationReadIndexes",
-      JSON.stringify(readIndexes)
-    );
+    try {
+      localStorage.setItem("safePermitSupervisorNotificationReadIndexes", JSON.stringify(readIndexes));
+    } catch (_) {
+      let feedback=document.getElementById('notificationReadFeedback');
+      if(!feedback){feedback=document.createElement('p');feedback.id='notificationReadFeedback';feedback.setAttribute('role','alert');document.getElementById('notificationsList').before(feedback);}
+      feedback.textContent=document.documentElement.lang==='ar'?'لم تُحفظ حالة القراءة. أعد المحاولة.':'Read state was not saved. Retry.';
+      return;
+    }
+    document.getElementById('notificationReadFeedback')?.remove();
+    targets.forEach(markAsRead);
   }
 
   function loadReadState() {
@@ -184,11 +250,7 @@
   }
 
   markAllReadButton.addEventListener("click", function () {
-    notificationItems.forEach(function (item) {
-      markAsRead(item);
-    });
-
-    saveReadState();
+    saveReadState(notificationItems);
   });
 
   filterButtons.forEach(function (button) {

@@ -134,7 +134,21 @@
     if (cached[name] !== value) { cached[name] = value; node.style.setProperty(name, value); }
   }
   let metrics = { heroStart: 0, heroTravel: 1, heroEnd: 1, pageTravel: 1 };
-  const pointer = { x: 0, y: 0, targetX: 0, targetY: 0 };
+  const pointer = { x: 0, y: 0, vx: 0, vy: 0, targetX: 0, targetY: 0 };
+  let pointerTime = null;
+  // Critically damped spring (no overshoot): the parallax rig accelerates and settles like a camera
+  // on a fluid head, and behaves the same at 60 Hz and 120 Hz.
+  function followPointer(dt) {
+    const omega = 13, stiffness = omega * omega, damping = 2 * omega;
+    pointer.vx += (stiffness * (pointer.targetX - pointer.x) - damping * pointer.vx) * dt;
+    pointer.vy += (stiffness * (pointer.targetY - pointer.y) - damping * pointer.vy) * dt;
+    pointer.x += pointer.vx * dt;
+    pointer.y += pointer.vy * dt;
+    const resting = Math.abs(pointer.targetX - pointer.x) + Math.abs(pointer.targetY - pointer.y) < .0005
+      && Math.abs(pointer.vx) + Math.abs(pointer.vy) < .002;
+    if (resting) { pointer.x = pointer.targetX; pointer.y = pointer.targetY; pointer.vx = pointer.vy = 0; }
+    return !resting;
+  }
   const t = (key) => text[language][key] || text.en[key] || key;
   const colorReveal = createColorReveal();
 
@@ -444,9 +458,12 @@
     const heroProgress = clamp((y - metrics.heroStart) / metrics.heroTravel);
     visualStyle($("#scPageProgress"), "width", (clamp(y / metrics.pageTravel) * 100).toFixed(3) + "%");
     const heroVisible = actualY < metrics.heroEnd;
+    const frameDt = pointerTime === null ? 1 / 60 : Math.min(.05, Math.max(.001, (timestamp - pointerTime) / 1000));
+    pointerTime = timestamp;
+    // The WebGL hall stays alive while it is on screen: dust keeps drifting and the camera breathes.
+    const ambient = heroVisible && !reduced.matches && heroStage.classList.contains("sc-three-ready");
     if (!reduced.matches && heroVisible) {
-      pointer.x += (pointer.targetX - pointer.x) * .11;
-      pointer.y += (pointer.targetY - pointer.y) * .11;
+      const settling = followPointer(frameDt);
       visualStyle(heroStage, "--sc-bg-x", (pointer.x * 9).toFixed(2) + "px");
       visualStyle(heroStage, "--sc-bg-y", (pointer.y * 7 - heroProgress * 28).toFixed(2) + "px");
       visualStyle(heroStage, "--sc-bg-scale", (1.04 + heroProgress * .065).toFixed(3));
@@ -456,14 +473,17 @@
       visualStyle(heroStage, "--sc-copy-y", (-heroProgress * 30).toFixed(2) + "px");
       visualStyle(heroStage, "--sc-copy-opacity", (1 - heroProgress * .18).toFixed(3));
       visualStyle(heroStage, "--sc-note-y", (-heroProgress * 65).toFixed(2) + "px");
-      if (Math.abs(pointer.targetX - pointer.x) + Math.abs(pointer.targetY - pointer.y) > .005) requestRender();
+      if (settling) requestRender();
     }
     if (colorReveal.render(timestamp, {
       bgX: pointer.x * 9, bgY: pointer.y * 7 - heroProgress * 28, bgScale: 1.04 + heroProgress * .065,
-      personX: pointer.x * 19, personY: pointer.y * 10 + heroProgress * 29
+      personX: pointer.x * 19, personY: pointer.y * 10 + heroProgress * 29,
+      // The practical lamp trails the cursor through the same spring, like a hand-held light.
+      lampX: (pointer.x + 1) / 2, lampY: (pointer.y + 1) / 2, ambient
     }, heroVisible)) requestRender();
     scrollTime = following ? timestamp : null;
-    if (following) requestRender();
+    if (following || ambient) requestRender();
+    else pointerTime = null;
   }
 
   function requestRender() {

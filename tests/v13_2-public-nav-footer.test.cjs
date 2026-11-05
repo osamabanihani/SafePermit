@@ -66,10 +66,10 @@ test('public footer content: SafePermit brand, CTA to login, no demo branding, f
 test('footer and navbar placement rules in shared.js',()=>{
  const src=read('shared/js/shared.js');
  const routes=JSON.parse(src.match(/PUBLIC_FOOTER_ROUTES = (\[[^\]]+\])/)[1]);
- assert.deepEqual(routes,["","about/","contact/","resources/risk-assessment/","resources/safety-review/","resources/approval-tracking/","auth/login/","auth/reset-password/"]);
+ assert.deepEqual(routes,["","roles/","about/","contact/","resources/risk-assessment/","resources/safety-review/","resources/approval-tracking/","auth/login/","auth/reset-password/"]);
  assert.ok(src.includes('PUBLIC_FOOTER_ROUTES.indexOf(route) !== -1 && slideTabsEligible(route)'),"footer also requires a sidebar-free layout");
  const role=src.slice(src.indexOf('if (isRolePage) {'),src.indexOf('return;',src.indexOf('if (isRolePage) {')));
- assert.ok(role.includes('"footer.html"')&&!/slide|public-footer/i.test(role),'role pages keep footer.html and never load slide tabs');
+ assert.ok(role.includes('footerHost.remove()')&&!role.includes('inject("#shared-footer"')&&!/slide|public-footer/i.test(role),'role pages remove the footer host and never load a public footer or slide tabs');
  assert.ok(/!getRolePageConfig\(\) && !\/\^archive/.test(src)&&src.includes('hasSidebar()'),'eligibility checks route, archive and sidebar presence');
  assert.ok(exists('shared/components/footer.html'));
 });

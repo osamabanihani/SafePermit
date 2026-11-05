@@ -6,7 +6,7 @@
   "use strict";
   const C = root.SafePermitCockpit;
   if (!C) return;
-  const { el, num, svg, tr } = C;
+  const { el, num, tr } = C;
   const viewState = { view: "residual", scope: "live" };
   const BAND_LETTER = { low: "L", medium: "M", high: "H", critical: "C" };
   const BAND_NAME = { low: "Low", medium: "Medium", high: "High", critical: "Critical" };
@@ -74,16 +74,28 @@
       return g;
     };
     controlsBar.append(
-      seg("Matrix view", [["initial", tr("Initial")], ["residual", tr("Residual")], ["movement", tr("Movement")]], viewState.view, v => { viewState.view = v; }),
-      seg("Permits in scope", [["live", tr("Live permits")], ["pending", tr("Pending safety review")], ["all", tr("All stored")]], viewState.scope, v => { viewState.scope = v; })
+      seg("Matrix view", [["initial", tr("Before controls")], ["residual", tr("After controls")], ["movement", tr("Compare before / after")]], viewState.view, v => { viewState.view = v; }),
+      seg("Permits in scope", [["live", tr("Open workflow permits")], ["pending", tr("Awaiting Safety Review")], ["all", tr("All stored permits")]], viewState.scope, v => { viewState.scope = v; })
     );
-    wrap.append(controlsBar);
+    const guidance = el("div", "spr-guidance");
+    guidance.append(el("p", "spr-view-help", viewState.view === "movement"
+      ? tr("Compare each hazard before and after controls. Lower scores do not verify that controls are in place.")
+      : viewState.view === "initial"
+        ? tr("Before controls: numbers inside the cells count hazards, not risk scores. Select a cell to inspect its hazards.")
+        : tr("After controls: numbers inside the cells count hazards, not risk scores. Select a cell to inspect its hazards.")));
+    const help = el("details", "spr-help");
+    help.append(el("summary", "", tr("How to read this assessment")),
+      el("p", "", tr("Likelihood runs from 1 to 5 vertically. Severity runs from 1 to 5 horizontally. Risk score = likelihood × severity.")),
+      el("p", "", tr("Low: 1–4. Medium: 5–9. High: 10–16. Critical: 17–25. A permit requires every residual score to be below 10 and lower than its initial score, plus all other approval checks.")),
+      el("p", "", tr("Open workflow includes permits under review, returned, approved, active or stopped. All stored also includes closed and rejected permits.")));
+    guidance.append(help);
+    wrap.append(controlsBar, guidance);
     if (!rows.length) {
       const box = el("div", "spc-emptystate");
       box.append(el("p", "spc-emptystate__title", tr("No hazards recorded for permits in this scope.")),
         el("p", "spc-emptystate__text", tr("Hazards appear on the matrix once a permit's risk assessment records likelihood and severity.")));
       wrap.append(box);
-    } else wrap.append(matrixFigure(ctx, rows));
+    } else wrap.append(viewState.view === "movement" ? comparisonFigure(ctx, rows) : matrixFigure(ctx, rows));
     wrap.append(controlsRibbon(ctx, permits));
     host.append(wrap);
     if (opts && opts.first && !ctx.reduced) requestAnimationFrame(() => requestAnimationFrame(() => wrap.classList.remove("is-intro")));
@@ -131,25 +143,6 @@
     grid.append(xa);
     const wrapGrid = el("div", "spr-gridwrap");
     wrapGrid.append(el("span", "spr-axislabel spr-axislabel--y", tr("Likelihood")), grid, el("span", "spr-axislabel spr-axislabel--x", tr("Severity")));
-    // Movement: recorded initial → residual positions, drawn over the grid.
-    if (viewState.view === "movement") {
-      const over = svg("svg", { class: "spr-moves", viewBox: "0 0 500 500", preserveAspectRatio: "none", "aria-hidden": "true", focusable: "false" });
-      const defs = svg("defs", {});
-      const marker = svg("marker", { id: "sprArrow", viewBox: "0 0 8 8", refX: "6", refY: "4", markerWidth: "7", markerHeight: "7", orient: "auto-start-reverse" });
-      marker.append(svg("path", { d: "M0 0L8 4L0 8z" }));
-      defs.append(marker); over.append(defs);
-      const centre = (L, S) => ({ x: (S - 0.5) * 100, y: (5 - L + 0.5) * 100 });
-      rows.forEach(function (r, i) {
-        if (!r.initial.placed || !r.residual.placed) return;
-        const a = centre(r.initial.likelihood, r.initial.severity), b = centre(r.residual.likelihood, r.residual.severity);
-        const jitter = ((i % 5) - 2) * 6;
-        if (a.x === b.x && a.y === b.y) { over.append(svg("circle", { class: "spr-move__still", cx: a.x + jitter, cy: a.y + jitter, r: 7 })); return; }
-        over.append(svg("path", { class: "spr-move" + (r.residual.score >= r.initial.score ? " is-worse" : ""), d: "M " + (a.x + jitter) + " " + (a.y + jitter) + " L " + (b.x + jitter) + " " + (b.y + jitter), "marker-end": "url(#sprArrow)", "vector-effect": "non-scaling-stroke", pathLength: 100 }));
-      });
-      const gridOverlay = el("div", "spr-moves-host");
-      gridOverlay.append(over);
-      grid.append(gridOverlay);
-    }
     fig.append(wrapGrid);
     // Legend and honesty notes
     const cap = el("figcaption", "spr-legend");
@@ -164,19 +157,42 @@
       b.type = "button";
       b.dataset.spcSelect = "blocking";
       const g = el("span", "", "⊘"); g.setAttribute("aria-hidden", "true");
-      b.append(g, num(blocking.length), el("span", "", tr("hazards keep residual risk too high for approval")));
+      b.append(g, num(blocking.length), el("span", "", tr("hazards do not meet the risk approval rules")));
       cap.append(b);
     }
     if (m.unplaced.length) {
       const b = el("button", "spr-flag spr-flag--quiet");
       b.type = "button";
       b.dataset.spcSelect = "unplaced:" + view;
-      b.append(num(m.unplaced.length), el("span", "", tr("score only, not placed")));
+      b.append(num(m.unplaced.length), el("span", "", tr("hazards missing matrix coordinates")));
       b.setAttribute("data-spc-tip", "No likelihood and severity recorded, so these cannot be placed on the matrix.");
       cap.append(b);
     }
-    fig.append(cap);
+    fig.append(cap, el("p", "spr-matrix-note", tr("The number in a cell is a hazard count. Select it to see the hazard descriptions and permit IDs.")));
     ctx.roving(grid, ".spr-cell", { columns: 5 });
+    return fig;
+  }
+
+  function comparisonFigure(ctx, rows) {
+    const fig = el("figure", "spr-figure spr-comparison");
+    const table = el("table", "spr-compare-table");
+    table.append(el("caption", "", tr("Recorded risk before and after controls")));
+    const thead = el("thead"), head = el("tr");
+    [tr("Hazard / permit"), tr("Before controls"), tr("After controls")].forEach(label => { const th = el("th", "", label); th.scope = "col"; head.append(th); });
+    thead.append(head); table.append(thead);
+    const body = el("tbody");
+    rows.forEach((row, index) => {
+      const line = el("tr"), name = el("th"); name.scope = "row";
+      const inspect = el("button", "spr-compare-inspect"); inspect.type = "button"; inspect.dataset.spcSelect = "hazard:" + index;
+      inspect.append(C.data("span", "", row.hazard), C.data("small", "", row.permitId)); name.append(inspect); line.append(name);
+      [row.initial, row.residual].forEach(value => {
+        const cell = el("td"); cell.append(num(value.score == null ? "—" : value.score));
+        cell.append(el("span", "spr-compare-band", value.band ? BAND_NAME[value.band] : tr("Not assessed")));
+        line.append(cell);
+      });
+      body.append(line);
+    });
+    table.append(body); fig.append(table, el("figcaption", "spr-matrix-note", tr("Select a hazard to inspect its controls and permit. These are recorded assessments, not approval decisions.")));
     return fig;
   }
 
@@ -186,7 +202,7 @@
     ribbon.setAttribute("role", "group");
     ribbon.setAttribute("aria-label", "Linked safety controls");
     const head = el("p", "spr-ribbon__head");
-    head.append(el("span", "", tr("Linked safety controls")), el("span", "spr-ribbon__hint", tr("permits in scope, joined by permit ID")));
+    head.append(el("span", "", tr("Safety checks needing attention")), el("span", "spr-ribbon__hint", tr("Counts are permits, not individual findings. Select a check to see affected permits.")));
     ribbon.append(head);
     const item = (key, label, list, glyph) => {
       const b = el("button", "spr-gauge" + (list.length ? " is-open" : ""));
@@ -197,10 +213,10 @@
       b.append(g, num(list.length, "spr-gauge__n"), el("span", "spr-gauge__label", label));
       ribbon.append(b);
     };
-    item("loto", tr("LOTO verification open"), c.loto, "⊘");
-    item("simops", tr("SIMOPS conflicts open"), c.simops, "⊘");
-    item("stop", tr("Stop-work cases open"), c.stop, "⊘");
-    item("resume", tr("Resume requests"), c.resume, "◷");
+    item("loto", tr("Energy isolation (LOTO)"), c.loto, "⊘");
+    item("simops", tr("Concurrent-work conflicts (SIMOPS)"), c.simops, "⊘");
+    item("stop", tr("Open Stop-Work cases"), c.stop, "⊘");
+    item("resume", tr("Pending resume requests"), c.resume, "◷");
     if (c.unavailable.length) {
       const n = el("p", "spr-ribbon__na");
       n.append(num(c.unavailable.length), el("span", "", tr("permits without an available safety review")));
@@ -229,9 +245,9 @@
       if (v.placed) span.append(C.data("small", "", "L" + v.likelihood + "×S" + v.severity));
       return span;
     };
-    scores.append(s(tr("Initial"), row.initial), el("span", "spr-scores__arrow", "→"), s(tr("Residual"), row.residual));
+    scores.append(s(tr("Before controls"), row.initial), el("span", "spr-scores__arrow", "→"), s(tr("After controls"), row.residual));
     li.append(scores);
-    if (row.blocksApproval) li.append(C.mark("blocked", tr("Residual risk too high for approval")));
+    if (row.blocksApproval) li.append(C.mark("blocked", tr("Risk approval rules not met")));
     if (row.controls) { const p = el("p", "spr-controls-text"); p.append(el("span", "", tr("Controls")), C.data("span", "", row.controls)); li.append(p); }
     li.append(linkedBadges(ctx, row.permitId));
     return li;
@@ -241,6 +257,10 @@
     const D = ctx.D;
     const permits = scoped(ctx);
     const rows = D.hazardRows(permits);
+    if (key.indexOf("hazard:") === 0) {
+      const row = rows[Number(key.slice(7))];
+      return row ? {title:tr("Selected hazard"), note:tr("Check the recorded assessment and controls before making a review decision."), hazards:[row]} : null;
+    }
     if (key.indexOf("cell:") === 0) {
       const parts = key.split(":"), view = parts[1], LS = parts[2].split("-").map(Number);
       const list = rows.filter(r => r[view].placed && r[view].likelihood === LS[0] && r[view].severity === LS[1]);
@@ -249,16 +269,16 @@
     }
     if (key.indexOf("unplaced:") === 0) {
       const view = key.split(":")[1];
-      return { title: tr("Score only, not placed"), note: tr("These hazards have a score but no recorded likelihood and severity, so they are not placed on the matrix."), hazards: rows.filter(r => !r[view].placed) };
+      return { title: tr("Hazards missing matrix coordinates"), note: tr("These hazards have a score but no recorded likelihood and severity, so they are not placed on the matrix."), hazards: rows.filter(r => !r[view].placed) };
     }
-    if (key === "blocking") return { title: tr("Residual risk too high for approval"), note: tr("SafePermit approves a permit only when every residual score is below 10 and below its initial score."), hazards: rows.filter(r => r.blocksApproval) };
+    if (key === "blocking") return { title: tr("Risk approval rules not met"), note: tr("SafePermit approves a permit only when every residual score is below 10 and below its initial score."), hazards: rows.filter(r => r.blocksApproval) };
     if (key.indexOf("ctl:") === 0) {
       const c = controls(ctx, permits), k = key.slice(4);
       const meta = {
-        loto: [tr("LOTO verification open"), tr("Permits with unverified or missing LOTO isolations."), "safety/risk-command-center/#isolations", tr("Open Digital LOTO")],
-        simops: [tr("SIMOPS conflicts open"), tr("Permits with an unresolved simultaneous-operations conflict."), "safety/risk-command-center/#conflicts", tr("Open SIMOPS conflicts")],
-        stop: [tr("Stop-work cases open"), tr("Permits with an open stop-work case."), "safety/risk-command-center/#stopworks", tr("Open the Stop-Work center")],
-        resume: [tr("Resume requests"), tr("Stopped permits waiting for your resume decision."), "safety/controlled-resume/", tr("Open controlled resume")]
+        loto: [tr("Energy isolation (LOTO)"), tr("Permits with unverified or missing LOTO isolations."), "safety/risk-command-center/#isolations", tr("Open Digital LOTO")],
+        simops: [tr("Concurrent-work conflicts (SIMOPS)"), tr("Permits with an unresolved simultaneous-operations conflict."), "safety/risk-command-center/#conflicts", tr("Open SIMOPS conflicts")],
+        stop: [tr("Open Stop-Work cases"), tr("Permits with an open stop-work case."), "safety/risk-command-center/#stopworks", tr("Open the Stop-Work center")],
+        resume: [tr("Pending resume requests"), tr("Stopped permits waiting for your resume decision."), "safety/controlled-resume/", tr("Open controlled resume")]
       }[k];
       return meta ? { title: meta[0], note: meta[1], permits: c[k] || [], links: [{ label: meta[3], route: meta[2] }] } : null;
     }
@@ -278,7 +298,7 @@
     const hi = rows.filter(r => r.residual.band === "high" || r.residual.band === "critical").length;
     facts.push({ value: hi, label: tr("hazards at High or Critical residual risk"), glyph: hi ? "▲" : "✓", tone: hi ? "warn" : "ok" });
     const c = controls(ctx, live);
-    const open = c.loto.length + c.simops.length + c.stop.length;
+    const open = new Set([...c.loto, ...c.simops, ...c.stop].map(p => String(p.id))).size;
     facts.push({ value: open, label: tr("live permits with open LOTO, SIMOPS or stop-work"), glyph: open ? "⊘" : "✓", tone: open ? "warn" : "ok" });
     return facts;
   }
@@ -292,8 +312,8 @@
         { label: tr("Permit"), value: r => r.permitId, data: true, link: r => ctx.href(r.permitId, r.status) },
         { label: tr("Hazard"), value: r => r.hazard, data: true },
         { label: tr("Status"), value: r => r.status },
-        { label: tr("Initial"), value: r => fmt(r.initial), data: true },
-        { label: tr("Residual"), value: r => fmt(r.residual), data: true },
+        { label: tr("Before controls"), value: r => fmt(r.initial), data: true },
+        { label: tr("After controls"), value: r => fmt(r.residual), data: true },
         { label: tr("Blocks approval"), value: r => (r.blocksApproval ? tr("Yes") : tr("No")) },
         { label: tr("Controls"), value: r => r.controls, data: true }
       ],
@@ -302,8 +322,8 @@
   }
 
   C.register("safety", {
-    code: "SO · 03", title: tr("Risk Landscape"),
-    subtitle: tr("Recorded hazards by likelihood and severity, with the safety controls linked to each permit."),
+    code: "SO · 03", title: tr("Risk assessment overview"),
+    subtitle: tr("Check the risk remaining after controls, inspect any blockers, then open the permit for your decision."),
     render, resolve, highlight, motion, table, hazardItem
   });
 })(typeof window !== "undefined" ? window : globalThis);

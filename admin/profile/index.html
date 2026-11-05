@@ -4,14 +4,16 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"/>
+<link rel="stylesheet" href="../../shared/css/page-loader.css?v=13.10.0" data-sp-loader-style>
+<script src="../../shared/js/page-loader.js?v=13.10.0"></script>
 <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
 <meta content="SafePermit - Admin Profile" name="description"/>
 <title data-i18n-text="admin.profile.admin_profile_safepermit">Admin Profile | SafePermit</title>
-<script src="../../shared/js/theme-init.js?v=13.6.0"></script>
+<script src="../../shared/js/theme-init.js?v=13.10.0"></script>
 <script src="../../shared/js/language-init.js"></script>
 <link href="../../shared/css/shared.css" rel="stylesheet"/>
-<link href="profile.css" rel="stylesheet"/>
-<link href="../../shared/css/theme.css" rel="stylesheet"/>
+<link href="profile.css?v=13.10.0" rel="stylesheet"/>
+<link href="../../shared/css/theme.css?v=13.10.0" rel="stylesheet"/>
 <link href="../../shared/css/i18n.css" rel="stylesheet"/>
 <link href="../../shared/css/ai-entry.css" rel="stylesheet"/><link rel="stylesheet" href="../../shared/css/refinement.css?v=13.9.4">
 </head>
@@ -91,7 +93,7 @@
 <span data-i18n-text="admin.profile.system_admin">System Admin</span>
 <div class="admin-profile-identity__badges">
 <span data-i18n-text="admin.profile.system_administration">System Administration</span>
-<span data-i18n-text="admin.profile.all_sites_access">All Sites Access</span>
+<span data-i18n-text="admin.profile.all_sites_access" id="profileScopeBadge">All Sites Access</span>
 <span data-i18n-text="admin.profile.active_account">Active Account</span>
 </div>
 <p data-i18n-text="admin.profile.responsible_final_permit_authorization_system_configuration_account">
@@ -147,8 +149,9 @@
 <input disabled="" id="fullName" maxlength="80" type="text" value="Rana Haddad"/>
 </div>
 <div class="admin-profile-field">
-<label data-i18n-text="admin.profile.email_address" for="email">Email Address</label>
-<input disabled="" id="email" maxlength="100" required="" type="email" value="rana.haddad@safepermit.com"/>
+<label data-i18n-text="account.email.signin_label" for="email">Sign-in email</label>
+<input disabled="" aria-describedby="profileEmailHelp" id="email" maxlength="254" required="" type="email" value="rana.haddad@safepermit.com"/>
+<p class="sp-email-help" id="profileEmailHelp"><a href="#email-settings" data-i18n-text="account.email.change_link">Change your sign-in email</a></p>
 <small class="admin-profile-field__error" id="emailError"></small>
 </div>
 <div class="admin-profile-field">
@@ -240,11 +243,17 @@
 <div class="admin-overlay" id="adminOverlay"></div>
 </main>
 <div id="shared-footer"></div>
-<script src="../../shared/js/paths.js"></script>
-<script src="../../shared/js/theme.js"></script>
+<script src="../../shared/js/paths.js?v=13.10.0"></script>
+
+
+
+<script src="../../shared/js/account-onboarding.js?v=13.10.0"></script>
+<script src="../../shared/js/account-data.js?v=13.10.0"></script>
+<script src="../../shared/js/work-assignments.js?v=13.10.0"></script>
+<script src="../../shared/js/theme.js?v=13.10.0"></script>
 <script src="../../shared/js/i18n.js"></script>
-<script src="../../shared/js/data-adapter.js"></script>
-<script src="../../shared/js/shared.js?v=13.6.0"></script>
-<script src="profile.js"></script>
+<script src="../../shared/js/data-adapter.js?v=13.10.0"></script>
+<script src="../../shared/js/shared.js?v=13.10.0"></script>
+<script src="profile.js?v=13.10.0"></script>
 <script src="../../shared/js/ai-entry-nav.js"></script></body>
 </html>

@@ -227,7 +227,7 @@
       return permit.basicInfo.workerName;
     }
 
-    return "Omar Worker";
+    return permit?.workerName || "—";
   }
 
   function addStoredHistoryRecords() {
@@ -267,7 +267,7 @@
         return;
       }
 
-      let worker = record.worker || "Omar Worker";
+      let worker = record.worker || "—";
       let risk = record.residualRiskClass ||
         String(record.residualRisk || "").toLowerCase() ||
         "medium";
@@ -545,6 +545,9 @@
   riskFilter.addEventListener("change", applyFilters);
   sortFilter.addEventListener("change", applyFilters);
 
+  if (window.SafePermitAccountData && !window.SafePermitAccountData.samplesAllowed()) {
+    tableBody.replaceChildren();
+  }
   addStoredHistoryRecords();
   updateSummary();
   bindReviewButtons();

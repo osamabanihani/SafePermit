@@ -32,7 +32,18 @@
     critical: 4,
     high: 3,
     medium: 2,
-    low: 1
+    low: 1,
+    unknown: 0
+  };
+
+  // Same work-type names as the rest of the supervisor workspace.
+  const permitTypeLabels = {
+    electrical: "Electrical Work",
+    "hot-work": "Hot Work",
+    height: "Work at Height",
+    confined: "Confined Space Entry",
+    excavation: "Excavation",
+    general: "General Maintenance"
   };
 
   function openSidebar() {
@@ -79,6 +90,10 @@
 
   function decisionClass(value) {
     return "history-decision--" + escapeHTML(value);
+  }
+
+  function riskText(value) {
+    return value === "unknown" ? "Not assessed" : value.charAt(0).toUpperCase() + value.slice(1);
   }
 
   function riskClass(value) {
@@ -152,6 +167,17 @@
     } catch (error) {
     }
 
+    const actor = window.SafePermitAccounts?.sessionAccount();
+    if (actor) {
+      // Include canonical current and archived cycles even if a legacy cache write failed.
+      window.SafePermitData.readKnownPermits().forEach(permit => {
+        [permit, ...(permit.workflowHistory || [])].forEach(cycle => {
+          const record = cycle.supervisorDecision;
+          if (record && !decisions.some(item => item.permitId === record.permitId && item.reviewedAt === record.reviewedAt)) decisions.push(record);
+        });
+      });
+      return decisions.filter(record => record.reviewerAccountId === String(actor.id) && record.reviewerAccountCreatedAt === String(actor.createdAt || "legacy"));
+    }
     return decisions;
   }
 
@@ -211,15 +237,16 @@
         return;
       }
 
-      let worker = "Omar Worker";
-      let risk = "medium";
+      // Never invent a worker or a risk level: show what the records say, or say that nothing was recorded.
+      let worker = (data.worker && data.worker !== "—" ? data.worker : "") || "Worker not recorded";
+      let risk = "unknown";
       let permitType = "Permit Review";
       const permit = getSubmittedPermit(data.permitId);
 
       if (permit) {
         const basic = permit.basicInfo || {};
-        worker = basic.workerName || "Omar Worker";
-        permitType = basic.permitType || "Permit Review";
+        worker = permit.workerName || basic.workerName || worker;
+        permitType = permitTypeLabels[basic.permitType] || basic.permitType || "Permit Review";
 
         if (
           permit.riskAssessment &&
@@ -241,9 +268,10 @@
             risk = "high";
           } else if (highest >= 5) {
             risk = "medium";
-          } else {
+          } else if (highest >= 1) {
             risk = "low";
           }
+          // No recorded residual score stays "unknown": a missing score is never read as low risk.
         }
       }
 
@@ -265,7 +293,7 @@
         '</div></td>' +
         '<td>' + escapeHTML(worker) + '</td>' +
         '<td><span class="history-risk ' + riskClass(risk) + '">' +
-          escapeHTML(risk.charAt(0).toUpperCase() + risk.slice(1)) +
+          escapeHTML(riskText(risk)) +
         '</span></td>' +
         '<td><span class="history-decision ' + decisionClass(data.decision) + '">' +
           escapeHTML(decisionLabel(data.decision)) +
@@ -349,9 +377,7 @@
     modalTitle.textContent = row.dataset.id;
     modalWorker.textContent = row.dataset.worker;
 
-    modalRisk.textContent =
-      row.dataset.risk.charAt(0).toUpperCase() +
-      row.dataset.risk.slice(1);
+    modalRisk.textContent = riskText(row.dataset.risk);
 
     modalDecision.textContent =
       decisionLabel(row.dataset.decision);
@@ -420,7 +446,7 @@
             '<p>' + escapeHTML(permitType) + ' · ' + escapeHTML(worker) + '</p>' +
           '</div>' +
           '<span class="history-risk ' + riskClass(risk) + '">' +
-            escapeHTML(risk.charAt(0).toUpperCase() + risk.slice(1)) +
+            escapeHTML(riskText(risk)) +
           '</span>' +
         '</div>' +
         '<div class="history-mobile-card__meta">' +
@@ -496,6 +522,7 @@
   riskFilter.addEventListener("change", applyFilters);
   sortFilter.addEventListener("change", applyFilters);
 
+  if (window.SafePermitAccounts?.sessionAccount()) tableBody.replaceChildren();
   addStoredDecisions();
   updateSummary();
   bindReviewButtons();

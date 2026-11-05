@@ -5,6 +5,7 @@
  */
 (function () {
   "use strict";
+  const localStorage = window.SafePermitAccountData?.storage || window.localStorage;
 
   if (window.SafePermitSessionSidebar) {
     window.SafePermitSessionSidebar.initAll();
@@ -99,7 +100,7 @@
     if (document.querySelector("link[data-sp-session-style]") || !ownScript) return;
     const link = element("link");
     link.rel = "stylesheet";
-    link.href = new URL("../css/session-sidebar.css?v=13.6.0", ownScript.src).href;
+    link.href = new URL("../css/session-sidebar.css?v=13.10.0", ownScript.src).href;
     link.setAttribute("data-sp-session-style", "");
     document.head.appendChild(link);
   }
@@ -180,7 +181,7 @@
     // original navigation survives inside native accessible <details> groups.
     const priorities = {
       worker: ["home", "dashboard", "create", "permits", "drafts", "returned", "notifications"],
-      supervisor: ["home", "dashboard", "pending", "supervision", "reviewed", "notifications"],
+      supervisor: ["home", "dashboard", "assignments", "pending", "supervision", "reviewed", "notifications"],
       safety: ["home", "dashboard", "pending", "highRisk", "stopworks", "resume", "notifications"],
       admin: ["home", "dashboard", "pending", "active", "approved", "notifications"]
     };
@@ -222,6 +223,34 @@
     });
     // Retain the page's original sidebar links if the central navigation fails to load.
     if (!hasConfiguredGroups) nav.replaceChildren(...links);
+
+    // Worker navigation follows the task cycle. Move each existing link once;
+    // keep the other workspaces' disclosure and shortcuts unchanged.
+    if(role==='worker'&&hasConfiguredGroups){
+      sidebar.dataset.spWorkerNav='true';
+      nav.replaceChildren();
+      const main=element('div','sp-session-priority sp-worker-navigation');
+      const used=new Set();
+      const sections=[
+        ['Start here','ابدأ من هنا',['home','dashboard','create','notifications']],
+        ['My permit requests','طلبات التصاريح',['permits','drafts','returned','rejected']],
+        ['Work status','حالة العمل',['ready','active','stopped']]
+      ];
+      sections.forEach(function([en,ar,ids]){
+        const section=element('div','sp-worker-nav-section');
+        section.append(localized('span','sp-session-nav-heading sp-session-label',en,ar));
+        ids.forEach(function(id){const link=links.find(link=>link.dataset.spNavId===id);if(link){used.add(id);section.append(link);}});
+        main.append(section);
+      });
+      nav.append(main);
+      const support=element('details','sp-session-group sp-worker-support');support.dataset.spSessionGroup='workerSupport';
+      const summary=element('summary','sp-session-group-toggle');
+      summary.append(icon('info'),localized('span','sp-session-group-name sp-session-label','Help & account','المساعدة والحساب'));
+      const caret=element('span','sp-session-caret');caret.setAttribute('aria-hidden','true');caret.textContent='⌄';summary.append(caret);
+      const contents=element('div','sp-session-group-links');
+      links.filter(link=>!used.has(link.dataset.spNavId)).forEach(link=>contents.append(link));
+      support.append(summary,contents);nav.append(support);
+    }
 
     // A keyboard-friendly page/tool finder. This searches only navigation labels,
     // not private permit records or backend data.
@@ -421,6 +450,8 @@
     }
     function renderMemory() {
       memory.textContent = "";
+      // Keep saved favorites available in Quick Find without repeating every Worker route.
+      if(role==='worker'){memory.hidden=true;return;}
       const current = links.find(function (link) { return link.classList.contains("is-active"); });
       const byId = function (id) { return links.find(function (link) { return navId(link) === id; }); };
       const favorites = readList(favoritesKey).map(byId).filter(Boolean);
@@ -444,8 +475,9 @@
     }
     if (hasConfiguredGroups) nav.append(memory);
 
-    const workspace = element("button", "sp-session-workspace");
-    workspace.type = "button";
+    // The brand mark is a plain link to the Home page; it no longer opens a secondary menu.
+    const workspace = element("a", "sp-session-workspace");
+    workspace.href = new URL("index.html", projectRoot).href;
     const mark = element("img", "sp-session-mark");
     mark.src = window.SafePermitPaths ? window.SafePermitPaths.logo : new URL("assets/images/logo/logo-mark.png", projectRoot).href;
     mark.alt = "";
@@ -454,7 +486,7 @@
     brandName.textContent = "SafePermit";
     brandName.setAttribute("data-i18n-ignore", "");
     brandText.append(brandName, localized("small", "", roleNames[role][0], roleNames[role][1]));
-    workspace.append(mark, brandText, icon("chevrons"));
+    workspace.append(mark, brandText);
     top.prepend(workspace);
 
     const footer = element("div", "sp-session-footer");
@@ -506,6 +538,17 @@
       tip.classList.add("sp-session-workspace-info");
       workspacePanel.appendChild(tip);
     }
+    // The support address the Admin saved in Settings, if any.
+    try {
+      const saved = JSON.parse(window.localStorage.getItem("safePermitAdminSettings") || "null");
+      const mail = saved && typeof saved.supportEmail === "string" ? saved.supportEmail.trim() : "";
+      if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)) {
+        const help = element("a", "sp-session-dropdown-link sp-session-support");
+        help.href = "mailto:" + mail;
+        help.append(icon("mail"), localized("span", "", "Contact support", "التواصل مع الدعم"));
+        accountPanel.appendChild(help);
+      }
+    } catch (_) { /* unreadable settings: no support link */ }
     const signOut = element("button", "sp-session-dropdown-link sp-session-signout");
     signOut.type = "button";
     signOut.append(icon("logout"), localized("span", "", "Sign out", "تسجيل الخروج"));
@@ -566,8 +609,13 @@
       closeAll(false);
       accountName.textContent = account.querySelector("strong").textContent;
       let saved = null;
-      try { saved = JSON.parse(localStorage.getItem("safePermit" + role[0].toUpperCase() + role.slice(1) + "Profile") || "null"); } catch (error) {}
-      accountEmail.textContent = saved && typeof saved.email === "string" ? saved.email : "";
+      let signedIn = null;
+      try {
+        const key = window.SafePermitAccounts ? window.SafePermitAccounts.profileKey(role) : "safePermit" + role[0].toUpperCase() + role.slice(1) + "Profile";
+        saved = JSON.parse(localStorage.getItem(key) || "null");
+        signedIn = window.SafePermitAccounts?.sessionAccount();
+      } catch (error) {}
+      accountEmail.textContent = signedIn ? signedIn.email : saved && typeof saved.email === "string" ? saved.email : "";
       accountEmail.hidden = !accountEmail.textContent;
       item.panel.hidden = false;
       item.trigger.setAttribute("aria-expanded", "true");
@@ -615,7 +663,6 @@
       return item;
     }
 
-    dropdown(workspace, workspacePanel, "workspace");
     dropdown(account, accountPanel, "account");
     pinButton.addEventListener("click", function () {
       pinned = !pinned;
@@ -660,6 +707,7 @@
     });
 
     function updateLabels() {
+      window.SafePermitAccounts?.applyIdentity();
       const arabic = document.documentElement.lang === "ar";
       if (window.SafePermitNav && nav.hasAttribute("data-sp-nav-rendered")) {
         window.SafePermitNav.localize(sidebar);
@@ -673,7 +721,8 @@
         link.setAttribute("aria-label", text);
         link.title = text;
       });
-      workspace.setAttribute("aria-label", arabic ? "خيارات مساحة العمل" : "Workspace options");
+      workspace.setAttribute("aria-label", arabic ? "الانتقال إلى الصفحة الرئيسية لـ SafePermit" : "SafePermit home page");
+      workspace.title = arabic ? "الصفحة الرئيسية" : "Home";
       account.setAttribute("aria-label", (arabic ? "خيارات الحساب: " : "Account options: ") + account.querySelector("strong").textContent.trim());
       const pinText = arabic ? (pinned ? "إلغاء تثبيت القائمة" : "تثبيت القائمة") : (pinned ? "Unpin sidebar" : "Pin sidebar");
       pinLabel.textContent = pinText;

@@ -266,7 +266,7 @@
   }
 
   /* Saved views (per role, this device only). Stored shape: [{name, filters, view}] — never records. */
-  const VIEW_KEY = role => "safePermitCockpitViews:" + role;
+  const VIEW_KEY = role => root.SafePermitAccountData?.key("safePermitCockpitViews:" + role) || "safePermitCockpitViews:" + role;
   function readViews(storage, role) {
     try { const v = JSON.parse(storage.getItem(VIEW_KEY(role)) || "[]"); return Array.isArray(v) ? v.filter(x => x && text(x.name)) : []; }
     catch (_) { return []; }

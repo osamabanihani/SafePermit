@@ -1,6 +1,7 @@
 /* Basic Info recovery only. Canonical creation/validation remains with the wizard. */
 (function () {
   'use strict';
+  const localStorage = window.SafePermitAccountData?.storage || window.localStorage;
   window.SafePermitDraft = function (options) {
     const key = 'safePermitDraftBasicInfo', recoveryKey = key + ':recovery:v1';
     const form = options.form;
@@ -35,7 +36,7 @@
     function valid(data) {
       return data && typeof data === 'object' && !Array.isArray(data) &&
         fields.every(id => data[id] === undefined || typeof data[id] === 'string') &&
-        Object.keys(data).every(id => fields.includes(id) || id === '_draftMeta');
+        Object.keys(data).every(id => fields.includes(id) || (options.extraFields||[]).includes(id) || id === '_draftMeta');
     }
     function current() {
       if (expected === undefined) {
@@ -71,7 +72,7 @@
     }
     form.addEventListener('input', change); form.addEventListener('change', change);
     function unlock() {
-      blocked = false; panel.hidden = true; form.inert = false;
+      blocked = false; panel.hidden = true; state.hidden=false; form.inert = false;
       options.fields[0].focus({preventScroll:true});
     }
     function offer(data, meta, text) {
@@ -79,12 +80,13 @@
       candidate = data; candidateMeta = meta;
       blocked = true; form.inert = true; panel.hidden = false;
       message.textContent = pick(...text);
+      state.hidden=true;
       restore.hidden = !data;
       restore.textContent = pick('Recover and review draft', 'استرداد المسودة ومراجعتها');
       fresh.textContent = pick('Start fresh on this page', 'بدء مسودة جديدة في هذه الصفحة');
       panel.dataset.recoveryKind = !data ? 'invalid' : !meta ? 'legacy' :
         Date.now() - Date.parse(meta.savedAt) > 7 * 86400000 ? 'stale' : 'current';
-      if (meta?.savedAt) message.textContent += pick(' Saved at: ', ' وقت الحفظ: ') + meta.savedAt;
+      if (meta?.savedAt) message.textContent += pick(' Saved at: ', ' وقت الحفظ: ') + new Date(meta.savedAt).toLocaleString(document.documentElement.lang==='ar'?'ar-JO':'en-GB');
       if (panel.dataset.recoveryKind === 'stale') message.textContent += pick(' This draft is older than 7 days. Confirm recovery explicitly.', ' عمر هذه المسودة يتجاوز ٧ أيام. أكّد الاسترداد صراحةً.');
       panel.setAttribute('aria-label', pick('Draft recovery','استرداد المسودة'));
     }
@@ -104,7 +106,7 @@
       }
     });
     window.addEventListener('storage', event => {
-      if (event.key === key || event.key === recoveryKey || event.key === null) {
+      if (event.key === (window.SafePermitAccountData?.key(key) || key) || event.key === (window.SafePermitAccountData?.key(recoveryKey) || recoveryKey) || event.key === null) {
         clearTimeout(timer); failure = true; paint('failed');
       }
     });

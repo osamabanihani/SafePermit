@@ -99,6 +99,13 @@
     return { day: day, time: basic.startTime || "—", category: category };
   }
 
+  // One wording for every waiting time on this page (rows, cards and the "oldest" figure).
+  function formatMinutes(minutes) {
+    if (!Number.isFinite(minutes)) return "—";
+    const ar = document.documentElement.lang === "ar", hours = ar ? "س " : "h ", mins = ar ? "د" : "m";
+    return minutes >= 60 ? Math.floor(minutes / 60) + hours + (minutes % 60) + mins : minutes + mins;
+  }
+
   function injectSubmittedPermits(permits) {
     const existingIds = new Set(
       Array.from(tableBody.querySelectorAll("tr[data-id]")).map(function (row) { return row.dataset.id; })
@@ -108,7 +115,7 @@
       .filter(function (permit) {
         const supervisor = permit && permit.basicInfo ? permit.basicInfo.supervisor : "";
         return permit && permit.id && permit.status === "Pending Supervisor Review" &&
-          (!supervisor || supervisor === "sup-001" || supervisor === "Ahmad Khalil");
+          (!window.SafePermitAssignments || window.SafePermitAssignments.canReview(permit));
       })
       .forEach(function (permit, index) {
         if (existingIds.has(permit.id)) return;
@@ -119,16 +126,18 @@
         const start = formatStart(basic);
         const type = permitTypeLabels[basic.permitType] || titleCase(basic.permitType) || "Permit";
         const site = siteLabels[basic.site] || titleCase(basic.site);
-        const area = titleCase(basic.area);
+        const area = window.SafePermitAssignments && window.SafePermitAssignments.areaName ? window.SafePermitAssignments.areaName(basic) : titleCase(basic.area);
         const submitted = permit.submittedAt ? new Date(permit.submittedAt) : new Date();
         const waitMinutes = Math.max(0, Math.round((Date.now() - submitted.getTime()) / 60000));
 
         const row = document.createElement("tr");
         row.dataset.id = permit.id;
-        row.dataset.worker = "Omar Worker";
+        row.dataset.worker = permit.workerName || basic.workerName || "Worker not recorded";
         row.dataset.location = site + " " + area;
         row.dataset.risk = risk;
         row.dataset.start = start.category;
+        const startMs = new Date((basic.startDate || "") + "T" + (basic.startTime || "00:00")).getTime();
+        if (basic.startDate && Number.isFinite(startMs)) row.dataset.startat = String(startMs);
         row.dataset.wait = String(waitMinutes);
         row.dataset.submitted = String(100 + index);
         row.dataset.startorder = String(index);
@@ -136,11 +145,11 @@
 
         row.innerHTML =
           '<td><div class="queue-permit"><strong>' + escapeHTML(permit.id) + '</strong><span>' + escapeHTML(type) + '</span></div></td>' +
-          '<td>Omar Worker</td>' +
+          '<td>' + escapeHTML(row.dataset.worker) + '</td>' +
           '<td><div class="queue-location"><strong>' + escapeHTML(site) + '</strong><span>' + escapeHTML(area) + '</span></div></td>' +
           '<td><span class="queue-risk queue-risk--' + risk + '">' + riskLabel(risk) + '</span></td>' +
           '<td><div class="queue-date"><strong>' + escapeHTML(start.day) + '</strong><span>' + escapeHTML(start.time) + '</span></div></td>' +
-          '<td><span class="queue-wait">' + waitMinutes + 'm</span></td>' +
+          '<td><span class="queue-wait">' + formatMinutes(waitMinutes) + '</span></td>' +
           '<td><a class="queue-review-button" href="../review-permit/?id=' + encodeURIComponent(permit.id) + '">Review</a></td>';
 
         tableBody.prepend(row);
@@ -230,6 +239,38 @@
       }).length;
     }
     if (queueBadge) queueBadge.textContent = rows.length;
+
+    // Every summary figure comes from the queue itself; nothing here is a fixed sample value.
+    const ar = document.documentElement.lang === "ar";
+    const summarySoon = document.getElementById("summarySoon");
+    if (summarySoon) {
+      summarySoon.textContent = rows.filter(function (row) {
+        const at = Number(row.dataset.startat);
+        if (row.dataset.startat && Number.isFinite(at)) return at - Date.now() <= 86400000;
+        return row.dataset.start === "today";
+      }).length;
+    }
+    const oldest = rows.slice().sort(function (a, b) { return Number(b.dataset.wait) - Number(a.dataset.wait); })[0];
+    const oldestValue = document.getElementById("summaryOldest"), oldestId = document.getElementById("summaryOldestId");
+    if (oldestValue && oldestId) {
+      const minutes = oldest ? Number(oldest.dataset.wait) : NaN;
+      oldestValue.textContent = formatMinutes(minutes);
+      oldestId.textContent = oldest ? oldest.dataset.id : (ar ? "لا توجد تصاريح بالانتظار" : "Nothing waiting");
+    }
+    const banner = document.getElementById("priorityBanner"), bannerText = document.getElementById("priorityBannerText");
+    if (banner && bannerText) {
+      const urgent = rows.filter(function (row) { return row.dataset.risk === "critical"; })[0] ||
+        rows.filter(function (row) { return row.dataset.risk === "high"; })[0];
+      // The page's display rule outranks [hidden], so hide inline as well.
+      banner.hidden = !urgent;
+      banner.style.display = urgent ? "" : "none";
+      if (urgent) {
+        const level = urgent.dataset.risk === "critical" ? (ar ? "حرج" : "Critical") : (ar ? "مرتفع" : "High");
+        bannerText.textContent = ar
+          ? urgent.dataset.id + " خطره " + level + ". راجع التصاريح عالية الخطورة قبل الأعمال الأقل خطورة."
+          : urgent.dataset.id + " is " + level + " Risk. Review high-risk permits before lower-risk work.";
+      }
+    }
   }
 
   function applyQueue() {
@@ -253,6 +294,14 @@
 
     buildMobileCards(sorted);
     emptyState.hidden = sorted.length !== 0;
+    // An empty queue and an over-filtered queue need different words; "match your filters" is wrong when nothing is waiting.
+    const emptyTitle = emptyState.querySelector("strong"), emptyText = emptyState.querySelector("p");
+    if (emptyTitle && emptyText) {
+      const ar = document.documentElement.lang === "ar", nothing = rows.length === 0;
+      [emptyTitle, emptyText].forEach(function (node) { node.removeAttribute("data-i18n-text"); });
+      emptyTitle.textContent = nothing ? (ar ? "لا توجد تصاريح بانتظار مراجعتك" : "No permits are waiting for your review") : (ar ? "لا توجد تصاريح تطابق المرشحات" : "No permits match your filters");
+      emptyText.textContent = nothing ? (ar ? "ستظهر هنا التصاريح التي يرسلها العمال المكلّفون من طرفك." : "Permits sent by the workers you assigned will appear here.") : (ar ? "جرّب تغيير الخطورة أو مرشح وقت البدء أو كلمة البحث." : "Try changing the risk, start-time filter, or search term.");
+    }
     visibleCount.textContent = sorted.length === 1 ? "1 permit shown" : sorted.length + " permits shown";
   }
 
@@ -266,6 +315,7 @@
     queueState.set("loading", "Loading supervisor permits…");
     try {
       const permits = await window.SafePermitData.repository.listForReview("supervisor");
+      if(window.SafePermitAccounts?.sessionAccount()) tableBody.replaceChildren();
       tableBody.querySelectorAll('tr[data-dynamic="true"]').forEach(row => row.remove());
       injectSubmittedPermits(permits);
       updateSummary();

@@ -222,7 +222,7 @@
     // 1. Needs you
     const needs = el("section", "spc-focus__col spc-focus__col--needs");
     needs.setAttribute("aria-labelledby", "spc-needs-title");
-    const h = el("h2", "spc-focus__kicker", tr("Needs you"));
+    const h = el("h2", "spc-focus__kicker", ctx.role === "safety" ? tr("Awaiting your decision") : tr("Needs you"));
     h.id = "spc-needs-title";
     const big = el("p", "spc-focus__figure");
     big.append(num(model.action.length));
@@ -230,7 +230,7 @@
     const blocked = model.action.length - ready;
     const split = el("p", "spc-focus__split");
     if (model.action.length) {
-      const r = mark("ready", tr("Ready")); r.prepend(num(ready)); split.append(r);
+      const r = mark("ready", ctx.role === "safety" ? tr("Ready for review") : tr("Ready")); r.prepend(num(ready)); split.append(r);
       if (blocked) { const b = mark("blocked", tr("Blocked")); b.prepend(num(blocked)); split.append(b); }
     } else split.append(el("span", "spc-focus__calm", tr("Nothing needs your action right now.")));
     needs.append(h, big, split);
@@ -259,7 +259,7 @@
     // 2. In motion
     const motion = el("section", "spc-focus__col spc-focus__col--motion");
     motion.setAttribute("aria-labelledby", "spc-motion-title");
-    const h2 = el("h2", "spc-focus__kicker", tr("In motion"));
+    const h2 = el("h2", "spc-focus__kicker", ctx.role === "safety" ? tr("Safety overview") : tr("In motion"));
     h2.id = "spc-motion-title";
     motion.append(h2);
     const viz = registry[ctx.role];
@@ -280,7 +280,7 @@
     // 3. Next step
     const next = el("section", "spc-focus__col spc-focus__col--next");
     next.setAttribute("aria-labelledby", "spc-next-title");
-    const h3 = el("h2", "spc-focus__kicker", tr("Next step"));
+    const h3 = el("h2", "spc-focus__kicker", ctx.role === "safety" ? tr("Actions to take") : tr("Next step"));
     h3.id = "spc-next-title";
     const ol = el("ol", "spc-focus__steps");
     const tiles = model.tiles.slice();
@@ -496,7 +496,7 @@
     } else if (state.selection && viz && viz.resolve) spec = viz.resolve(state.selection.key, ctx);
     if (!spec) {
       // Default: what needs this role, so the panel is never empty decoration.
-      spec = { title: tr("Needs you"), note: ctx.model.action.length ? tr("Select any part of the chart to see its records here.") : tr("Nothing needs your action right now. Select any part of the chart to see its records here."), permits: ctx.model.action.map(i => ctx.all.find(p => String(p.id) === i.id)).filter(Boolean), isDefault: true };
+      spec = { title: ctx.role === "safety" ? tr("Permits awaiting your decision") : tr("Needs you"), note: ctx.role === "safety" ? tr("Select a cell, hazard or safety check to inspect its records here. Open a permit to make a decision.") : ctx.model.action.length ? tr("Select any part of the chart to see its records here.") : tr("Nothing needs your action right now. Select any part of the chart to see its records here."), permits: ctx.model.action.map(i => ctx.all.find(p => String(p.id) === i.id)).filter(Boolean), isDefault: true };
     }
     panel.replaceChildren();
     panel.classList.remove("is-entering"); void panel.offsetWidth; panel.classList.add("is-entering");
@@ -639,7 +639,12 @@
     container.dataset.role = role;
     const meta = el("p", "spc-meta");
     const badge = el("span", "spc-meta__badge", tr("Local demo data"));
-    const note = el("span", "spc-meta__note", tr("Records stored in this browser. Not scoped to a signed-in user; real access control belongs on the server."));
+    const actor = root.SafePermitAccountData?.account();
+    const scopeNote = actor ? (role === "worker"
+      ? "Your permits stored in this browser. Server authorization is not connected."
+      : "Shared workspace records stored in this browser, not this account's personal activity. Site and assignment authorization must be enforced by the server.")
+      : "Records stored in this browser. Not scoped to a signed-in user; real access control belongs on the server.";
+    const note = el("span", "spc-meta__note", tr(scopeNote));
     const count = el("span", "spc-meta__count");
     meta.append(badge, note, count);
     const focus = el("div", "spc-focus");

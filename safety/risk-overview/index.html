@@ -3,14 +3,16 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"/>
+<link rel="stylesheet" href="../../shared/css/page-loader.css?v=13.10.0" data-sp-loader-style>
+<script src="../../shared/js/page-loader.js?v=13.10.0"></script>
 <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
 <meta content="SafePermit - High and Critical Risk Overview" name="description"/>
 <title data-i18n-text="safety.risk_overview.high_critical_risk_safepermit">High &amp; Critical Risk | SafePermit</title>
-<script src="../../shared/js/theme-init.js?v=13.6.0"></script>
+<script src="../../shared/js/theme-init.js?v=13.10.0"></script>
 <script src="../../shared/js/language-init.js"></script>
 <link href="../../shared/css/shared.css" rel="stylesheet"/>
-<link href="risk-overview.css" rel="stylesheet"/>
-<link href="../../shared/css/theme.css" rel="stylesheet"/>
+<link href="risk-overview.css?v=13.10.0" rel="stylesheet"/>
+<link href="../../shared/css/theme.css?v=13.10.0" rel="stylesheet"/>
 <link href="../../shared/css/i18n.css" rel="stylesheet"/>
 <link href="../../shared/css/ai-entry.css" rel="stylesheet"/><link rel="stylesheet" href="../../shared/css/refinement.css?v=13.9.4">
 </head>
@@ -63,15 +65,13 @@
 </div>
 <header class="risk-header">
 <div>
+<a class="risk-back-link" data-i18n-text="safety.risk_overview.back_to_queue" href="../review-queue/">← Pending safety reviews</a>
 <span class="risk-kicker" data-i18n-text="safety.risk_overview.safety_workspace">Safety Workspace</span>
 <h1 data-i18n-text="safety.risk_overview.high_critical_risk">High &amp; Critical Risk</h1>
 <p data-i18n-text="safety.risk_overview.focus_permits_elevated_residual_risk_verify_whether">
-              Focus on permits with elevated residual risk and verify whether controls are sufficient before approval.
+              Permits whose risk after controls is High or Critical, at any stage. Check their controls here; record decisions from Pending safety reviews.
             </p>
 </div>
-<a class="risk-back-link" data-i18n-text="safety.risk_overview.back_dashboard" href="../dashboard/">
-            ← Back to Dashboard
-          </a>
 </header>
 <section class="risk-summary">
 <article class="risk-stat">
@@ -304,7 +304,7 @@
 </div>
 <footer class="risk-panel__footer">
 <span data-i18n-text="safety.risk_overview.3_permits_shown" id="riskVisibleCount">3 permits shown</span>
-<span data-i18n-text="safety.risk_overview.risk_level_independent_from_permit_status">Risk Level is independent from Permit Status</span>
+<span data-i18n-text="safety.risk_overview.risk_level_independent_from_permit_status">Risk level and permit status are separate: a permit can be high risk at any stage.</span>
 </footer>
 </section>
 </section>
@@ -312,12 +312,18 @@
 <div class="risk-overlay" id="safetyOverlay"></div>
 </main>
 <div id="shared-footer"></div>
-<script src="../../shared/js/paths.js"></script>
-<script src="../../shared/js/theme.js"></script>
+<script src="../../shared/js/paths.js?v=13.10.0"></script>
+
+
+
+<script src="../../shared/js/account-onboarding.js?v=13.10.0"></script>
+<script src="../../shared/js/account-data.js?v=13.10.0"></script>
+<script src="../../shared/js/work-assignments.js?v=13.10.0"></script>
+<script src="../../shared/js/theme.js?v=13.10.0"></script>
 <script src="../../shared/js/i18n.js"></script>
-<script src="../../shared/js/data-adapter.js"></script>
-<script src="../../shared/js/shared.js?v=13.6.0"></script>
+<script src="../../shared/js/data-adapter.js?v=13.10.0"></script>
+<script src="../../shared/js/shared.js?v=13.10.0"></script>
 <script src="../../shared/js/risk-engine.js"></script>
-<script src="risk-overview.js"></script>
+<script src="risk-overview.js?v=13.10.0"></script>
 <script src="../../shared/js/ai-entry-nav.js"></script></body>
 </html>

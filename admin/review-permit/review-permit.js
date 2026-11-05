@@ -307,7 +307,8 @@
   }
 
   function getSupervisor(value) {
-    return supervisorLabels[value] || value || "Ahmad Khalil";
+    return (window.SafePermitAssignments && window.SafePermitAssignments.supervisorName && window.SafePermitAssignments.supervisorName({ supervisor: value })) ||
+      supervisorLabels[value] || value || "Supervisor not recorded";
   }
 
   function getRisk(score) {
@@ -549,8 +550,8 @@
 
     const permitType = getPermitType(basic.permitType);
     const site = getSite(basic.site);
-    const area = titleCase(basic.area) || "Area";
-    const worker = basic.workerName || "Omar Worker";
+    const area = (window.SafePermitAssignments && window.SafePermitAssignments.areaName ? window.SafePermitAssignments.areaName(basic) : titleCase(basic.area)) || "Area";
+    const worker = permit.workerName || basic.workerName || "Worker not recorded";
 
     const supervisor =
       permit.supervisorDecision && permit.supervisorDecision.reviewer
@@ -742,10 +743,14 @@
 
   async function saveDecision(decision) {
     const newStatus = getNewStatus(decision);
-
+    const actor = window.SafePermitAccounts?.sessionAccount();
     const record = {
       permitId: currentPermit.id,
-      reviewer: "Rana Haddad",
+      reviewer: actor ? actor.name : "Rana Haddad",
+      ...(actor ? {
+        reviewerAccountId:String(actor.id),
+        reviewerAccountCreatedAt:String(actor.createdAt || "legacy")
+      } : {}),
       role: "Admin",
       decision: decision,
       comment: comment.value.trim(),
@@ -770,16 +775,21 @@
       if (!data.getPermit(record.permitId)) {
         throw new Error("Canonical permit record is required for final approval.");
       }
-      if (!window.SafePermitWorkflow || typeof window.SafePermitWorkflow.getReview !== 'function') {
-        throw new Error("Integrated safety review is unavailable. Approval blocked.");
-      }
-      const review = await window.SafePermitWorkflow.getReview(record.permitId);
-      if (!review || !Array.isArray(review.blockers) || review.blockers.length || review.eligibleForDemoApproval !== true) {
-        throw new Error("Safety review blocked: "+(review?.blockers?.join('; ')||'Unverified clearance'));
+      {
+        if (!window.SafePermitWorkflow || typeof window.SafePermitWorkflow.getReview !== 'function') {
+          throw new Error("Integrated safety review is unavailable. Approval blocked.");
+        }
+        const review = await window.SafePermitWorkflow.getReview(record.permitId);
+        if (!review || !Array.isArray(review.blockers) || review.blockers.length || review.eligibleForDemoApproval !== true) {
+          throw new Error("Safety review blocked: "+(review?.blockers?.join('; ')||'Unverified clearance'));
+        }
       }
     }
     if (window.SafePermitData.getPermit(record.permitId)) {
       await window.SafePermitData.repository.applyDecision(record, "admin");
+    } else if (window.SafePermitAccounts?.sessionAccount()) {
+      // The raw-storage fallback skips stage checks; it exists for the account-less demo only.
+      throw new Error("This permit is not available to your account. No decision was saved.");
     } else {
       updatePermitInStorage(record); // Legacy demo-only fallback; backend must reject unknown permits.
     }

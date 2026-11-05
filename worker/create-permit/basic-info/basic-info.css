@@ -620,7 +620,7 @@
 .wizard-error-summary[hidden] { display: none; }
 .wizard-error-summary {
   padding: 16px 20px;
-  border-inline-start: 3px solid var(--sp-danger);
+  border-inline-start: 1px solid var(--sp-danger);
   border-radius: var(--radius-card);
   background: var(--sp-danger-bg);
   color: var(--sp-text);
@@ -876,9 +876,21 @@
 .draft-recovery[hidden] { display: none; }
 .draft-recovery__actions { display: flex; flex-wrap: wrap; gap: 12px; }
 .draft-recovery p, #draftState, #attachmentRetention { overflow-wrap: anywhere; line-height: 1.6; }
-#draftState { grid-column: 1 / -1; padding: 12px; border-inline-start: 3px solid var(--color-accent); }
+#draftState { grid-column: 1 / -1; padding: 12px; border-inline-start: 1px solid var(--color-accent); }
 #draftScopeNote { grid-column: 1 / -1; margin: 0; line-height: 1.6; }
 .draft-recovery__actions [hidden] { display: none; }
 #draftState[data-state="failed"] { border-inline-start-color: var(--color-danger, #b42318); }
 .draft-recovery { grid-column: 1 / -1; }
 .draft-recovery button { min-height: 44px; white-space: normal; }
+
+/* Assignment context belongs above the two-column editor, never inside a grid cell. */
+.sp-assignment-note,.sp-task-switch{grid-column:1/-1;margin:0;padding:16px;line-height:1.6;background:var(--sp-surface);border:1px solid var(--sp-border)}
+.sp-task-switch .sp-btn{margin-inline-end:12px;margin-block:8px;white-space:normal}
+.wizard-summary[hidden],#draftState[hidden]{display:none}
+.wizard-form :disabled{opacity:1;cursor:default;background:var(--sp-bg);color:var(--sp-text-muted);border-style:dashed}
+@media(max-width:600px){.sp-task-switch .sp-btn{display:flex;width:100%;margin-inline:0}}
+
+.sp-refined .wizard-grid .sp-assignment-note,.sp-refined .wizard-grid .sp-task-switch{text-align:start}
+.sp-refined .wizard-form :disabled{-webkit-text-fill-color:var(--sp-text);color:var(--sp-text);opacity:1}
+
+.wizard-form textarea[readonly]{background:var(--sp-bg);border-style:dashed;cursor:default;color:var(--sp-text)}

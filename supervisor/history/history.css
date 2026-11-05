@@ -408,6 +408,11 @@
   color: var(--sp-danger);
 }
 
+.history-risk--unknown {
+  border: 1px solid var(--sp-border);
+  color: var(--sp-muted);
+}
+
 .history-decision--approve {
   background: var(--sp-success-bg);
   color: var(--sp-success);

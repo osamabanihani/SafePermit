@@ -1,9 +1,13 @@
 (function () {
+  const localStorage = window.SafePermitAccountData?.storage || window.localStorage;
   const sidebar = document.getElementById("workerSidebar");
   const overlay = document.getElementById("workerOverlay");
   const sidebarOpen = document.getElementById("sidebarOpen");
   const sidebarClose = document.getElementById("sidebarClose");
 
+  if (window.SafePermitAccountData && !window.SafePermitAccountData.samplesAllowed()) {
+    document.querySelectorAll(".notification-item").forEach(item => item.remove());
+  }
   const filterButtons = document.querySelectorAll("[data-filter]");
   const notificationItems = Array.from(
     document.querySelectorAll(".notification-item")
@@ -52,6 +56,8 @@
       closeSidebar();
     }
   });
+
+  if(window.SafePermitAccounts?.sessionAccount()?.role==='Worker'&&window.SafePermitWorkerUpdates){window.SafePermitWorkerUpdates.mount();return;}
 
   function updateCounts() {
     const unread = notificationItems.filter(function (item) {

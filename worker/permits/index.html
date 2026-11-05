@@ -3,18 +3,21 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"/>
+<link rel="stylesheet" href="../../shared/css/page-loader.css?v=13.10.0" data-sp-loader-style>
+<script src="../../shared/js/page-loader.js?v=13.10.0"></script>
 <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
 <meta content="SafePermit - My Permits" name="description"/>
 <title data-i18n-text="worker.permits.my_permits_safepermit">My Permits | SafePermit</title>
-<script src="../../shared/js/theme-init.js?v=13.6.0"></script>
+<script src="../../shared/js/theme-init.js?v=13.10.0"></script>
 <script src="../../shared/js/language-init.js"></script>
 <link href="../../shared/css/shared.css" rel="stylesheet"/>
-<link href="permits.css" rel="stylesheet"/>
-<link href="../../shared/css/theme.css" rel="stylesheet"/>
+<link href="permits.css?v=13.10.0" rel="stylesheet"/>
+<link href="../../shared/css/theme.css?v=13.10.0" rel="stylesheet"/>
 <link href="../../shared/css/i18n.css" rel="stylesheet"/>
-<link href="../../shared/css/ai-entry.css" rel="stylesheet"/><link rel="stylesheet" href="../../shared/css/permit-qr.css"><link rel="stylesheet" href="../../shared/css/refinement.css?v=13.9.4">
+<link href="../../shared/css/ai-entry.css" rel="stylesheet"/><link rel="stylesheet" href="../../shared/css/permit-qr.css"><link rel="stylesheet" href="../../shared/css/worker-cycle-ui.css?v=13.10.0">
+<link rel="stylesheet" href="../../shared/css/refinement.css?v=13.9.4">
 </head>
-<body class="permits-body sp-refined">
+<body class="permits-body sp-refined sp-worker-cycle">
 <main class="permits-app">
 <div class="sp-container permits-shell">
 <aside class="permits-sidebar" id="workerSidebar">
@@ -53,7 +56,7 @@
 </span>
             My Permits
           </a>
-<a class="permits-nav__item" data-i18n-text="worker.permits.create_permit" href="../create-permit/basic-info/">
+<a class="permits-nav__item" data-i18n-text="worker.permits.create_permit" href="../tasks/">
 <span aria-hidden="true" class="permits-nav__icon">
 <svg viewbox="0 0 24 24">
 <path d="M12 5v14"></path>
@@ -97,7 +100,7 @@
 <div class="permits-sidebar__support">
 <span data-i18n-text="worker.permits.need_new_permit">Need a new permit?</span>
 <strong data-i18n-text="worker.permits.start_work_details">Start with work details.</strong>
-<a data-i18n-text="worker.permits.create_permit_2" href="../create-permit/basic-info/">Create Permit →</a>
+<a data-i18n-text="worker.permits.create_permit_2" href="../tasks/">Create Permit →</a>
 </div>
 </aside>
 <section class="permits-content">
@@ -113,7 +116,7 @@
 <h1 data-i18n-text="worker.permits.my_permits">My Permits</h1>
 <p data-i18n-text="worker.permits.view_search_filter_track_all_permits_you">View, search, filter, and track all permits you have created.</p>
 </div>
-<a class="sp-btn sp-btn--primary permits-create" data-i18n-text="worker.permits.create_new_permit" href="../create-permit/basic-info/">
+<a class="sp-btn sp-btn--primary permits-create" data-i18n-text="worker.permits.create_new_permit" href="../tasks/">
 <span aria-hidden="true">＋</span>
             Create New Permit
           </a>
@@ -245,7 +248,7 @@
 <small data-i18n-text="worker.permits.04_10_pm">04:10 PM</small>
 </td>
 <td>
-<a aria-label="Edit PTW-1022" class="permit-open" data-i18n-aria-label="worker.permits.edit_ptw_1022" href="../create-permit/basic-info/">→</a>
+<a aria-label="Edit PTW-1022" class="permit-open" data-i18n-aria-label="worker.permits.edit_ptw_1022" href="../tasks/">→</a>
 </td>
 </tr>
 <tr class="permit-item" data-date="2026-10-03" data-risk="medium" data-search="PTW-1019 Hot Work Pipe Repair Plant B Utility Area" data-status="approved">
@@ -405,7 +408,7 @@
 </div>
 <div class="permit-mobile-card__bottom">
 <span class="status-badge status-badge--draft" data-i18n-text="worker.permits.draft">Draft</span>
-<a class="permit-open" href="../create-permit/basic-info/">→</a>
+<a class="permit-open" href="../tasks/">→</a>
 </div>
 </article>
 <article class="permit-mobile-card permit-item" data-date="2026-10-03" data-risk="medium" data-search="PTW-1019 Hot Work Pipe Repair Plant B Utility Area" data-status="approved">
@@ -504,11 +507,18 @@
 <div class="permits-overlay" id="workerOverlay"></div>
 </main>
 <div id="shared-footer"></div>
-<script src="../../shared/js/paths.js"></script>
-<script src="../../shared/js/theme.js"></script>
+<script src="../../shared/js/paths.js?v=13.10.0"></script>
+
+
+
+<script src="../../shared/js/account-onboarding.js?v=13.10.0"></script>
+<script src="../../shared/js/account-data.js?v=13.10.0"></script>
+<script src="../../shared/js/work-assignments.js?v=13.10.0"></script>
+<script src="../../shared/js/theme.js?v=13.10.0"></script>
 <script src="../../shared/js/i18n.js"></script>
-<script src="../../shared/js/data-adapter.js"></script>
-<script src="../../shared/js/shared.js?v=13.6.0"></script>
-<script src="permits.js"></script>
+<script src="../../shared/js/data-adapter.js?v=13.10.0"></script>
+<script src="../../shared/js/worker-updates.js?v=13.10.0"></script>
+<script src="../../shared/js/shared.js?v=13.10.0"></script>
+<script src="permits.js?v=13.10.0"></script>
 <script src="../../shared/js/ai-entry-nav.js"></script><script src="../../shared/js/permit-qr.js"></script></body>
 </html>

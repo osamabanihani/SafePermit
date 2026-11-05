@@ -1,4 +1,4 @@
-/* THE GUARDIAN (v13.4): a dark cinematic studio in both themes, about one viewport tall on desktop.
+/* THE GUARDIAN (v13.4): a theme-aware cinematic studio, about one viewport tall on desktop.
  * Every rule is scoped under .sc-page (the landing resets p/a/button). */
 .sc-page .sp-guardian {
   --spg-bg: #060b10; --spg-panel: #0c1820; --spg-ink: #eef2ef; --spg-muted: #9daeb6; --spg-line: #ffffff1c;
@@ -33,17 +33,18 @@
 .sc-page .sp-guardian__intro { max-width: 340px; margin-block-start: 22px; color: var(--spg-muted); font-size: 14px; line-height: 1.7; }
 
 /* ---- the studio viewport (3D canvas or image fallback) ---- */
+/* Renderer swaps are exclusive: crossfading different helmet poses creates a duplicate silhouette. */
 .sc-page .sp-guardian__viewport { grid-area: view; position: relative; min-height: 460px; cursor: grab; touch-action: pan-y; -webkit-tap-highlight-color: transparent; outline-offset: -2px; }
 .sc-page .sp-guardian__viewport:active { cursor: grabbing; }
 .sc-page .sp-guardian__viewport::before { content: ""; position: absolute; inset: 6%; background-image: linear-gradient(#8fc8f21a 1px, transparent 1px), linear-gradient(90deg, #8fc8f21a 1px, transparent 1px); background-size: 28px 28px; -webkit-mask-image: radial-gradient(closest-side, #000 40%, transparent); mask-image: radial-gradient(closest-side, #000 40%, transparent); opacity: 0; transition: opacity .8s ease; pointer-events: none; }
 .sc-page .sp-guardian[data-checkpoint="isolation"] .sp-guardian__viewport::before { opacity: 1; }
 .sc-page .sp-guardian__viewport::after { content: ""; position: absolute; z-index: 0; left: 24%; right: 24%; bottom: 9%; height: 9%; background: radial-gradient(closest-side, #000000b3, transparent); pointer-events: none; }
 .sc-page .sp-guardian__product { position: absolute; inset: 0; z-index: 1; pointer-events: none; perspective: 900px; }
-.sc-page .sp-guardian__product > img { position: absolute; top: 4%; left: 4%; width: 92%; height: 92%; object-fit: contain; transform: rotateY(var(--sp-guardian-turn, 0deg)) rotateX(var(--sp-guardian-tip, 0deg)); transition: transform .45s cubic-bezier(.2, .8, .2, 1), filter 1.2s ease, opacity .6s ease; filter: drop-shadow(0 26px 22px #000000a0) drop-shadow(0 0 28px #ff9b5124); }
+.sc-page .sp-guardian__product > img { position: absolute; top: 4%; left: 4%; width: 92%; height: 92%; object-fit: contain; transform: rotateY(var(--sp-guardian-turn, 0deg)) rotateX(var(--sp-guardian-tip, 0deg)); transition: transform .45s cubic-bezier(.2, .8, .2, 1), filter 1.2s ease; filter: drop-shadow(0 26px 22px #000000a0) drop-shadow(0 0 28px #ff9b5124); }
 .sc-page .sp-guardian[data-checkpoint="isolation"] .sp-guardian__product:not(.is-helmet-3d) > img { filter: grayscale(1) brightness(.62) sepia(1) hue-rotate(165deg) saturate(2.6) contrast(1.15) drop-shadow(0 0 22px #8fc8f240); }
-.sc-page .sp-guardian__canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; opacity: 0; transition: opacity .6s ease; }
-.sc-page .sp-guardian__product.is-helmet-3d > .sp-guardian__canvas { opacity: 1; }
-.sc-page .sp-guardian__product.is-helmet-3d > img { opacity: 0; }
+.sc-page .sp-guardian__canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; opacity: 0; visibility: hidden; }
+.sc-page .sp-guardian__product.is-helmet-3d > .sp-guardian__canvas { opacity: 1; visibility: visible; }
+.sc-page .sp-guardian__product.is-helmet-3d > img { opacity: 0; visibility: hidden; }
 /* Hazard scan for the image fallback (the 3D view scans in the shader). */
 .sc-page .sp-guardian__scanline { position: absolute; z-index: 2; left: 14%; right: 14%; top: 12%; height: 2px; display: none; background: linear-gradient(90deg, transparent, var(--spg-amber), transparent); box-shadow: 0 0 18px var(--spg-amber); pointer-events: none; }
 .sc-page .sp-guardian[data-checkpoint="hazards"] .sp-guardian__product:not(.is-helmet-3d) ~ .sp-guardian__scanline { display: block; animation: spg-scan 2.6s linear infinite; }
@@ -135,10 +136,10 @@ html[dir="rtl"] .sc-page .sp-guardian__loto li:nth-child(odd)::after { content: 
 @keyframes spg-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 
 /* ---- reveal from darkness (only armed while the section is still below the fold) ---- */
-.sc-page .sp-guardian :is(.sp-guardian__head, .sp-guardian__checkpoint, .sp-guardian__detail, .sp-guardian__tag, .sp-guardian__reset) { transition: opacity .7s ease, transform .7s cubic-bezier(.2, .8, .2, 1), color .3s, border-color .3s, background .3s; }
+.sc-page .sp-guardian :is(.sp-guardian__head, .sp-guardian__checkpoint, .sp-guardian__detail, .sp-guardian__tag, .sp-guardian__reset) { transition: opacity .7s cubic-bezier(.16, 1, .3, 1), transform .9s cubic-bezier(.16, 1, .3, 1), color .3s, border-color .3s, background .3s; }
 .sc-page .sp-guardian.is-armed :is(.sp-guardian__head, .sp-guardian__checkpoint, .sp-guardian__detail, .sp-guardian__tag, .sp-guardian__reset) { opacity: 0; transform: translateY(18px); }
 .sc-page .sp-guardian.is-armed .sp-guardian__glow, .sc-page .sp-guardian.is-armed .sp-guardian__floor { opacity: 0; }
-.sc-page .sp-guardian__glow, .sc-page .sp-guardian__floor { transition: opacity 1.4s ease .3s, background .8s ease; }
+.sc-page .sp-guardian__glow, .sc-page .sp-guardian__floor { transition: opacity 1.4s cubic-bezier(.33, 0, .2, 1) .3s, background .8s cubic-bezier(.33, 0, .2, 1); } /* studio lights warm up rather than snap on */
 .sc-page .sp-guardian.is-armed .sp-guardian__product > img { filter: brightness(0) drop-shadow(0 0 0 #0000); }
 .sc-page .sp-guardian.is-revealing .sp-guardian__beam { animation: spg-beam 1.7s cubic-bezier(.45, 0, .2, 1) .55s both; }
 @keyframes spg-beam { 0% { opacity: 0; transform: translateX(-120%) skewX(-12deg); } 20% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; transform: translateX(420%) skewX(-12deg); } }
@@ -195,3 +196,21 @@ html[lang="ar"] .sc-page .sp-guardian__copy h3 { font-size: 21px; }
   .sc-page .sp-guardian *, .sc-page .sp-guardian *::before, .sc-page .sp-guardian *::after { animation: none !important; transition: none !important; }
   .sc-page .sp-guardian__product > img { transform: none; }
 }
+
+/* Only the studio surfaces change; the helmet mesh, textures and lighting stay intact. */
+html[data-theme="light"] .sc-page .sp-guardian {
+ --spg-bg: #eef1ed; --spg-panel: #f9faf5; --spg-ink: #182d39; --spg-muted: #40515a; --spg-line: #ccd1cf;
+ --spg-amber: #91410f; --spg-hazard: #af3b22; --spg-tech: #236382; --spg-ok: #23684f;
+ background: radial-gradient(120% 80% at 55% 45%,#fbfcf8 0%,#f1f2ee 48%,var(--spg-bg) 100%);
+}
+html[data-theme="light"] .sc-page .sp-guardian__detail { background: var(--spg-panel); box-shadow: 0 20px 48px #101d2612; }
+html[data-theme="light"] .sc-page :is(.sp-guardian__callout,.sp-guardian__reset) { background: #f9faf5ed; border-color: var(--spg-line); color: var(--spg-ink); }
+html[data-theme="light"] .sc-page .sp-guardian__checkpoint { background: #ffffff80; }
+html[data-theme="light"] .sc-page .sp-guardian__checkpoint:hover { border-color: #a9bac3; }
+html[data-theme="light"] .sc-page .sp-guardian__checkpoint[aria-selected="true"] { background: #ff9b5118; border-color: #b56a32; }
+html[data-theme="light"] .sc-page .sp-guardian__leader { stroke: #40515a99; }
+html[data-theme="light"] .sc-page .sp-guardian__leader.is-hazard { stroke: #af3b22; }
+html[data-theme="light"] .sc-page .sp-guardian__mark.is-hazard .sp-guardian__callout { color: #af3b22; border-color: #af3b22; }
+html[data-theme="light"] .sc-page .sp-guardian [data-sp-guardian-panel="isolation"] .sp-guardian__note { color: var(--spg-tech); }
+html[data-theme="light"] .sc-page .sp-guardian__chain .is-risk { --spg-c: var(--spg-hazard); }
+html[data-theme="light"] .sc-page .sp-guardian__chain .is-risk strong { color: var(--spg-hazard); }

@@ -38,3 +38,15 @@
   .admin-audit-header,.admin-audit-panel__heading{align-items:stretch;flex-direction:column}.admin-audit-header .sp-btn{width:100%}.admin-audit-summary,.admin-report-grid{grid-template-columns:1fr}.admin-report-card--notice{grid-column:auto}.admin-audit-filters{display:grid;grid-template-columns:1fr}
   .admin-audit-table-wrap{display:none}.admin-audit-mobile-list{padding:14px 18px 18px;display:grid;gap:9px}.admin-audit-mobile-card{padding:13px;border:1px solid var(--sp-border);border-radius:var(--radius-card);background:#FAF7F0}.admin-audit-mobile-card__top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}.admin-audit-mobile-card__top strong{color:var(--sp-primary-900);font-size:.72rem}.admin-audit-mobile-card__top span{color:var(--sp-muted);font-size:.6rem}.admin-audit-mobile-card__meta{margin-top:9px;display:flex;flex-wrap:wrap;gap:5px}.admin-audit-mobile-card__transition{margin-top:10px;padding-top:9px;border-top:1px solid #E8E0D3;color:var(--sp-text-soft);font-size:.64rem;line-height:1.5}.admin-audit-mobile-card__comment{margin-top:6px;color:var(--sp-muted);font-size:.63rem;line-height:1.5}.admin-audit-panel__footer{align-items:flex-start;flex-direction:column;padding-block:12px}
 }
+
+/* Decision distribution: theme tokens only, with a clear colour per outcome (hard-coded cream tracks and navy fills vanished in the dark theme). */
+.admin-report-bar__track { height: 10px; border: 1px solid var(--color-line); background: var(--color-surface-raised); }
+.admin-report-bar__label strong { color: var(--sp-theme-heading, var(--color-text)); }
+.admin-report-bar__label span { color: var(--color-text-soft); }
+.admin-report-bar__track span { min-width: 2px; background: var(--color-info); }
+.admin-report-bars > :nth-child(1) .admin-report-bar__track span { background: var(--color-success); }
+.admin-report-bars > :nth-child(2) .admin-report-bar__track span { background: var(--color-warning); }
+.admin-report-bars > :nth-child(3) .admin-report-bar__track span { background: var(--color-danger); }
+.admin-role-report__row { border-bottom-color: var(--color-line); }
+.admin-role-report__row strong { color: var(--sp-theme-heading, var(--color-text)); }
+.admin-role-count { background: var(--color-info-bg); color: var(--color-info-text) !important; }

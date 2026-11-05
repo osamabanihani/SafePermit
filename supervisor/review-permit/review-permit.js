@@ -152,6 +152,10 @@
   }
 
   function readPermitById(id) {
+    // A signed-in supervisor sees only permits this account may review (the scope the queue uses); never the raw store.
+    if (window.SafePermitAccounts?.sessionAccount() && window.SafePermitData?.readKnownPermits) {
+      return window.SafePermitData.readKnownPermits().find(function (permit) { return permit && String(permit.id) === String(id); }) || null;
+    }
     let permits = [];
     try {
       permits = JSON.parse(localStorage.getItem("safePermitSubmittedPermits") || "[]");
@@ -222,9 +226,11 @@
     const answers = permit.safetyChecklist && Array.isArray(permit.safetyChecklist.answers) ? permit.safetyChecklist.answers : [];
     const permitType = permitTypeLabels[basic.permitType] || titleCase(basic.permitType);
     const site = siteLabels[basic.site] || titleCase(basic.site);
-    const area = titleCase(basic.area);
-    const worker = basic.workerName || "Omar Worker";
-    const supervisor = supervisorLabels[basic.supervisor] || titleCase(basic.supervisor) || "Ahmad Khalil";
+    const assignments = window.SafePermitAssignments;
+    const area = assignments && assignments.areaName ? assignments.areaName(basic) : titleCase(basic.area);
+    const worker = permit.workerName || basic.workerName || "Worker not recorded";
+    const supervisor = (assignments && assignments.supervisorName && assignments.supervisorName(basic)) ||
+      supervisorLabels[basic.supervisor] || titleCase(basic.supervisor) || "Supervisor not recorded";
 
     document.getElementById("permitId").textContent = permit.id;
     document.getElementById("permitType").textContent = permitType;
@@ -312,6 +318,15 @@
     renderPermit(currentPermit);
     if (window.SafePermitRoleAI) { window.SafePermitRoleAI.mount({ containerId: "aiRoleAssistant", role: "supervisor", permit: currentPermit }); }
     document.getElementById("queuePosition").textContent = "Selected from Review Queue";
+    if (currentPermit.status !== "Pending Supervisor Review") {
+      // The supervisor stage is over (or has not begun) for this permit: show it read-only instead of an enabled form.
+      document.querySelectorAll("input[name=decision], #reviewComment").forEach(function (control) { control.disabled = true; });
+      submitDecisionButton.disabled = true;
+      reviewMessage.className = "review-message";
+      reviewMessage.textContent = document.documentElement.lang === "ar"
+        ? "هذا التصريح بحالة «" + currentPermit.status + "». لا يلزم قرار منك الآن ولا يمكن تسجيله."
+        : "This permit is at “" + currentPermit.status + "”. No supervisor decision is needed or possible now.";
+    }
   }
 
   function updateStoredPermit(decisionRecord) {
@@ -379,9 +394,14 @@
       reject: "Rejected"
     };
 
+    const actor = window.SafePermitAccounts?.sessionAccount();
     const decisionRecord = {
       permitId: currentPermit.id,
-      reviewer: "Ahmad Khalil",
+      reviewer: actor ? actor.name : "Ahmad Khalil",
+      ...(actor ? {
+        reviewerAccountId:String(actor.id),
+        reviewerAccountCreatedAt:String(actor.createdAt || "legacy")
+      } : {}),
       role: "Supervisor",
       decision: decision,
       comment: comment.value.trim(),
@@ -397,6 +417,9 @@
     }
     if (window.SafePermitData.getPermit(decisionRecord.permitId)) {
       await window.SafePermitData.repository.applyDecision(decisionRecord, "supervisor");
+    } else if (actor) {
+      // The raw-storage fallback below skips assignment scope and stage checks; it exists for the account-less demo only.
+      throw new Error('This permit is not available to your account. No decision was saved.');
     } else {
       updateStoredPermit(decisionRecord); // Legacy demo-only fallback; backend must reject unknown permits.
     }

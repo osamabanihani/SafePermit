@@ -2,6 +2,8 @@
 <html lang="en" dir="ltr" data-theme="light">
 <head>
   <meta charset="utf-8">
+<link rel="stylesheet" href="shared/css/page-loader.css?v=13.10.0" data-sp-loader-style>
+<script src="shared/js/page-loader.js?v=13.10.0"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="SafePermit brings work permits, risk assessment, safety checks and multi-level approvals into one controlled workflow.">
   <meta name="theme-color" content="#101d26">
@@ -28,12 +30,13 @@
     })();
   </script>
   <link rel="stylesheet" href="landing/home-cinematic.css?v=13.4.0">
-  <link rel="stylesheet" href="shared/css/nav-overlay.css">
+  <link rel="stylesheet" href="shared/css/nav-overlay.css?v=13.10.0">
   <link rel="stylesheet" href="shared/css/letter-swap.css">
   <link rel="stylesheet" href="landing/home-safety-sections.css?v=13.4.0">
 <link rel="stylesheet" href="landing/home-guardian.css?v=13.4.0">
   <link rel="stylesheet" href="landing/home-experience.css?v=13.4.0">
   <link rel="stylesheet" href="landing/home-journey.css?v=13.4.0">
+  <link rel="stylesheet" href="landing/home-video-hero.css?v=13.10.0">
   <link rel="stylesheet" href="landing/home-refinement.css?v=13.9.4">
 </head>
 <body class="sc-page">
@@ -104,9 +107,11 @@
             <p class="sxj-meta"><span class="sxj-number" data-sx-field="number">01</span><span class="sxj-role" data-sx-field="role">Worker</span></p>
             <h3 class="sxj-title" data-sx-field="title">Define the work.</h3>
             <p class="sxj-text" data-sx-field="body">Describe the job, identify the hazards and complete the required checklist before submitting the permit.</p>
-            <p class="sxj-label" data-sx="checksLabel">WHAT THIS ROLE CHECKS</p>
-            <ul class="sxj-checks" data-sx-field="checks"><li>Work scope, location and schedule</li><li>Hazards with initial and residual risk</li><li>Mandatory safety checklist</li></ul>
-            <p class="sxj-workspace" data-sx-field="workspaceText">Create permits, complete safety checks and track your submissions.</p>
+            <details class="sxj-more">
+              <summary data-sx="checksLabel">WHAT THIS ROLE CHECKS</summary>
+              <ul class="sxj-checks" data-sx-field="checks"><li>Work scope, location and schedule</li><li>Hazards with initial and residual risk</li><li>Mandatory safety checklist</li></ul>
+              <p class="sxj-workspace" data-sx-field="workspaceText">Create permits, complete safety checks and track your submissions.</p>
+            </details>
             <p class="sxj-handoff"><span data-sx-field="handoff">Hands the permit to</span> <strong data-sx-field="next">Supervisor</strong></p>
           </div>
           <div class="sxj-actions">
@@ -218,71 +223,45 @@
 
     <section class="sx-ai" id="ai-support" aria-labelledby="sxAiTitle" data-state="idle">
       <header class="sx-head">
-        <p class="sx-kicker"><span>03</span><span data-sx="aiKicker">AI DECISION SUPPORT</span></p>
         <h2 class="sx-title" id="sxAiTitle"><span data-sx="aiTitle1">AI SUGGESTS.</span> <span class="sc-accent" data-sx="aiTitle2">PEOPLE DECIDE.</span></h2>
         <p class="sx-intro" data-sx="aiIntro">Pick a scenario and run a review to see how decision support works.</p>
-        <p class="sx-sim-badge"><span class="sx-sim-badge__dot" aria-hidden="true"></span><span data-sx="simBadge">Simulation with predefined scenarios. No live AI analysis runs here.</span></p>
+        <p class="sx-sim-badge"><span data-sx="simBadge">Simulation with predefined scenarios. No live AI analysis runs here.</span></p>
       </header>
-      <div class="sx-ai__layout">
-        <div class="sx-ai__scenarios" role="radiogroup" aria-label="Choose a scenario" data-sx-aria="scenarioLabel">
+      <div class="sx-review-reel">
+       <div class="sx-review-setup"><div class="sx-ai__scenarios" role="radiogroup" aria-label="Choose a scenario" data-sx-aria="scenarioLabel">
           <button class="sx-scenario" type="button" role="radio" data-sx-scenario="0" aria-checked="true"><svg viewBox="0 0 24 24" data-sp-icon="electric" aria-hidden="true"></svg><span class="sx-scenario__text"><strong data-sx-scenario-name>Electrical maintenance</strong><span data-sx-scenario-place>Motor control panel MCC-3 · Manufacturing hall</span></span><span class="sx-scenario__index">01</span></button>
           <button class="sx-scenario" type="button" role="radio" data-sx-scenario="1" aria-checked="false" tabindex="-1"><svg viewBox="0 0 24 24" data-sp-icon="hot" aria-hidden="true"></svg><span class="sx-scenario__text"><strong data-sx-scenario-name>Hot work</strong><span data-sx-scenario-place>Pipe repair · Plant B utility area</span></span><span class="sx-scenario__index">02</span></button>
           <button class="sx-scenario" type="button" role="radio" data-sx-scenario="2" aria-checked="false" tabindex="-1"><svg viewBox="0 0 24 24" data-sp-icon="confined" aria-hidden="true"></svg><span class="sx-scenario__text"><strong data-sx-scenario-name>Confined space entry</strong><span data-sx-scenario-place>Tank 04 inspection · Tank farm</span></span><span class="sx-scenario__index">03</span></button>
-        </div>
-        <div class="sx-console" role="group" aria-labelledby="sxConsoleTitle">
-          <div class="sx-console__bar"><span class="sx-console__lights" aria-hidden="true"><i></i><i></i><i></i></span><span id="sxConsoleTitle" data-sx="consoleTitle">Review assistant</span><span class="sx-console__tag" data-sx="consoleTag">SIMULATED</span></div>
-          <div class="sx-console__permit"><svg viewBox="0 0 24 24" data-sp-icon="electric" data-sx-console-icon aria-hidden="true"></svg><div><strong data-sx-console-name>Electrical maintenance</strong><span data-sx-console-place>Motor control panel MCC-3 · Manufacturing hall</span></div><span class="sx-console__id">PTW-DEMO</span></div>
-          <p class="sx-console__status" data-sx-status aria-live="polite">Ready. Run the simulated review for this scenario.</p>
-          <ol class="sx-console__findings" data-sx-findings aria-live="polite"></ol>
-          <div class="sx-console__footer"><button class="sx-button sx-button--accent" type="button" data-sx-run>Run simulated review</button><p class="sx-console__summary" data-sx-summary aria-live="polite"></p></div>
-          <p class="sx-console__decision"><svg viewBox="0 0 24 24" data-sp-icon="review" aria-hidden="true"></svg><span data-sx="decisionNote">Final decision: a human reviewer. The assistant cannot approve, reject or change a permit.</span></p>
-        </div>
+        </div><button class="sx-button sx-button--accent" type="button" data-sx-run>Run simulated review</button></div>
+       <div class="sx-review-stage" role="group" aria-labelledby="sxConsoleTitle">
+        <div class="sx-review-context"><svg viewBox="0 0 24 24" data-sp-icon="electric" data-sx-console-icon aria-hidden="true"></svg><div><strong data-sx-console-name>Electrical maintenance</strong><span data-sx-console-place>Motor control panel MCC-3 · Manufacturing hall</span></div><span data-sx="consoleTag">SIMULATED</span></div>
+        <div class="sx-console__bar"><h3 id="sxConsoleTitle" data-sx="consoleTitle">Review assistant</h3><span data-sx-note-count></span></div>
+        <div class="sx-console__empty"><h4 data-sx="aiIdleTitle">A second look. A human decision.</h4><p data-sx="deskIdle">Start the demo, explore each suggestion, and decide what to keep.</p></div>
+        <ol class="sx-console__findings" data-sx-findings aria-live="polite"></ol>
+        <div class="sx-review-bottom"><p class="sx-review-status" data-sx-status aria-live="polite"></p><div class="sx-desk-navigation"><button type="button" data-sx-note-prev aria-label="Previous suggestion" data-sx-aria="deskPrevious">←</button><button type="button" data-sx-note-next aria-label="Next suggestion" data-sx-aria="deskNext">→</button></div></div>
+       </div>
+       <div class="sx-review-track" data-sx-note-track></div>
+       <p class="sx-console__summary" data-sx-summary aria-live="polite"></p>
       </div>
+      <p class="sx-console__decision"><svg viewBox="0 0 24 24" data-sp-icon="review" aria-hidden="true"></svg><span data-sx="decisionNote">Final decision: a human reviewer. The assistant cannot approve, reject or change a permit.</span></p>
     </section>
 
-    <section class="sx-intel" id="permit-record" aria-labelledby="sxIntelTitle" data-risk="1">
-      <header class="sx-head">
-        <p class="sx-kicker"><span>04</span><span data-sx="intelKicker">PERMIT INTELLIGENCE</span></p>
-        <h2 class="sx-title" id="sxIntelTitle"><span data-sx="intelTitle1">RISK LEVEL</span> <span class="sc-accent" data-sx="intelTitle2">IS NOT PERMIT STATUS.</span></h2>
-        <p class="sx-intro" data-sx="intelIntro">SafePermit keeps safety risk separate from workflow progress. Change either one and see what it means for the permit.</p>
-      </header>
-      <div class="sx-inspector">
-        <p class="sx-inspector__tag"><span>PTW-1024</span><span data-sx="illustrative">Illustrative permit · demo data</span></p>
-        <div class="sx-inspector__gauges">
-          <div class="sx-gauge" role="group" aria-labelledby="sxRiskLegend">
-            <p class="sx-gauge__legend" id="sxRiskLegend" data-sx="riskLegend">Residual risk</p>
-            <div class="sx-dial" aria-hidden="true">
-              <svg viewBox="0 0 200 110"><path class="sx-dial__arc sx-dial__arc--0" d="M20 100 A80 80 0 0 1 43.4 43.4"/><path class="sx-dial__arc sx-dial__arc--1" d="M43.4 43.4 A80 80 0 0 1 100 20"/><path class="sx-dial__arc sx-dial__arc--2" d="M100 20 A80 80 0 0 1 156.6 43.4"/><path class="sx-dial__arc sx-dial__arc--3" d="M156.6 43.4 A80 80 0 0 1 180 100"/><g class="sx-dial__needle"><line x1="100" y1="100" x2="100" y2="34"/><circle cx="100" cy="100" r="7"/></g></svg>
-              <strong class="sx-dial__value" data-sx-risk-value>Medium</strong>
-            </div>
-            <div class="sx-segments" role="radiogroup" aria-labelledby="sxRiskLegend">
-              <button type="button" role="radio" data-sx-risk="0" aria-checked="false" tabindex="-1">Low</button><button type="button" role="radio" data-sx-risk="1" aria-checked="true">Medium</button><button type="button" role="radio" data-sx-risk="2" aria-checked="false" tabindex="-1">High</button><button type="button" role="radio" data-sx-risk="3" aria-checked="false" tabindex="-1">Critical</button>
-            </div>
-          </div>
-          <div class="sx-gauge sx-gauge--status" role="group" aria-labelledby="sxStatusLegend">
-            <p class="sx-gauge__legend" id="sxStatusLegend" data-sx="statusLegend">Permit status</p>
-            <ol class="sx-status" aria-hidden="true"><li data-sx-status-step="0"><span class="sx-status__dot"></span><span data-sx-status-name>Draft</span></li><li data-sx-status-step="1"><span class="sx-status__dot"></span><span data-sx-status-name>Pending Supervisor Review</span></li><li data-sx-status-step="2"><span class="sx-status__dot"></span><span data-sx-status-name>Pending Safety Review</span></li><li data-sx-status-step="3"><span class="sx-status__dot"></span><span data-sx-status-name>Pending Admin Approval</span></li><li data-sx-status-step="4"><span class="sx-status__dot"></span><span data-sx-status-name>Approved</span></li><li data-sx-status-step="5"><span class="sx-status__dot"></span><span data-sx-status-name>Active</span></li></ol>
-            <strong class="sx-gauge__value" data-sx-status-value>Pending Safety Review</strong>
-            <input class="sx-range" type="range" min="0" max="5" step="1" value="2" data-sx-status-range aria-labelledby="sxStatusLegend">
-          </div>
+    <section class="sp-hero" id="spIndustrialFilm" data-sp-hero aria-labelledby="spHeroVideoTitle">
+      <div class="sp-hero__sticky">
+        <div class="sp-hero__copy">
+          <p class="sp-hero__eyebrow" data-sp-hero-text="eyebrow">SMARTER WORKPLACE SAFETY</p>
+          <h2 class="sp-hero__title" id="spHeroVideoTitle" data-sp-hero-text="heading">Safer Work Starts with the Right Permit.</h2>
+          <p class="sp-hero__description" data-sp-hero-text="description">Simplify permit requests, track approvals, and keep your team informed before work begins.</p>
         </div>
-        <p class="sx-verdict" data-sx-verdict aria-live="polite"></p>
-        <div class="sx-tabs" role="tablist" aria-label="Permit details" data-sx-aria="panelLabel">
-          <button type="button" role="tab" id="sxTab0" data-sx-tab="0" aria-controls="sxPanel" aria-selected="true">Approval trail</button><button type="button" role="tab" id="sxTab1" data-sx-tab="1" aria-controls="sxPanel" aria-selected="false" tabindex="-1">Checklist</button><button type="button" role="tab" id="sxTab2" data-sx-tab="2" aria-controls="sxPanel" aria-selected="false" tabindex="-1">QR reference</button>
+        <div class="sp-hero__media">
+          <div class="sp-hero__reveal">
+            <img class="sp-hero__poster" src="assets/images/cinematic/factory-film-poster.webp" alt="" width="1600" height="900" loading="lazy">
+            <video class="sp-hero__video" id="spHeroVideo" data-sp-hero-src="assets/video/factory-inspection.mp4" poster="assets/images/cinematic/factory-film-poster.webp" width="1600" height="900" preload="none" autoplay muted loop playsinline aria-label="Industrial safety inspection" data-sp-hero-aria="video"></video>
+          </div>
+          <button class="sp-hero__play" type="button" data-sp-hero-play aria-controls="spHeroVideo" aria-pressed="false" aria-label="Play video" hidden><span class="sp-hero__play-label">Play video</span></button>
+          <p class="sp-hero__status" data-sp-hero-status role="status" hidden></p>
         </div>
-        <div class="sx-panel" id="sxPanel" role="tabpanel" aria-labelledby="sxTab0" data-sx-panel tabindex="0"></div>
-      </div>
-    </section>
 
-    <section class="sp-safety-film" data-sp-safety-section="film" id="spIndustrialFilm" aria-labelledby="spFilmTitle">
-      <div class="sp-safety-film__stage">
-        <div class="sp-safety-film__head"><h2 class="sp-safety-heading" id="spFilmTitle"><span data-sp-safety-text="filmTitle1" data-i18n-text="home.safety_sections.filmTitle1">FROM SCREEN</span><span data-sp-safety-text="filmTitle2" data-i18n-text="home.safety_sections.filmTitle2">TO SITE.</span></h2><p data-sp-safety-text="filmIntro" data-i18n-text="home.safety_sections.filmIntro">Digital control belongs beside real work. Scroll to step into the scene.</p></div>
-        <div class="sp-safety-film__window">
-          <video id="spFactoryFilm" data-sp-video-src="assets/video/factory-inspection.mp4" poster="assets/images/cinematic/factory-film-poster.webp" width="1600" height="900" preload="none" muted loop playsinline aria-label="Industrial worker reviewing a tablet in a factory" data-i18n-aria-label="home.safety_sections.filmAria"></video>
-          <button class="sp-safety-film__toggle" data-sp-film-toggle aria-controls="spFactoryFilm" aria-pressed="false" aria-label="Play film" data-i18n-aria-label="home.safety_sections.playFilm" type="button"><svg viewBox="0 0 24 24" data-sp-icon="play" aria-hidden="true"></svg><span data-sp-film-label data-i18n-text="home.safety_sections.playFilm">Play film</span></button>
-        </div>
-        <div class="sp-safety-film__caption"><div><div class="sp-safety-kicker"><span data-sp-safety-text="filmKicker" data-i18n-text="home.safety_sections.filmKicker">CLARITY BEFORE THE WORK</span></div><h3 data-sp-safety-text="filmCaption" data-i18n-text="home.safety_sections.filmCaption">THE RIGHT CONTEXT. A BETTER DECISION.</h3><a href="https://www.pexels.com/video/a-man-using-a-modern-electronic-note-pad-3195703/" target="_blank" rel="noopener noreferrer"><span data-sp-safety-text="filmCredit" data-i18n-text="home.safety_sections.filmCredit">Film: Pressmaster / Pexels</span></a></div><div class="sx-film-cta"><p class="sx-film-cta__title" data-sx="finalTitle">LET'S GET TO SAFER WORK.</p><div class="sx-film-cta__actions"><a class="sx-button sx-button--accent" href="auth/login/"><span data-sx="enterPlatform">Enter SafePermit</span><span aria-hidden="true">↗</span></a><a class="sx-link sx-link--light" data-sp-safety-text="filmLink" data-i18n-text="home.safety_sections.filmLink" href="#workflow">Follow the permit journey ↗</a></div></div></div>
-        <div class="sp-safety-film__progress" aria-hidden="true"></div>
       </div>
     </section>
   
@@ -290,8 +269,8 @@
 
   <div id="shared-footer"></div>
   <div class="sc-page-progress" aria-hidden="true"><span id="scPageProgress"></span></div>
-  <script src="shared/js/paths.js"></script>
-  <script src="shared/js/theme.js"></script>
+  <script src="shared/js/paths.js?v=13.10.0"></script>
+  <script src="shared/js/theme.js?v=13.10.0"></script>
   <script src="shared/js/i18n.js"></script>
   <script src="shared/js/shared.js?v=13.2.4"></script>
   <script src="assets/vendor/three/three-0.186.1.min.js"></script>
@@ -303,5 +282,6 @@
   <script src="landing/home-guardian.js?v=13.4.0"></script>
   <script src="landing/home-experience.js?v=13.4.0"></script>
   <script src="landing/home-journey.js?v=13.4.0"></script>
+  <script src="landing/home-video-hero.js?v=13.10.0"></script>
 </body>
 </html>

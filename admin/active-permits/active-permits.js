@@ -9,7 +9,7 @@
     {id:'PTW-1031',worker:'Yazan Ali',type:'Working at Height',site:'Plant A · Roof Zone',status:'Active',end:'2026-10-10T15:00:00'},
     {id:'PTW-1028',worker:'Maya Saleh',type:'Confined Space',site:'Utility Area · Tank 2',status:'Closed',end:'2026-10-09T11:00:00'}
   ];
-  const visibleStatuses = new Set(['Approved','Active','Closed','Stopped']);
+  const visibleStatuses = new Set(['Approved','Active','Closed','Stopped','Cancelled','Expired']);
   let entries = [];
   let operationPending = false;
   let readinessRun = 0;
@@ -23,14 +23,27 @@
       type:b.workTitle||p.workTitle||b.workType||b.permitType||p.permitType||p.type||'General Work',
       site:[b.site,b.area].filter(Boolean).join(' · ')||p.site||p.area||p.location||'Site',
       status:p.status||'Approved',end:(b.endDate||b.endTime ? (b.endDate&&b.endTime ? b.endDate+'T'+b.endTime : '') : (p.end||p.endDateTime||'')),
-      previousStatusBeforeStop:p.previousStatusBeforeStop||'',stopWorkCaseId:p.stopWorkCaseId||''};
+      start:(b.startDate&&b.startTime ? b.startDate+'T'+b.startTime : ''),
+      closureRequest:p.closureRequest&&typeof p.closureRequest==='object'?p.closureRequest:null,
+      report:p.completionReport&&typeof p.completionReport==='object'?p.completionReport:null,needsReport:!!b.assignmentId,
+      previousStatusBeforeStop:p.previousStatusBeforeStop||'',expiredAt:p.expiredAt||'',stopWorkCaseId:p.stopWorkCaseId||''};
+  }
+  // Work may not be activated before its scheduled start. A record with no start time (old demo rows) is not blocked here;
+  // new permits cannot be submitted without one.
+  function startCheck(value, now = Date.now()) {
+    if (typeof value !== 'string' || !value.trim()) return {valid:true};
+    const startsAt = Date.parse(value.trim());
+    if (!Number.isFinite(startsAt) || startsAt <= now) return {valid:true};
+    return {valid:false,reason:activationMessage('Work is scheduled to start on '+new Date(startsAt).toLocaleString()+'. Activation is blocked until then.','العمل مجدول أن يبدأ في '+new Date(startsAt).toLocaleString()+'. التفعيل ممنوع قبل ذلك الوقت.')};
   }
   function escapeText(value) {
     return String(value ?? '').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   }
   function lifecycleMap() { const map=readJson('safePermitAdminLifecycle',{}); return map && typeof map==='object'&&!Array.isArray(map)?map:{}; }
   async function loadEntries() {
-    const map = new Map(demo.map(item=>[item.id,normalize(item)]));
+    // Bundled sample rows are for the signed-out demo only; a signed-in account sees its own records.
+    const samples = window.SafePermitAccountData?.samplesAllowed ? window.SafePermitAccountData.samplesAllowed() : true;
+    const map = new Map((samples ? demo : []).map(item=>[item.id,normalize(item)]));
     // Canonical submitted records override fixture and archived records.
     const repo = window.SafePermitData && window.SafePermitData.repository;
     let known = [];
@@ -105,6 +118,34 @@
     if (review.blockers.length) throw new Error('Safety blockers: '+review.blockers.join('; '));
     if (review.eligibleForDemoApproval !== true) throw new Error(activationMessage('Integrated safety review has not cleared activation.','لم تسمح مراجعة السلامة المتكاملة بالتفعيل.'));
   }
+  // Closing and cancelling record who acted and when; activation keeps its existing record shape.
+  function transitionFields(status, existing, extra) {
+    if (status !== 'Closed' && status !== 'Cancelled' && status !== 'Active') return {};
+    const actor = window.SafePermitAccounts?.sessionAccount?.() || null;
+    const at = new Date().toISOString();
+    const entry = {type: status === 'Active' ? 'PERMIT_ACTIVATED' : status === 'Closed' ? 'PERMIT_CLOSED' : 'PERMIT_CANCELLED', from: existing.status, to: status, at,
+      ...(actor ? {actorId: String(actor.id), actor: String(actor.name || '')} : {}),
+      ...(extra && extra.reason ? {reason: extra.reason} : {}),
+      ...(extra && extra.withoutReport ? {withoutReport: true} : {})};
+    const trail = [...(Array.isArray(existing.auditTrail) ? existing.auditTrail : []), entry];
+    if (status === 'Active') return {auditTrail: trail, activatedAt: at, ...(actor ? {activatedById: String(actor.id), activatedBy: String(actor.name || '')} : {})};
+    if (status === 'Closed') return {auditTrail: trail, closedAt: at, closureNote: extra.reason, ...(extra.withoutReport ? {closedWithoutReport: true} : {}), ...(actor ? {closedById: String(actor.id), closedBy: String(actor.name || '')} : {})};
+    return {auditTrail: trail, cancelledAt: at, cancelReason: extra.reason, previousStatusBeforeCancel: existing.status,
+      ...(actor ? {cancelledById: String(actor.id), cancelledBy: String(actor.name || '')} : {})};
+  }
+  // Work cannot be closed while a stop-work case for it is still open.
+  async function closureCheck(id) {
+    const safety = window.SafePermitSafety;
+    if (!safety || typeof safety.list !== 'function') throw new Error(activationMessage('Safety records are unavailable. Closure blocked.','سجلات السلامة غير متاحة. تم منع الإغلاق.'));
+    const wanted = String(id).trim().toUpperCase();
+    const open = (await safety.list('stopworks')).filter(s => String(s.permitId ?? '').trim().toUpperCase() === wanted &&
+      !['resolved','closed','released'].includes(String(s.status ?? '').trim().toLowerCase()));
+    if (open.length) throw new Error(activationMessage('An open stop-work case is linked to this permit. Resolve it before closing the permit.','توجد حالة إيقاف عمل مفتوحة مرتبطة بهذا التصريح. عالجها قبل إغلاق التصريح.'));
+    // Isolation applied for the work (Verified) must be released (Closed or Resolved) before the permit ends.
+    const applied = (await safety.list('isolations')).filter(x => String(x.permitId ?? '').trim().toUpperCase() === wanted &&
+      !['closed','resolved'].includes(String(x.status ?? '').trim().toLowerCase()));
+    if (applied.length) throw new Error(activationMessage('Isolation is still applied: '+applied.map(x=>x.title||x.id).join(', ')+'. The safety officer must release it (status Closed) before the permit can be closed.','العزل ما زال مطبقًا: '+applied.map(x=>x.title||x.id).join('، ')+'. يجب أن يفكّه مسؤول السلامة (الحالة Closed) قبل إغلاق التصريح.'));
+  }
   function isExpiring(p) {
     if(p.status!=='Active'||!p.end)return false;
     const duration=new Date(p.end)-new Date();
@@ -120,17 +161,37 @@
     if(!filtered.length){listEl.innerHTML='<div class="active-empty">No permits match the current filters.</div>';return;}
     listEl.innerHTML=filtered.map(p=>{
       const validity=expirationCheck(p.end);
+      const notStarted=startCheck(p.start);
+      const activateBlock=!validity.valid?validity:!notStarted.valid?notStarted:null;
+      const reportState=p.report?String(p.report.status||'').toLowerCase():'none';
+      const reportText={submitted:activationMessage('Final report submitted — waiting for the supervisor to acknowledge it','التقرير النهائي مُرسل — بانتظار تأكيد المشرف'),
+        acknowledged:activationMessage('Final report acknowledged by the supervisor — ready to close','التقرير النهائي مؤكَّد من المشرف — جاهز للإغلاق'),
+        returned:activationMessage('Final report sent back to the worker for clarification','أُعيد التقرير النهائي للعامل للتوضيح')}[reportState];
+      const request=!(p.status==='Active'||p.status==='Expired')?'':p.report?'<section class="active-closure-request active-report" data-report-for="'+escapeText(p.id)+'" data-state="'+escapeText(reportState)+'" data-i18n-ignore><strong>'+escapeText(reportText||'')+'</strong></section>'
+        :p.status==='Active'&&p.closureRequest?'<section class="active-closure-request" data-i18n-ignore><strong>'+activationMessage('The worker asked to close this permit','طلب العامل إغلاق هذا التصريح')+'</strong>'+(p.closureRequest.requestedAt&&Number.isFinite(Date.parse(p.closureRequest.requestedAt))?' <small>'+escapeText(new Date(p.closureRequest.requestedAt).toLocaleString())+'</small>':'')+'<p>'+escapeText(p.closureRequest.note||'')+'</p></section>'
+        :p.status==='Active'&&p.needsReport?'<section class="active-closure-request" data-i18n-ignore><strong>'+activationMessage('No final report yet — the supervisor must acknowledge one before this permit can be closed','لا يوجد تقرير نهائي بعد — يجب أن يؤكد المشرف تقريرًا قبل إغلاق التصريح')+'</strong></section>':'';
       const expiredActive=p.status==='Active' && !validity.valid;
-      const note=p.status==='Stopped' ? '<p class="active-stop-note">On hold — previous status: '+escapeText(p.previousStatusBeforeStop||'Unknown')+'. Resumption requires authorized review.</p>' : '';
+      const note=p.status==='Stopped' ? '<p class="active-stop-note">On hold — previous status: '+escapeText(p.previousStatusBeforeStop||'Unknown')+'. Resumption requires authorized review.</p>' : p.status==='Expired' ? '<p class="active-stop-note">'+activationMessage('Ended automatically when its scheduled end time passed'+(p.expiredAt?' ('+new Date(p.expiredAt).toLocaleString()+')':'')+'. It cannot be activated or used for work.','انتهى تلقائيًا عند مرور وقت الانتهاء المحدد'+(p.expiredAt?' ('+new Date(p.expiredAt).toLocaleString()+')':'')+'. لا يمكن تفعيله أو استعماله للعمل.')+'</p>' : '';
       return '<article class="active-card"><div><h3>'+escapeText(p.id)+'</h3><p>'+escapeText(p.type)+' · '+escapeText(p.worker)+'</p>'+note+'</div>'+
       '<div class="active-meta"><span>Site / Area</span><strong>'+escapeText(p.site)+'</strong></div>'+
       '<div class="active-meta"><span>Status</span><strong><span class="active-status" data-status="'+escapeText(p.status)+'">'+escapeText(p.status)+'</span></strong></div>'+
       '<div class="active-meta"><span>End / validity</span><strong>'+escapeText(p.end&&Number.isFinite(new Date(p.end).getTime())?new Date(p.end).toLocaleString():'—')+'</strong>'+(expiredActive?'<small>Expired or unverified validity — do not rely on this Active status for work.</small>':'')+'</div>'+ 
       '<div class="active-actions"><a class="sp-btn sp-btn--secondary" href="../review-permit/?id='+encodeURIComponent(p.id)+'">View</a>'+
-      (p.status==='Approved'?'<button class="sp-btn sp-btn--primary" data-action="activate" data-id="'+escapeText(p.id)+'"'+(!validity.valid?' disabled title="'+escapeText(validity.reason)+'"':'')+'>Activate</button>':'')+
-      (p.status==='Active'?'<button class="sp-btn sp-btn--primary" data-action="close" data-id="'+escapeText(p.id)+'">Close Permit</button>':'')+'</div>'+ (p.status==='Approved'?'<section class="activation-readiness" data-readiness="'+escapeText(p.id)+'" aria-label="Activation checks" data-i18n-ignore><p role="status">'+activationMessage('Pending activation checks…','فحوص التفعيل قيد الانتظار…')+'</p></section>':'')+'</article>';
+      (p.status==='Approved'?'<button class="sp-btn sp-btn--primary" data-action="activate" data-id="'+escapeText(p.id)+'"'+(activateBlock?' disabled title="'+escapeText(activateBlock.reason)+'"':'')+'>Activate</button>':'')+
+      (p.status==='Active'?'<button class="sp-btn sp-btn--primary" data-action="close" data-id="'+escapeText(p.id)+'">Close Permit</button>':'')+
+      (p.status==='Approved'||p.status==='Stopped'?'<button class="sp-btn sp-btn--secondary" data-action="cancel" data-id="'+escapeText(p.id)+'" data-i18n-ignore>'+activationMessage('Cancel permit','إلغاء التصريح')+'</button>':'')+'</div>'+(p.status==='Approved'?'<section class="activation-readiness" data-readiness="'+escapeText(p.id)+'" aria-label="Activation checks" data-i18n-ignore><p role="status">'+activationMessage('Pending activation checks…','فحوص التفعيل قيد الانتظار…')+'</p></section>':'')+request+'</article>';
     }).join('');
+    fillReports();
     updateReadiness();
+  }
+  // Each report opens in place so the admin reads what the worker said before closing.
+  function fillReports() {
+    const completion=window.SafePermitCompletion;if(!completion)return;
+    listEl.querySelectorAll('[data-report-for]').forEach(section=>{
+      const entry=entries.find(p=>p.id===section.dataset.reportFor);if(!entry||!entry.report)return;
+      const details=document.createElement('details'),summary=document.createElement('summary');
+      summary.textContent=activationMessage('Read the report','قراءة التقرير');details.append(summary,completion.summaryNode(entry.report));section.append(details);
+    });
   }
   async function updateReadiness() {
     const run = ++readinessRun;
@@ -151,6 +212,8 @@
         checks.push([p.status === 'Approved', activationMessage('Approved lifecycle recorded; approval alone does not activate work.','حالة الاعتماد مسجلة؛ الاعتماد وحده لا يفعّل العمل.')]);
         const validity = expirationCheck(normalize(p).end);
         checks.push([validity.valid, validity.valid ? activationMessage('End date and time are current.','تاريخ ووقت الانتهاء صالحان حاليًا.') : validity.reason]);
+        const started = startCheck(normalize(p).start);
+        checks.push([started.valid, started.valid ? activationMessage('Scheduled start time has been reached.','حان موعد البدء المجدول.') : started.reason]);
         for (const role of ['supervisor','safety','admin']) checks.push([
           window.SafePermitData.hasApprovalEvidence(p,role),
           activationMessage('Documented approval: ','الموافقة الموثقة: ') + activationMessage(role, {supervisor:'المشرف',safety:'السلامة',admin:'الإدارة'}[role])
@@ -191,9 +254,52 @@
     try {entries=await loadEntries();render();listEl.dataset.listState='ready';}
     catch(e){listEl.dataset.listState='error';listEl.textContent='Unable to load permits. '+String(e.message||e);}
   }
-  async function saveStatus(id,status) {
+  // One inline form for the two actions that need a written reason: cancelling and closing.
+  const reasonForms = {
+    cancel: {action:'confirm-cancel', min:3, danger:true,
+      label:['Reason for cancelling this permit','سبب إلغاء هذا التصريح'],
+      note:['Cancelling is final. The permit cannot be activated afterwards.','الإلغاء نهائي ولا يمكن تفعيل التصريح بعده.'],
+      confirm:['Confirm cancellation','تأكيد الإلغاء'], keep:['Keep permit','إبقاء التصريح']},
+    close: {action:'confirm-close', min:10, danger:false,
+      label:['Closure note: what was completed and the state the site was left in','ملاحظة الإغلاق: ما أُنجز وحالة الموقع عند التسليم'],
+      note:['Closing is final. Stop-work cases must be resolved and isolation released first.','الإغلاق نهائي. يجب معالجة حالات إيقاف العمل وفكّ العزل أولًا.'],
+      confirm:['Confirm closure','تأكيد الإغلاق'], keep:['Keep permit active','إبقاء التصريح فعّالًا']}
+  };
+  function openReasonForm(button, kind) {
+    const cfg = reasonForms[kind];
+    const card = button.closest('.active-card');
+    if (!card || !cfg) return;
+    const open = card.querySelector('.active-cancel');
+    if (open) { open.querySelector('textarea').focus(); return; }
+    const make = (tag, text, props) => Object.assign(document.createElement(tag), props || {}, text == null ? {} : {textContent: text});
+    const form = make('section', null, {className: 'active-cancel'});
+    form.setAttribute('role', 'group'); form.setAttribute('data-i18n-ignore', '');
+    const fieldId = kind + 'Reason-' + button.dataset.id;
+    form.setAttribute('aria-labelledby', fieldId + '-label');
+    const label = make('label', activationMessage(...cfg.label), {id: fieldId + '-label', htmlFor: fieldId});
+    const area = make('textarea', null, {id: fieldId, rows: 3, maxLength: 500, required: true});
+    const note = make('p', activationMessage(...cfg.note));
+    const actions = make('div', null, {className: 'active-cancel__actions'});
+    const confirm = make('button', activationMessage(...cfg.confirm), {type: 'button', className: 'sp-btn ' + (cfg.danger ? 'sp-btn--danger' : 'sp-btn--primary')});
+    confirm.dataset.action = cfg.action; confirm.dataset.id = button.dataset.id;
+    const dismiss = make('button', activationMessage(...cfg.keep), {type: 'button', className: 'sp-btn sp-btn--secondary'});
+    dismiss.dataset.action = 'dismiss-cancel'; dismiss.dataset.kind = kind;
+    actions.append(confirm, dismiss);
+    const record = entries.find(p => p.id === button.dataset.id);
+    const missingReport = kind === 'close' && record && record.needsReport && !(record.report && String(record.report.status).toLowerCase() === 'acknowledged');
+    if (missingReport) {
+      // The supervisor has not acknowledged a final report: closing is still possible, but only as a deliberate, recorded exception.
+      const wrap = make('label', null, {className: 'active-cancel__exception'}), box = make('input', null, {type: 'checkbox', name: 'withoutReport'});
+      wrap.append(box, document.createTextNode(' ' + activationMessage('Close without an acknowledged final report (recorded in the audit trail)','الإغلاق بدون تقرير نهائي مؤكَّد (يُسجَّل في سجل التدقيق)')));
+      form.append(label, area, wrap, note, actions);
+    } else form.append(label, area, note, actions);
+    card.append(form);
+    area.focus();
+  }
+  async function saveStatus(id,status,extra) {
     const record=entries.find(p=>p.id===id);
-    if(!record || !((status==='Active'&&record.status==='Approved')||(status==='Closed'&&record.status==='Active')))return;
+    if(!record || !((status==='Active'&&record.status==='Approved')||(status==='Closed'&&record.status==='Active')||
+      (status==='Cancelled'&&(record.status==='Approved'||record.status==='Stopped'))))return;
     if(status==='Active'&&!expirationCheck(record.end).valid) throw new Error(expirationCheck(record.end).reason);
     // Legacy demo lifecycle operations. Never activate a stopped permit from this view.
     const repository=window.SafePermitData?.repository;
@@ -203,13 +309,21 @@
       const latest=existing?normalize(existing):record;
       const validity=expirationCheck(latest.end);
       if (!validity.valid) throw new Error(validity.reason);
+      const started=startCheck(latest.start);
+      if (!started.valid) throw new Error(started.reason);
       if (!existing) throw new Error(activationMessage('Canonical permit record is unavailable. Activation blocked.','سجل التصريح الأساسي غير متاح. تم منع التفعيل.'));
       if (existing.status!=='Approved') throw new Error('Permit is no longer Approved. Reload before activation.');
       await activationSafetyCheck(id, existing);
     }
+    if(status==='Cancelled'&&!existing) throw new Error(activationMessage('Canonical permit record is unavailable. Cancellation blocked.','سجل التصريح الأساسي غير متاح. تم منع الإلغاء.'));
     if(existing){
       if (existing.status !== record.status) throw new Error('Permit state changed; reload before updating.');
-      await repository.savePermit({...existing,status,updatedAt:new Date().toISOString()});
+      if (status==='Closed') {
+        if (String(extra&&extra.reason||'').trim().length<10) throw new Error(activationMessage('A closure note of at least 10 characters is required.','ملاحظة إغلاق لا تقل عن 10 أحرف مطلوبة.'));
+        if (window.SafePermitCompletion && !window.SafePermitCompletion.canClose(existing) && !(extra && extra.withoutReport)) throw new Error(activationMessage('The supervisor has not acknowledged the final work report. Ask for it, or close with the recorded exception.','لم يؤكد المشرف التقرير النهائي للعمل. اطلبه، أو أغلق بالاستثناء المسجَّل.'));
+        await closureCheck(id);
+      }
+      await repository.savePermit({...existing,...transitionFields(status,existing,extra),status,updatedAt:new Date().toISOString()});
     }
     else {
       const states=lifecycleMap();states[id]={status,updatedAt:new Date().toISOString()};
@@ -219,18 +333,54 @@
   }
   listEl.addEventListener('click',async e=>{
     const button=e.target.closest('[data-action]');if(!button || operationPending)return;
-    if(button.dataset.action==='recheck') { await updateReadiness(); return; }
+    const action=button.dataset.action;
+    if(action==='recheck') { await updateReadiness(); return; }
+    if(action==='cancel' || action==='close') { openReasonForm(button, action); return; }
+    if(action==='dismiss-cancel') {
+      const card=button.closest('.active-card');
+      button.closest('.active-cancel')?.remove();
+      card?.querySelector('[data-action='+(button.dataset.kind||'cancel')+']')?.focus();
+      return;
+    }
+    let extra;
+    if(action==='confirm-cancel' || action==='confirm-close') {
+      const closing=action==='confirm-close';
+      const area=button.closest('.active-cancel')?.querySelector('textarea');
+      const reason=(area?.value||'').trim();
+      const min=reasonForms[closing?'close':'cancel'].min;
+      if(reason.length<min) {
+        const message=closing?activationMessage('Enter a closure note of at least 10 characters.','أدخل ملاحظة إغلاق لا تقل عن 10 أحرف.'):activationMessage('Enter the reason for cancelling this permit.','أدخل سبب إلغاء التصريح.');
+        operationFeedback(message,true);
+        // Say it where the admin is looking: the page-level message can be off screen.
+        const hint=button.closest('.active-cancel')?.querySelector('p');
+        if(hint&&hint.setAttribute){hint.textContent=message;hint.setAttribute('role','alert');hint.style.color='var(--sp-danger)';}
+        area?.focus();
+        return;
+      }
+      const exception=closing?button.closest('.active-cancel')?.querySelector('input[name=withoutReport]'):null;
+      if(exception&&typeof exception.checked==='boolean'&&!exception.checked) {
+        const warning=activationMessage('The supervisor has not acknowledged a final report. Tick the box to close without one.','لم يؤكد المشرف تقريرًا نهائيًا. علّم الخانة للإغلاق بدونه.');
+        operationFeedback(warning,true);
+        const hint=button.closest('.active-cancel')?.querySelector('p');if(hint&&hint.setAttribute){hint.textContent=warning;hint.setAttribute('role','alert');hint.style.color='var(--sp-danger)';}
+        exception.focus();return;
+      }
+      extra={reason,withoutReport:!!(exception&&exception.checked===true)};
+    }
     operationPending=true; button.disabled=true;
     listEl.setAttribute('aria-busy','true');
     operationFeedback(activationMessage('Checking and saving permit update…','جارٍ التحقق وحفظ تحديث التصريح…'),false);
     try {
-      await saveStatus(button.dataset.id,button.dataset.action==='activate'?'Active':'Closed');
-      operationFeedback(activationMessage('Permit update saved locally. Verify current validity and safety controls before work.','تم حفظ تحديث التصريح محليًا. تحقق من الصلاحية الحالية وضوابط السلامة قبل العمل.'),false);
+      await saveStatus(button.dataset.id,{activate:'Active','confirm-close':'Closed','confirm-cancel':'Cancelled'}[action],extra);
+      // Only activation needs the "check before work" reminder; closing and cancelling end the permit.
+      operationFeedback(action==='confirm-close' ? activationMessage('Permit closed. The change is saved locally.','تم إغلاق التصريح. التغيير محفوظ محليًا.')
+        : action==='confirm-cancel' ? activationMessage('Permit cancelled. The change is saved locally.','تم إلغاء التصريح. التغيير محفوظ محليًا.')
+        : activationMessage('Permit update saved locally. Verify current validity and safety controls before work.','تم حفظ تحديث التصريح محليًا. تحقق من الصلاحية الحالية وضوابط السلامة قبل العمل.'),false);
       document.getElementById('activationFeedback')?.focus({preventScroll:true});
     } catch(error) {
       operationFeedback(activationMessage('Unable to update permit: ','تعذر تحديث التصريح: ')+error.message,true);
       button.disabled=false;
-      document.getElementById('activationFeedback')?.focus({preventScroll:true});
+      // A refusal must be seen: bring the message into view instead of leaving it above the fold.
+      document.getElementById('activationFeedback')?.focus();
     } finally { operationPending=false; listEl.setAttribute('aria-busy','false'); }
   });
   document.addEventListener?.('safepermit:languagechange',updateReadiness);
@@ -247,5 +397,30 @@
   try{requestedStatus=(new URLSearchParams(location.search).get('status')||'').toLowerCase();}catch(_){/* no URL context: show all */}
   const option=requestedStatus&&filter.options?Array.from(filter.options).find(o=>o.value&&o.value.toLowerCase()===requestedStatus):null;
   if(option)filter.value=option.value;
+  // Three entries in the sidebar open this page; each is its own view with its own heading, list and counters, not a copy of the others.
+  const views={
+    approved:{status:'Approved',kicker:['ACTIVATION CHECKS','فحوص التفعيل'],title:['Approved — activation checks','المعتمدة — فحوص التفعيل'],
+      lede:['Every Approved permit with the checks that must pass before it can be activated. Approval alone never starts work.','كل التصاريح المعتمدة مع الفحوص التي يجب أن تنجح قبل تفعيلها. الاعتماد وحده لا يبدأ العمل.'],cards:['approvedCount','expiringCount']},
+    stopped:{status:'Stopped',kicker:['ON HOLD','قيد الإيقاف'],title:['Stopped / on hold','الموقوفة / المعلّقة'],
+      lede:['Permits stopped on site. The Safety Officer decides if work may resume; the Admin can only cancel a stopped permit.','تصاريح أُوقف العمل بها في الموقع. موظف السلامة يقرر هل يُستأنف العمل؛ والأدمن يستطيع إلغاء التصريح الموقوف فقط.'],cards:['stoppedCount']}
+  };
+  const view=views[requestedStatus];
+  if(typeof document.querySelector==='function'){
+  if(view){
+    const language=window.document.documentElement.lang==='ar'?1:0;
+    document.querySelector('.admin-active-content').dataset.view=requestedStatus;
+    document.querySelector('.admin-active-kicker').textContent=view.kicker[language];
+    document.querySelector('.admin-active-header h1').textContent=view.title[language];
+    document.querySelector('.admin-active-header p').textContent=view.lede[language];
+    document.title=view.title[language]+' | SafePermit';
+    filter.value=view.status;filter.hidden=true;
+    const keep=view.cards.map(id=>document.getElementById(id)?.closest('article'));
+    document.querySelectorAll('.active-summary article').forEach(card=>{card.hidden=!keep.includes(card);});
+    document.querySelector('.active-summary').dataset.count=String(view.cards.length);
+    document.getElementById('resetFilters').addEventListener('click',()=>{filter.value=view.status;render();});
+  }
+  // The old shortcut to the stopped list is now its own sidebar view.
+  document.querySelector('p[style*="margin:14px 0"] a[href="?status=Stopped"]')?.parentElement.remove();
+  }
   refresh();
 })();

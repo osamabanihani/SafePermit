@@ -156,7 +156,8 @@ test('password setup: same policy and messages; success completes once, navigate
 test('password setup page: honest captions, preserved ids, reduced motion',()=>{
  const h=read('auth/reset-password/index.html');
  assert.match(h,/Setting a password does not grant a role or approve a work permit\./);
- assert.match(h,/The password is not sent anywhere or stored/);
+ assert.match(h,/only a salted password verifier/);
+ assert.match(h,/No password is sent to a server/);
  assert.ok(!/securely saved|verified|encrypted/i.test(h),'no false security claims');
  for(const id of ['resetForm','newPassword','confirmPassword','ruleLength','ruleUpper','ruleNumber','ruleMatch','resetMessage','resetRoleLabel','resetTitle','resetDescription','resetDemoNote'])assert.ok(h.includes('id="'+id+'"'),id);
  assert.match(h,/<form[^>]*aria-describedby="resetDemoNote"/);

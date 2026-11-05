@@ -18,6 +18,8 @@
     const completed = approved.filter(p => ["approved", "active", "closed"].indexOf(D.stageOf(p)) >= 0);
     const returned = decided("return").filter(p => D.stageOf(p) === "returned");
     const rejected = decided("reject").filter(p => D.stageOf(p) === "rejected");
+    // Approved here, then returned, rejected, cancelled or stopped by a later stage: still a recorded decision.
+    const halted = approved.filter(p => ["returned", "stopped", "rejected"].indexOf(D.stageOf(p)) >= 0);
     // Age buckets for the inbound lane.
     const ages = {};
     D.AGE_BUCKETS.forEach(b => { ages[b.key] = []; });
@@ -38,7 +40,7 @@
         (reasons[r.text] = reasons[r.text] || []).push(p);
       });
     });
-    return { inbound, ready, blocked, forwarded, completed, returned, rejected, ages, oldest, reasons };
+    return { inbound, ready, blocked, forwarded, completed, halted, returned, rejected, ages, oldest, reasons };
   }
 
   function laneButton(key, label, list, opts) {
@@ -131,6 +133,8 @@
       laneButton("returned", tr("Returned, on the worker"), s.returned, { glyph: "↺" }),
       laneButton("forwarded", tr("Forwarded downstream"), s.forwarded, { glyph: "→", sub: fwdSub }),
       laneButton("completed", tr("Approved through to work"), s.completed, { glyph: "✓" }),
+      // Only shown when it has records, so the usual four-lane layout is unchanged.
+      ...(s.halted.length ? [laneButton("halted", tr("Stopped or withdrawn later"), s.halted, { glyph: "!" })] : []),
       laneButton("rejected", tr("Rejected"), s.rejected, { glyph: "×" })
     );
     const top = el("div", "spf-top");
@@ -198,6 +202,7 @@
       returned: [tr("Returned, on the worker"), tr("You returned these. They come back to you after the worker resubmits."), s.returned],
       forwarded: [tr("Forwarded downstream"), tr("You approved these. They now wait on Safety or Admin."), s.forwarded],
       completed: [tr("Approved through to work"), tr("Every review is complete for these permits."), s.completed],
+      halted: [tr("Stopped or withdrawn later"), tr("You approved these, but a later stage returned, rejected, cancelled or stopped them. Work is not authorized."), s.halted],
       rejected: [tr("Rejected"), "", s.rejected]
     };
     if (map[key]) return { title: map[key][0], note: map[key][1], permits: map[key][2], links: key === "ready" || key === "blocked" ? [{ label: tr("Open the review queue"), route: "supervisor/review-queue/" }] : null };
@@ -244,7 +249,7 @@
         { label: tr("Permit"), value: p => p.id, data: true, link: p => ctx.href(String(p.id), p.status) },
         { label: tr("Title"), value: p => D.titleOf(p), data: true },
         { label: tr("Status"), value: p => p.status },
-        { label: tr("Lane"), value: p => { if (D.stageOf(p) === "supervisor") { const a = ctx.info(String(p.id)).action; return a && a.ready ? tr("Ready to decide") : tr("Blocked"); } const d = p.supervisorDecision && p.supervisorDecision.decision; return d === "return" ? tr("Returned, on the worker") : d === "reject" ? tr("Rejected") : ["approved", "active", "closed"].indexOf(D.stageOf(p)) >= 0 ? tr("Approved through to work") : tr("Forwarded downstream"); } },
+        { label: tr("Lane"), value: p => { if (D.stageOf(p) === "supervisor") { const a = ctx.info(String(p.id)).action; return a && a.ready ? tr("Ready to decide") : tr("Blocked"); } const d = p.supervisorDecision && p.supervisorDecision.decision; return d === "return" ? tr("Returned, on the worker") : d === "reject" ? tr("Rejected") : ["approved", "active", "closed"].indexOf(D.stageOf(p)) >= 0 ? tr("Approved through to work") : ["returned", "stopped", "rejected"].indexOf(D.stageOf(p)) >= 0 ? tr("Stopped or withdrawn later") : ["safety", "admin"].indexOf(D.stageOf(p)) >= 0 ? tr("Forwarded downstream") : tr("Other status"); } },
         { label: tr("Waiting since"), value: p => { if (D.stageOf(p) !== "supervisor") return ""; const e = D.enteredStage(p, ctx.now, ctx.stops); return e.at == null ? tr("Unknown") : root.SafePermitStatus.formatDate(e.at); }, data: true },
         { label: tr("Planned start"), value: p => { const s = D.plannedStart(p, ctx.now); return s ? root.SafePermitStatus.formatDate(s.at) : ""; }, data: true },
         { label: tr("Blocked reasons"), value: p => { const a = ctx.info(String(p.id)).action; return a && !a.ready ? a.reasons.map(r => r.text).join("; ") : ""; } }

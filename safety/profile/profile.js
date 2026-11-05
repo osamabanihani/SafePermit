@@ -21,7 +21,7 @@
   const profileInitials = document.getElementById("profileInitials");
   const sidebarAvatar = document.getElementById("sidebarAvatar");
 
-  const storageKey = "safePermitSafetyProfile";
+  const storageKey = window.SafePermitAccounts ? window.SafePermitAccounts.profileKey("safety") : "safePermitSafetyProfile";
 
   let editMode = false;
 
@@ -93,7 +93,7 @@
 
       sidebarAvatar.style.backgroundImage = "";
       sidebarAvatar.style.backgroundColor = "";
-      sidebarAvatar.textContent = "SN";
+      sidebarAvatar.textContent = window.SafePermitAccounts ? window.SafePermitAccounts.profileInitials("SN") : "SN";
     }
   }
 
@@ -101,6 +101,7 @@
     editMode = enabled;
 
     email.disabled = !enabled;
+    if (window.SafePermitAccounts?.sessionAccount()) { email.disabled = false; email.readOnly = true; }
     phone.disabled = !enabled;
     changePhotoButton.disabled = !enabled;
 
@@ -119,7 +120,7 @@
         photo: getCurrentPhoto()
       };
 
-      email.focus();
+      phone.focus();
     }
   }
 
@@ -171,7 +172,7 @@
     try {
       const data = JSON.parse(stored);
 
-      if (data.email) {
+      if (data.email && !window.SafePermitAccounts?.sessionAccount()) {
         email.value = data.email;
       }
 
@@ -296,6 +297,7 @@
 
     message.className = "profile-message is-success";
     message.textContent = "Profile updated successfully.";
+    document.dispatchEvent(new CustomEvent("safepermit:profilechange"));
   });
 
   email.addEventListener("input", function () {
@@ -308,5 +310,37 @@
     phone.classList.remove("is-invalid");
   });
 
+  function refreshActivity() {
+    const actor = window.SafePermitAccounts?.sessionAccount();
+    if (!actor) return;
+    const permits = window.SafePermitData.readKnownPermits();
+    const pending = permits.filter(p => p.status === "Pending Safety Review");
+    const high = permits.filter(p => ["Pending Supervisor Review","Pending Safety Review","Pending Admin Approval","Approved","Active"].includes(p.status) && (p.riskAssessment?.hazards || []).some(h => Number(h.residualScore) >= 10));
+    const history = JSON.parse(localStorage.getItem("safePermitSafetyDecisionHistory") || "[]");
+    const own = (Array.isArray(history) ? history : []).filter(h => h.reviewerAccountId === String(actor.id) && h.reviewerAccountCreatedAt === String(actor.createdAt || "legacy"));
+    const values = [pending.length, high.length, own.filter(h => h.decision === "approve").length, own.filter(h => h.decision === "return").length];
+    document.querySelectorAll(".profile-stats strong").forEach((node, i) => {node.textContent = values[i];});
+    if (!document.getElementById("safetyActivityScope")) {
+      const note = document.createElement("p"); note.id = "safetyActivityScope";
+      note.textContent = "Pending and risk counts are shared workspace totals. Approved and returned counts are your recorded decisions.";
+      document.querySelector(".profile-stats").after(note);
+    }
+  }
+  window.addEventListener("safepermit:permits-updated", refreshActivity);
+  window.addEventListener("storage", refreshActivity);
+  refreshActivity();
+
   loadProfile();
+  function syncSignInEmail() {
+    let account;
+    try { account = window.SafePermitAccounts?.sessionAccount(); } catch (_) { return; }
+    if (!account) return;
+    email.value = account.email; email.readOnly = true;
+    originalState.email = account.email;
+    const display = document.getElementById('profileDisplayEmail');
+    if (display) display.textContent = account.email;
+  }
+  form.addEventListener('submit', syncSignInEmail, true);
+  document.addEventListener('safepermit:accountemailchange', syncSignInEmail);
+  syncSignInEmail();
 })();

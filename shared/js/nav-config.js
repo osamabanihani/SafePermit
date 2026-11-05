@@ -30,14 +30,16 @@
   const roles = Object.freeze({
     worker: { en: "Worker workspace", ar: "مساحة العامل", items: [
       { id: "dashboard", group: "overview", en: "Dashboard", ar: "لوحة التحكم", route: "worker/dashboard/", icon: "dashboard" },
-      { id: "create", group: "permits", en: "Create permit", ar: "إنشاء تصريح", route: "worker/create-permit/basic-info/", match: ["worker/create-permit/"], icon: "create" },
-      { id: "permits", group: "permits", en: "My permits", ar: "تصاريحي", route: "worker/permits/", match: ["worker/permit-details/"], icon: "permits" },
-      { id: "drafts", group: "permits", en: "Draft permits", ar: "مسودات التصاريح", route: "worker/permits/?status=draft", icon: "create" },
+      { id: "create", group: "permits", en: "Work assignments", ar: "تكليفات العمل", route: "worker/tasks/", match: ["worker/create-permit/", "worker/tasks/"], icon: "create" },
+      { id: "permits", group: "permits", en: "All my permits", ar: "كل تصاريحي", route: "worker/permits/", match: ["worker/permit-details/"], icon: "permits" },
+      { id: "drafts", group: "permits", en: "Drafts", ar: "المسودات", route: "worker/permits/?status=draft", icon: "create" },
       { id: "tracking", group: "permits", en: "Approval tracking", ar: "تتبع الموافقات", route: "worker/approval-tracking/", icon: "tracking" },
-      { id: "returned", group: "permits", en: "Returned for correction", ar: "مُعادة للتصحيح", route: "worker/permits/?status=returned", icon: "returned" },
+      { id: "returned", group: "permits", en: "Needs correction", ar: "مطلوب تصحيح", route: "worker/permits/?status=returned", icon: "returned" },
+      { id: "rejected", group: "permits", en: "Rejected", ar: "المرفوضة", route: "worker/permits/?status=rejected", icon: "lock" },
+      { id: "ready", group: "work", en: "Awaiting activation", ar: "بانتظار التفعيل", route: "worker/permits/?status=ready", icon: "clock" },
       { id: "active", group: "work", en: "Active work", ar: "العمل النشط", route: "worker/permits/?status=active", icon: "active" },
-      { id: "stopped", group: "work", en: "Stopped / on hold", ar: "موقوفة / معلّقة", route: "worker/permits/?status=stopped", icon: "lock" },
-      { id: "guidance", group: "work", en: "Safety guidance", ar: "إرشادات السلامة", route: "resources/safety-review/", icon: "helmet" },
+      { id: "stopped", group: "work", en: "Stopped work", ar: "أعمال تم إيقافها", route: "worker/permits/?status=stopped", icon: "lock" },
+      { id: "guidance", group: "work", en: "Safety guidance", ar: "إرشادات السلامة", route: "worker/safety-guidance/", icon: "helmet" },
       { id: "notifications", group: "account", en: "Notifications", ar: "الإشعارات", route: "worker/notifications/", icon: "notifications", badge: { id: "sidebarUnreadBadge" } },
       { id: "ai", group: "account", en: "AI assistant", ar: "المساعد الذكي", route: "worker/dashboard/#ai-assistant-entry", icon: "ai", ai: true },
       { id: "profile", group: "account", en: "Profile", ar: "الملف الشخصي", route: "worker/profile/", icon: "profile" }
@@ -47,6 +49,7 @@
       { id: "pending", group: "review", en: "Pending reviews", ar: "مراجعات معلّقة", route: "supervisor/review-queue/", match: ["supervisor/review-permit/"], icon: "review", badge: { id: "queueBadge", review: "supervisor" } },
       { id: "reviewed", group: "review", en: "Reviewed permits", ar: "تصاريح تمت مراجعتها", route: "supervisor/history/", icon: "history" },
       { id: "returned", group: "review", en: "Returned permits", ar: "تصاريح مُعادة", route: "supervisor/history/?status=returned", icon: "returned" },
+      { id: "assignments", group: "team", en: "Work assignments", ar: "تكليفات العمل", route: "supervisor/assignments/", icon: "create" },
       { id: "supervision", group: "team", en: "Active supervision", ar: "الإشراف النشط", route: "supervisor/active-supervision/", match: ["supervisor/permit-details/"], icon: "active" },
       { id: "notifications", group: "account", en: "Notifications", ar: "الإشعارات", route: "supervisor/notifications/", icon: "notifications", badge: { id: "sidebarUnreadBadge" } },
       { id: "ai", group: "account", en: "AI assistant", ar: "المساعد الذكي", route: "supervisor/dashboard/#ai-assistant-entry", icon: "ai", ai: true },
@@ -54,8 +57,7 @@
     ] },
     safety: { en: "Safety workspace", ar: "مساحة السلامة", items: [
       { id: "dashboard", group: "overview", en: "Safety dashboard", ar: "لوحة السلامة", route: "safety/dashboard/", icon: "dashboard" },
-      { id: "pending", group: "permitSafety", en: "Pending safety reviews", ar: "مراجعات سلامة معلّقة", route: "safety/review-queue/", match: ["safety/review-permit/", "safety/permit-details/"], icon: "review", badge: { id: "queueBadge", review: "safety" } },
-      { id: "highRisk", group: "permitSafety", en: "High & critical risk", ar: "المخاطر العالية والحرجة", route: "safety/risk-overview/", icon: "risk" },
+      { id: "pending", group: "permitSafety", en: "Pending safety reviews", ar: "مراجعات سلامة معلّقة", route: "safety/review-queue/", match: ["safety/review-permit/", "safety/permit-details/", "safety/risk-overview/"], icon: "review", badge: { id: "queueBadge", review: "safety" } },
       { id: "gates", group: "permitSafety", en: "Permit safety gates", ar: "بوابات سلامة التصاريح", route: CC + "#gates", icon: "approval" },
       { id: "history", group: "permitSafety", en: "Review history", ar: "سجل المراجعات", route: "safety/history/", icon: "history" },
       { id: "risks", group: "control", en: "Risk register", ar: "سجل المخاطر", route: CC + "#risks", icon: "risk" },
@@ -76,13 +78,15 @@
       { id: "dashboard", group: "overview", en: "Admin dashboard", ar: "لوحة الإدارة", route: "admin/dashboard/", icon: "dashboard" },
       { id: "pending", group: "management", en: "Pending final approvals", ar: "موافقات نهائية معلّقة", route: "admin/pending-permits/", match: ["admin/review-permit/"], icon: "review", badge: { id: "pendingBadge", review: "admin" } },
       { id: "active", group: "management", en: "Permit control", ar: "التحكم بالتصاريح", route: "admin/active-permits/", icon: "active" },
-      { id: "approved", group: "management", en: "Approved / activation checks", ar: "معتمدة / فحوص التفعيل", route: "admin/active-permits/?status=approved", icon: "approval" },
+      { id: "approved", group: "management", en: "Activation checks", ar: "فحوص التفعيل", route: "admin/active-permits/?status=approved", icon: "approval" },
       { id: "stopped", group: "management", en: "Stopped / on hold", ar: "موقوفة / معلّقة", route: "admin/active-permits/?status=stopped", icon: "lock" },
+      { id: "messages", group: "organization", en: "Messages", ar: "الرسائل", route: "admin/messages/", icon: "mail" },
       { id: "users", group: "organization", en: "Users & roles", ar: "المستخدمون والأدوار", route: "admin/users/", icon: "users" },
       { id: "sites", group: "organization", en: "Sites & areas", ar: "المواقع والمناطق", route: "admin/sites-areas/", icon: "sites" },
       { id: "types", group: "organization", en: "Permit types", ar: "أنواع التصاريح", route: "admin/permit-types/", icon: "types" },
       { id: "reports", group: "audit", en: "Reports & audit", ar: "التقارير والتدقيق", route: "admin/reports-audit/", icon: "reports" },
       { id: "notifications", group: "system", en: "Notifications", ar: "الإشعارات", route: "admin/notifications/", icon: "notifications" },
+      { id: "subscription", group: "system", en: "Subscription & invoices", ar: "الاشتراك والفواتير", route: "admin/subscription/", icon: "reports" },
       { id: "settings", group: "system", en: "Settings", ar: "الإعدادات", route: "admin/settings/", icon: "settings" },
       { id: "ai", group: "system", en: "AI assistant", ar: "المساعد الذكي", route: "admin/dashboard/#ai-assistant-entry", icon: "ai", ai: true },
       { id: "profile", group: "system", en: "Profile", ar: "الملف الشخصي", route: "admin/profile/", icon: "profile" }
@@ -151,7 +155,13 @@
       repo.listForReview(badge.dataset.spNavReview).then(items => {
         // A page script may own this badge and set a count first; never overwrite it.
         if (badge.textContent.trim()) return;
-        badge.textContent = items.length ? String(items.length) : "";
+        // The safety officer also owes a recommendation on every task whose planned hazards are waiting.
+        let waiting = 0;
+        if (badge.dataset.spNavReview === "safety" && root.SafePermitAssignments && root.SafePermitAssignments.safetyQueue) {
+          try { waiting = root.SafePermitAssignments.safetyQueue().length; } catch (_) { waiting = 0; }
+        }
+        const total = items.length + waiting;
+        badge.textContent = total ? String(total) : "";
       }).catch(() => { badge.textContent = ""; });
     });
   }

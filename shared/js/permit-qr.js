@@ -113,7 +113,16 @@
           !/\/(permit-details|review-permit|approval-tracking)\//.test(url.pathname) || !valid(id)) return;
       const row = link.closest("tr,article");
       if (!row || row.querySelector('.sp-qr-entry')) return;
-      (link.closest("td") || link.parentElement).append(entry(id));
+      // In a table the row's main link and the QR button sit in one tidy block, side by side, sharing one size and shape.
+      const cell = link.closest("td") || link.parentElement;
+      let box = cell.querySelector(":scope > .sp-row-actions");
+      if (!box && cell.tagName === "TD") {
+        box = document.createElement("div");
+        box.className = "sp-row-actions";
+        while (cell.firstChild) box.appendChild(cell.firstChild);
+        cell.appendChild(box);
+      }
+      (box || cell).append(entry(id));
     });
     const id = new URLSearchParams(location.search).get("id") || "";
     if (!valid(id) || !/\/(permit-details|review-permit|approval-tracking)\//.test(location.pathname) ||

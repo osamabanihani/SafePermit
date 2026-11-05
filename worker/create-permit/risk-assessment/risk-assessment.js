@@ -1,4 +1,5 @@
 (function () {
+  const localStorage = window.SafePermitAccountData?.storage || window.localStorage;
   const form = document.getElementById("riskForm");
   const hazardList = document.getElementById("hazardList");
   const hazardEmpty = document.getElementById("hazardEmpty");
@@ -13,6 +14,8 @@
     catch (_) { draftReadFailed = true; return null; }
   }
 
+  function showWorkedExample(){const el=document.getElementById('riskWorkedExample'),guide=document.querySelector('.risk-rating-guide');if(el&&guide&&el.parentElement!==guide)guide.append(el);if(el)el.textContent=document.documentElement.lang==='ar'?'مثال حسابي للتوضيح فقط: قبل الإجراءات، احتمالية 3 × شدة 4 = 12. إذا خفّضت الإجراءات احتمال الحادث إلى 1 وبقيت شدة الضرر 4، فالمتبقي 1 × 4 = 4. هذه ليست درجات مقترحة لعملك؛ استخدم مصفوفة الموقع وراجع المشرف عند الشك.':'Calculation example only: before controls, likelihood 3 × severity 4 = 12. If controls reduce likelihood to 1 while severity stays 4, remaining risk is 1 × 4 = 4. These are not suggested ratings for your task; use the site matrix and ask your supervisor if unsure.';}
+  showWorkedExample();document.addEventListener('safepermit:languagechange',showWorkedExample);
   const hazardCount = document.getElementById("hazardCount");
   const highestInitial = document.getElementById("highestInitial");
   const highestResidual = document.getElementById("highestResidual");
@@ -99,37 +102,32 @@
     );
   }
 
-  function animateScore(element, nextValue) {
-    const previous = Number(element.dataset.scoreValue || 0);
-    element.dataset.scoreValue = String(nextValue || 0);
+  // A selected rating produces one stable number, not an animated intermediate score.
+  function animateScore(element,nextValue){element.dataset.scoreValue=String(nextValue||0);const text=nextValue?String(nextValue):'—';if(element.textContent!==text)element.textContent=text;}
 
-    if (!nextValue) {
-      element.textContent = "—";
-      return;
+  const ratingHelp={
+    likelihood:{
+      en:['Choose how likely this harmful event is.','Rare: only expected in exceptional circumstances.','Unlikely: not expected in normal conditions, but still possible.','Possible: there is a realistic chance of the event happening.','Likely: the event is expected in the conditions being assessed.','Almost certain: the event is expected in most relevant circumstances.'],
+      ar:['اختر مدى احتمال وقوع هذا الحادث الضار.','نادر: لا يُتوقع الحادث إلا في ظروف استثنائية.','غير مرجح: لا يُتوقع في الظروف المعتادة، لكنه يظل ممكنًا.','ممكن: هناك فرصة فعلية لوقوع الحادث.','مرجح: يُتوقع وقوع الحادث في الظروف التي تقيّمها.','شبه مؤكد: يُتوقع وقوع الحادث في معظم الظروف ذات الصلة.']},
+    severity:{
+      en:['Choose the possible harm if the event happened, not how likely it is.','Minor: the possible harm is small and limited.','Moderate: the possible harm needs treatment or follow-up.','Serious: the possible harm is significant and could disrupt normal work.','Major: the possible harm is severe and may have lasting effects.','Catastrophic: the possible harm could threaten life or cause multiple severe consequences.'],
+      ar:['اختر حجم الضرر إذا وقع الحادث، وليس احتمال وقوعه.','طفيف: الضرر المحتمل بسيط ومحدود.','متوسط: الضرر المحتمل يحتاج معالجة أو متابعة.','جسيم: الضرر المحتمل خطير وقد يعطّل العمل المعتاد.','كبير: الضرر المحتمل بالغ وقد يترك أثرًا دائمًا.','كارثي: الضرر المحتمل قد يهدد الحياة أو يؤدي إلى عواقب جسيمة متعددة.']}
+  };
+  function explainRatings(card){
+    const lang=document.documentElement.lang==='ar'?'ar':'en';
+    for(const selector of ['.initial-likelihood','.initial-severity','.residual-likelihood','.residual-severity']){
+      const input=card.querySelector(selector),help=input.closest('.risk-field').querySelector('.risk-field-help');
+      const kind=selector.includes('likelihood')?'likelihood':'severity',text=ratingHelp[kind][lang][Number(input.value)||0];
+      help.removeAttribute('data-i18n-text');help.setAttribute('data-i18n-ignore','');help.classList.add('risk-selection-help');help.setAttribute('aria-live','polite');
+      if(help.textContent!==text)help.textContent=text;
     }
-
-    if (reducedMotion.matches || previous === nextValue) {
-      element.textContent = String(nextValue);
-      return;
-    }
-
-    const start = performance.now();
-    const duration = 360;
-    const from = previous || Math.max(nextValue - 4, 0);
-
-    function tick(now) {
-      const progress = Math.min((now - start) / duration, 1);
-      const eased = 1 - Math.pow(1 - progress, 3);
-      const value = Math.round(from + (nextValue - from) * eased);
-
-      element.textContent = String(value);
-
-      if (progress < 1) {
-        requestAnimationFrame(tick);
-      }
-    }
-
-    requestAnimationFrame(tick);
+    card.querySelectorAll('.risk-assessment-phase').forEach(group=>{
+      const inputs=[...group.querySelectorAll('select')],box=group.querySelector('.risk-score-box');
+      let formula=box.querySelector('.risk-score-formula');if(!formula){const calculation=document.createElement('span'),score=box.querySelector('strong');calculation.className='risk-score-calculation';calculation.dir='ltr';formula=document.createElement('span');formula.className='risk-score-formula';formula.setAttribute('aria-hidden','true');score.before(calculation);calculation.append(formula,score);}
+      formula.textContent=inputs.every(el=>el.value)?inputs.map(el=>el.value).join(' × ')+' =':'';
+      const signature=inputs.map(el=>el.value).join(':');
+      if(group.dataset.ratingValues!==signature){group.classList.remove('is-invalid','has-risk-policy-error');group.removeAttribute('aria-invalid');group.dataset.ratingValues=signature;}
+    });
   }
 
   function updateScoreVisual(box, score, risk, improved) {
@@ -153,37 +151,17 @@
     }, 700);
   }
 
-  function updateImpact(card, initialValue, residualValue) {
-    const impact = card.querySelector(".risk-control-impact");
-
-    if (!impact) {
-      return;
-    }
-
-    const value = impact.querySelector(".risk-control-impact__value");
-
-    if (!initialValue || !residualValue) {
-      impact.hidden = true;
-      impact.classList.remove("is-worse");
-      impact.style.setProperty("--impact", "0%");
-      value.textContent = "0%";
-      return;
-    }
-
-    const reduction = Math.round(((initialValue - residualValue) / initialValue) * 100);
-    const magnitude = Math.min(Math.abs(reduction), 100);
-
-    impact.hidden = false;
-    impact.classList.toggle("is-worse", reduction < 0);
-    impact.style.setProperty("--impact", magnitude + "%");
-
-    if (reduction > 0) {
-      value.textContent = "−" + reduction + "%";
-    } else if (reduction < 0) {
-      value.textContent = "+" + Math.abs(reduction) + "%";
-    } else {
-      value.textContent = "0%";
-    }
+  function updateImpact(card,initialValue,residualValue){
+    const impact=card.querySelector('.risk-control-impact');if(!impact)return;
+    const value=impact.querySelector('.risk-control-impact__value'),title=impact.querySelector('.risk-control-impact__top>span'),help=impact.querySelector('.risk-field-help');
+    [title,help].forEach(el=>{el.removeAttribute('data-i18n-text');el.setAttribute('data-i18n-ignore','');});
+    if(!initialValue||!residualValue){impact.hidden=true;value.textContent='—';return;}
+    const ar=document.documentElement.lang==='ar',worse=residualValue>initialValue,equal=residualValue===initialValue;
+    impact.hidden=false;impact.classList.toggle('is-worse',worse||equal||residualValue>=10);impact.dataset.comparison=worse?'increased':equal?'unchanged':'decreased';
+    title.textContent=ar?(worse?'النتيجة ارتفعت':equal?'النتيجة لم تتغير':'النتيجة انخفضت'):(worse?'Score increased':equal?'Score unchanged':'Score decreased');
+    value.dir='ltr';value.textContent=initialValue+' → '+residualValue;
+    help.textContent=ar?(worse?'بعد الإجراءات أصبحت الدرجة أعلى. راجع الاحتمالية والشدة والإجراءات؛ لا تخفّض رقمًا فقط لاجتياز النموذج.':equal?'لم تتغير الدرجة. راجع التقييم والإجراءات مع المشرف؛ سياسة النموذج الحالية تتطلب انخفاض الدرجة.':residualValue>=10?'انخفضت الدرجة لكنها ما زالت لا تحقق حد القبول الحالي. راجع التقييم مع المشرف.':'انخفضت الدرجة وتحقق شرط الدرجات عدديًا. هذا لا يثبت تطبيق الإجراءات ولا يسمح ببدء العمل.'):
+      (worse?'The after-controls score is higher. Review both ratings and the controls; do not lower a number just to pass.':equal?'The score did not change. Review the assessment and controls with your supervisor; the current model requires a lower score.':residualValue>=10?'The score decreased but remains above the current acceptance threshold. Review it with your supervisor.':'The score decreased and meets the numeric rule. This does not verify controls or authorize work.');
   }
 
   function calculateCard(card) {
@@ -212,6 +190,7 @@
     const residualRisk = riskLevel(residualValue);
     const improved = Boolean(initialValue && residualValue && residualValue < initialValue);
 
+    explainRatings(card);
     animateScore(initialScore, initialValue);
     animateScore(residualScore, residualValue);
 
@@ -344,12 +323,39 @@
       });
   }
 
+  let hazardSequence = 0;
   function addHazard(values, options) {
     const fragment = hazardTemplate.content.cloneNode(true);
     const card = fragment.querySelector(".hazard-card");
+    // Keep each before/after calculation together, in the same order as the assessment.
+    for(const [help,like,severity,score] of [['.risk-before-help','.initial-likelihood','.initial-severity','.initial-score'],['.risk-after-help','.residual-likelihood','.residual-severity','.residual-score']]){
+      const stage=card.querySelector(help)?.closest('.risk-stage');
+      if(stage){const group=document.createElement('section');group.className='risk-assessment-phase risk-field--full';stage.before(group);group.append(stage,card.querySelector(like).closest('.risk-field'),card.querySelector(severity).closest('.risk-field'),card.querySelector(score).closest('.risk-score-box'));}
+    }
     const config = options || {};
     const hazardSource = config.source || (values && values.source) || "manual";
     card.dataset.source = hazardSource;
+    // IDs remain unique when cards are added/removed; visible labels and help
+    // describe the actual editable control rather than an unrelated template.
+    const prefix = 'risk-hazard-' + (++hazardSequence);
+    const stageIds = {};
+    for (const [name,selector] of [['before','.risk-before-help'],['after','.risk-after-help']]) {
+      const help = card.querySelector(selector);
+      if (help) { help.id = prefix + '-' + name; stageIds[name] = help.id; }
+    }
+    card.querySelectorAll('.risk-field').forEach(function (field) {
+      const input = field.querySelector('input,select,textarea');
+      if (!input) return;
+      input.id = prefix + '-' + input.classList[0];
+      const label = field.querySelector('label');
+      if (label) label.htmlFor = input.id;
+      const help = field.querySelector('.risk-field-help'), error = field.querySelector('.risk-error');
+      if (help) help.id = input.id + '-help';
+      if (error) error.id = input.id + '-error';
+      const stage = input.matches('.initial-likelihood,.initial-severity') ? stageIds.before :
+        input.matches('.residual-likelihood,.residual-severity') ? stageIds.after : '';
+      input.setAttribute('aria-describedby', [help?.id, stage, error?.id].filter(Boolean).join(' '));
+    });
 
     if (values) {
       card.querySelector(".hazard-name").value = values.hazard || "";
@@ -393,10 +399,11 @@
     attachFieldValidation(card);
 
     hazardList.appendChild(card);
+    window.SafePermitI18n?.ready().then(()=>window.SafePermitI18n.apply(card));
     if (!config.silent && draftSave) draftSave.dirty();
 
+    calculateCard(card);
     if (values) {
-      calculateCard(card);
       card.classList.toggle("has-controls", card.querySelector(".control-measures").value.trim().length > 0);
     } else {
       updateSummary();
@@ -425,15 +432,26 @@
 
     if (!input.value.trim()) {
       input.classList.add("is-invalid");
+      input.setAttribute('aria-invalid','true');
 
       if (error) {
-        error.textContent = translateValue("This field is required.");
+        const messages = {
+          'hazard-name':'Describe the hazard and the harm it could cause.',
+          'initial-likelihood':'Select the likelihood before these controls.',
+          'initial-severity':'Select the severity before these controls.',
+          'control-measures':'Describe the specific controls for this hazard.',
+          'residual-likelihood':'Select the likelihood after these controls.',
+          'residual-severity':'Select the severity after these controls.'
+        };
+        const name = Object.keys(messages).find(name => input.classList.contains(name));
+        error.textContent = translateValue(messages[name] || "This field is required.");
       }
 
       return false;
     }
 
     input.classList.remove("is-invalid");
+    input.removeAttribute('aria-invalid');
 
     if (error) {
       error.textContent = "";
@@ -465,6 +483,12 @@
         });
     });
 
+    if (!valid) {
+      formMessage.className = 'risk-form-message is-error';
+      formMessage.setAttribute('role','alert');
+      formMessage.textContent = translateValue('Complete the highlighted fields for each hazard before continuing.');
+    }
+
     // Approval only accepts hazards whose controls lower the risk below 10 (hasAcceptableRisk in
     // shared/js/data-adapter.js). Catch it here rather than letting the Supervisor hit it at review.
     if (valid) {
@@ -482,14 +506,10 @@
         }
 
         valid = false;
-        residualSeverity.classList.add("is-invalid");
-        const error = residualSeverity.parentElement.querySelector(".risk-error");
-
-        if (error) {
-          error.textContent = translateValue(
-            "Strengthen the controls or revise the residual rating for the highlighted hazards."
-          );
-        }
+        const group=residualSeverity.closest('.risk-assessment-phase');
+        group.classList.add('is-invalid','has-risk-policy-error');group.setAttribute('aria-invalid','true');group.tabIndex=-1;
+        const comparison=card.querySelector('.risk-control-impact');
+        if(comparison){comparison.id=card.querySelector('.hazard-name').id+'-comparison';group.setAttribute('aria-describedby',comparison.id);}
       });
 
       if (!valid) {
@@ -619,6 +639,11 @@
   form.addEventListener("submit", function (event) {
     event.preventDefault();
     draftSave.cancel();
+    try{
+      if(window.SafePermitAccounts?.sessionAccount()&&!window.SafePermitAssignments.wizardReadiness()[0]){
+        formMessage.className='risk-form-message is-error';formMessage.textContent=document.documentElement.lang==='ar'?'ارجع للمعلومات الأساسية واحفظ تفاصيل التكليف الصحيحة قبل المتابعة.':'Return to Basic Info and save valid assignment details before continuing.';return;
+      }
+    }catch(_){draftSave.fail();return;}
 
     if (!validateAll()) {
       return;
@@ -634,13 +659,46 @@
     draftSave.navigate("../safety-checklist/", reducedMotion.matches ? 0 : 720);
   });
 
+  // Hazards the supervisor planned (and the safety officer recommended) arrive as locked cards. The worker adds to them, never removes them.
+  const plannedHazards = (function () {
+    try {
+      const basic = JSON.parse(window.SafePermitAccountData.storage.getItem("safePermitDraftBasicInfo") || "null");
+      const task = basic && basic.assignmentId && window.SafePermitAssignments ? window.SafePermitAssignments.get(basic.assignmentId) : null;
+      return task && task.baseline && Array.isArray(task.baseline.hazards) ? task.baseline.hazards : [];
+    } catch (error) { return []; }
+  })();
+  function lockPlannedHazard(card) {
+    card.dataset.baseline = "true";
+    card.querySelectorAll(".hazard-name, .control-measures").forEach(function (field) { field.readOnly = true; });
+    card.querySelectorAll("select").forEach(function (field) { field.disabled = true; });
+    const remove = card.querySelector(".hazard-remove");
+    if (remove) { remove.hidden = true; remove.disabled = true; }
+    const arabic = (document.documentElement.lang || "").toLowerCase().startsWith("ar");
+    const note = document.createElement("p");
+    note.className = "risk-baseline-note";
+    note.textContent = arabic ? "حدّده المشرف وراجعه موظف السلامة. لا يمكن تعديله أو حذفه." : "Set by your supervisor and reviewed by the safety officer. It cannot be edited or removed.";
+    card.insertBefore(note, card.firstChild);
+  }
+  if (plannedHazards.length) {
+    const arabic = (document.documentElement.lang || "").toLowerCase().startsWith("ar");
+    const intro = document.createElement("p");
+    intro.className = "risk-baseline-intro";
+    intro.textContent = arabic
+      ? "حدّد المشرف " + plannedHazards.length + " من المخاطر لهذا العمل بتوصية موظف السلامة. راجعها، وأضف أي خطر آخر تراه في الموقع."
+      : plannedHazards.length + " hazard" + (plannedHazards.length === 1 ? " was" : "s were") + " set for this work by your supervisor on the safety officer's recommendation. Read them, then add any other hazard you see on site.";
+    hazardList.before(intro);
+    plannedHazards.forEach(function (hazard) { lockPlannedHazard(addHazard(hazard, { silent: true, source: "baseline" })); });
+  }
+
   const storedRiskDraft = readStoredDraft("safePermitDraftRiskAssessment");
 
   if (storedRiskDraft) {
     try {
       const parsedRiskDraft = JSON.parse(storedRiskDraft);
-      if (parsedRiskDraft && Array.isArray(parsedRiskDraft.hazards)) {
+      if (parsedRiskDraft && (!window.SafePermitAssignments || window.SafePermitAssignments.evidenceIsCurrent(parsedRiskDraft)) && Array.isArray(parsedRiskDraft.hazards)) {
         parsedRiskDraft.hazards.forEach(function (hazard) {
+          // Planned hazards were just added from the task itself; a saved copy must not duplicate or override them.
+          if (hazard && hazard.source === "baseline") return;
           addHazard(hazard, { silent: true });
         });
       }
@@ -648,8 +706,39 @@
     }
   }
 
+  // After a rejection the replacement permit is new evidence, but the hazards need not be retyped: offer them as editable cards.
+  (function offerRejectedHazards() {
+    const assignments = window.SafePermitAssignments;
+    if (!assignments || hazardList.querySelector(".hazard-card:not([data-baseline])")) return;
+    let previous = null;
+    try {
+      const basic = JSON.parse(window.SafePermitAccountData.storage.getItem("safePermitDraftBasicInfo") || "null");
+      const task = basic && basic.assignmentId ? assignments.get(basic.assignmentId) : null;
+      previous = task ? assignments.rejectedPermit(task) : null;
+    } catch (error) { return; }
+    const planned = new Set(plannedHazards.map(function (h) { return h.hazard + "|" + h.controls; }));
+    const hazards = previous && previous.riskAssessment && Array.isArray(previous.riskAssessment.hazards)
+      ? previous.riskAssessment.hazards.filter(function (h) { return !planned.has(h.hazard + "|" + h.controls); }) : [];
+    if (!hazards.length) return;
+    const arabic = (document.documentElement.lang || "").toLowerCase().startsWith("ar");
+    const button = document.createElement("button");
+    button.type = "button"; button.className = "sp-btn sp-btn--secondary"; button.setAttribute("data-i18n-ignore", "");
+    button.textContent = arabic ? "استخدام المخاطر من التصريح المرفوض " + previous.id : "Reuse hazards from rejected permit " + previous.id;
+    button.addEventListener("click", function () {
+      hazards.forEach(function (hazard) { addHazard({ ...hazard, source: "reused" }); });
+      button.remove();
+      formMessage.textContent = arabic ? "أُضيفت المخاطر كبطاقات قابلة للتعديل. راجعها وعدّل ما تغيّر، ثم احفظ. قائمة التحقق تُؤكَّد من جديد." : "Hazards added as editable cards. Review and change anything that differs, then save. The checklist is confirmed again from scratch.";
+    });
+    // Own row under the section heading: the heading's action slot is too narrow for this label.
+    const row = document.createElement("div");
+    row.className = "risk-reuse";
+    row.append(button);
+    (addHazardButton.closest(".risk-card__header") || addHazardButton.parentElement).after(row);
+    button.addEventListener("click", function () { row.remove(); });
+  })();
+
   draftSave = window.SafePermitWizardSave({form, message:formMessage, key:'safePermitDraftRiskAssessment',
-    read:() => ({hazards:collectHazards()}), className:'risk-form-message', button:saveRiskDraft});
+    read:() => ({hazards:collectHazards(),...window.SafePermitAssignments?.evidenceContext()}), className:'risk-form-message', button:saveRiskDraft});
 
   const pendingAiSuggestion = readStoredDraft("safePermitAiPendingSuggestion");
 

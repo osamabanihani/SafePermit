@@ -1,4 +1,5 @@
 (function () {
+  const localStorage = window.SafePermitAccountData?.storage || window.localStorage;
   const submitConfirmation = document.getElementById("submitConfirmation");
   const confirmationError = document.getElementById("confirmationError");
 
@@ -929,6 +930,7 @@
   }
 
   function saveFinalDraft() {
+    try {
     const payload = {
       basicInfo: parseStorage("safePermitDraftBasicInfo"),
       riskAssessment: parseStorage("safePermitDraftRiskAssessment"),
@@ -946,6 +948,10 @@
     reviewMessage.className = "review-message is-success";
     reviewMessage.textContent = translateValue("Complete permit draft saved locally.");
     replay(saveDraftButton, "is-sp-confirmed", 620);
+    } catch (_) {
+      reviewMessage.className='review-message is-error';
+      reviewMessage.textContent=document.documentElement.lang==='ar'?'فشل حفظ المسودة. بيانات الخطوات باقية؛ أعد المحاولة.':'Draft save failed. Your step data remains available; retry saving.';
+    }
   }
 
   let submissionPending = false, submissionRecorded = false;
@@ -1066,6 +1072,12 @@
       safetyDecision: null,
       adminDecision: null
     };
+
+    try { window.SafePermitData.validateSubmission(permit,originalPermit); }
+    catch(error) {
+      reviewMessage.className='review-message is-error';reviewMessage.setAttribute('role','alert');
+      reviewMessage.textContent=error.message;return;
+    }
 
     permit.safetyChecklist.permitId = permit.id;
     submissionPending = true;

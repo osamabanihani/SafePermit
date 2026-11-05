@@ -325,7 +325,8 @@
   }
 
   function getSupervisor(value) {
-    return supervisorLabels[value] || value || "Ahmad Khalil";
+    return (window.SafePermitAssignments && window.SafePermitAssignments.supervisorName && window.SafePermitAssignments.supervisorName({ supervisor: value })) ||
+      supervisorLabels[value] || value || "Supervisor not recorded";
   }
 
   function getRisk(score) {
@@ -600,7 +601,8 @@
       return item.required && !item.answer;
     });
 
-    return hasNo || hasMissingRequired
+    // Same rule as the queue and the checklist section: a missing or incomplete checklist is never "Ready".
+    return hasNo || hasMissingRequired || !window.SafePermitData.hasCompleteChecklist(permit)
       ? "Needs Attention"
       : "Ready";
   }
@@ -621,8 +623,8 @@
 
     const permitType = getPermitType(basic.permitType);
     const site = getSite(basic.site);
-    const area = titleCase(basic.area) || "Area";
-    const worker = basic.workerName || "Omar Worker";
+    const area = (window.SafePermitAssignments && window.SafePermitAssignments.areaName ? window.SafePermitAssignments.areaName(basic) : titleCase(basic.area)) || "Area";
+    const worker = permit.workerName || basic.workerName || "Worker not recorded";
     const supervisor =
       permit.supervisorDecision &&
       permit.supervisorDecision.reviewer
@@ -671,7 +673,7 @@
       permit.supervisorDecision &&
       permit.supervisorDecision.comment
         ? permit.supervisorDecision.comment
-        : "Supervisor approved the permit for Safety Review.";
+        : "No supervisor comment recorded.";
 
     document.getElementById("initialRiskSummary").textContent =
       highestInitial + " · " + initialRisk.label;
@@ -866,9 +868,11 @@
     const residualScore = getHighestScore(hazards, "residualScore");
     const residualRisk = getRisk(residualScore);
 
+    const actor = window.SafePermitAccounts?.sessionAccount();
     const record = {
+      ...(actor ? {reviewerAccountId:String(actor.id), reviewerAccountCreatedAt:String(actor.createdAt || "legacy")} : {}),
       permitId: currentPermit.id,
-      reviewer: "Sarah Nasser",
+      reviewer: actor ? actor.name : "Sarah Nasser",
       role: "Safety Officer",
       decision: decision,
       comment: comment.value.trim(),
@@ -876,7 +880,7 @@
         currentPermit.status || "Pending Safety Review",
       newStatus: newStatus,
       reviewedAt: new Date().toISOString(),
-      worker: basic.workerName || "Omar Worker",
+      worker: basic.workerName || currentPermit.workerName || "—",
       permitType: getPermitType(basic.permitType),
       site: getSite(basic.site),
       area: titleCase(basic.area) || "Area",

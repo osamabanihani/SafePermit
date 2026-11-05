@@ -151,25 +151,31 @@
     let following = false;
     const y = window.scrollY || 0;
     if (film) {
-      const target = clamp((y - metrics.filmStart) / metrics.travel);
+      // Open while the section enters, so its frame already fills the stage
+      // when the section reaches the top. Keep it full throughout the sticky hold.
+      const entranceTravel = Math.max(1, metrics.stageHeight * .65);
+      const target = clamp(1 + (y - metrics.filmStart) / entranceTravel);
       const inView = y + window.innerHeight > metrics.filmStart && y < metrics.filmStart + metrics.filmHeight;
       const isStatic = film.classList.contains("is-safety-static");
       const immediate = synchronize || isStatic || !inView || filmProgress === null || Math.abs(target - filmProgress) * metrics.travel > window.innerHeight;
       filmProgress = immediate ? target : filmProgress + (target - filmProgress) * (1 - Math.exp(-elapsed / 70));
       if (Math.abs(target - filmProgress) < .00001) filmProgress = target;
       following = following || filmProgress !== target;
-      const progress = filmProgress, scaleX = .7 + progress * .3, scaleY = .57 + progress * .43;
+      // The frame opens like a camera dolly: it accelerates out of the edges instead of starting at speed.
+      const progress = filmProgress, dolly = progress * progress * (3 - 2 * progress);
+      const scaleX = .7 + dolly * .3, scaleY = .57 + dolly * .43;
       setClass(film, "is-safety-in-view", inView && !isStatic);
       // Keep video layout fixed. Grow its frame with composited transforms instead of width/height.
       setStyle(filmWindow, "--sp-film-scale-x", scaleX.toFixed(5));
       setStyle(filmWindow, "--sp-film-scale-y", scaleY.toFixed(5));
       setStyle(filmWindow, "--sp-film-inverse-x", (1 / scaleX).toFixed(5));
       setStyle(filmWindow, "--sp-film-inverse-y", (1 / scaleY).toFixed(5));
-      setStyle(filmWindow, "--sp-film-zoom", (1 + progress * .05).toFixed(5));
-      setStyle(filmWindow, "--sp-film-radius-x", (22 * (1 - progress) / scaleX).toFixed(3) + "px");
-      setStyle(filmWindow, "--sp-film-radius-y", (22 * (1 - progress) / scaleY).toFixed(3) + "px");
+      setStyle(filmWindow, "--sp-film-zoom", (1 + dolly * .05).toFixed(5));
+      setStyle(filmWindow, "--sp-film-radius-x", (22 * (1 - dolly) / scaleX).toFixed(3) + "px");
+      setStyle(filmWindow, "--sp-film-radius-y", (22 * (1 - dolly) / scaleY).toFixed(3) + "px");
       setStyle(film, "--sp-film-title-opacity", (1 - clamp(progress * 3)).toFixed(3));
-      setStyle(film, "--sp-film-progress-width", (progress * 100).toFixed(3) + "%");
+      const timeline = clamp((y - metrics.filmStart) / metrics.travel);
+      setStyle(film, "--sp-film-progress-width", (timeline * 100).toFixed(3) + "%");
       setStyle(filmWindow, "--sp-film-control-inset", (20 + progress * 108).toFixed(3) + "px");
       visible = y + window.innerHeight > metrics.filmStart + Math.min(metrics.filmHeight, window.innerHeight) * .18
         && y < metrics.filmStart + metrics.filmHeight - Math.min(metrics.filmHeight, window.innerHeight) * .12;

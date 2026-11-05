@@ -21,7 +21,7 @@ function environment(withSafety=true){
 }
 const record=(id='PTW-QA',status='Approved')=>({id,status,...safety(id),
  supervisorDecision:decision(id,'supervisor'),safetyDecision:decision(id,'safety'),adminDecision:decision(id,'admin'),
- basicInfo:{...require('./qa-evidence-fixtures.cjs').basicInfo(),endDate:'2099-10-15',endTime:'10:00',workTitle:'Electrical maintenance',site:'Plant A',area:'U1'}});
+ basicInfo:{...require('./qa-evidence-fixtures.cjs').basicInfo(),startDate:'2020-01-01',endDate:'2099-10-15',endTime:'10:00',workTitle:'Electrical maintenance',site:'Plant A',area:'U1'}});
 function activation(e){const begin=activeSource.indexOf('  function expirationCheck(');
  const end=activeSource.indexOf('  function isExpiring(',begin);
  vm.runInContext(activeSource.slice(begin,end),e.ctx);

@@ -22,15 +22,15 @@ function experienceCopy(){
  return ctx.window.SafePermitHomeExperience.copy;
 }
 
-test('Home has the approved 7 sections in order, with the footer host',()=>{
+test('Home has the approved six sections in order, with the footer host',()=>{
  const ids=[...html.matchAll(/<section class="([^"]+)"[^>]*\sid="([^"]+)"/g)].map(m=>m[2]).filter(id=>id!=='spHelmetOverview');
- assert.deepEqual(ids,['hero','purpose','workflow','spProtection','ai-support','permit-record','spIndustrialFilm']);
+ assert.deepEqual(ids,['hero','purpose','workflow','spProtection','ai-support','spIndustrialFilm']);
  assert.ok(!/class="sc-final|class="sc-workflow"|class="sc-workspaces|id="controls" aria-labelledby/.test(html),'old repetitive sections removed');
  assert.equal((html.match(/id="shared-footer"/g)||[]).length,1);
 });
 
 test('every anchor used by the navbar and old links still exists exactly once',()=>{
- for(const id of ['hero','purpose','workflow','roles','workspaces','features','controls','spProtection','ai-support','permit-record','spIndustrialFilm'])
+ for(const id of ['hero','purpose','workflow','roles','workspaces','features','controls','spProtection','ai-support','spIndustrialFilm'])
   assert.equal((html.match(new RegExp('id="'+id+'"','g'))||[]).length,1,id);
  for(const href of ['#workflow','#purpose']) assert.ok(html.includes('href="'+href+'"'),href);
 });

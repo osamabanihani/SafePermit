@@ -24,6 +24,7 @@
     create: '<rect x="4" y="4" width="16" height="17" rx="2"/><path d="M9 4V2h6v2M12 9v8M8 13h8"/>',
     active: '<circle cx="12" cy="12" r="9"/><path d="m7 12 3 3 7-7"/>',
     history: '<path d="M3 11a9 9 0 1 1 2.5 7M3 3v8h7M12 7v5l3 2"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     notifications: '<path d="M18 9a6 6 0 0 0-12 0c0 6-3 7-3 8h18c0-1-3-2-3-8M10 21h4M12 2v1"/>',
     profile: '<circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2M10 15l2 3 2-3"/>',
     users: '<circle cx="8" cy="7" r="3"/><circle cx="18" cy="8" r="2.5"/><path d="M2 21v-3a6 6 0 0 1 12 0v3M16 14a5 5 0 0 1 6 5v2"/>',

@@ -1,4 +1,4 @@
-/* THE FOUR DECISIONS (v13.4): industrial command room, CSS 3D permit artifact, Decision Pulse and finale.
+/* THE FOUR DECISIONS (v13.4): dark room in both themes, CSS 3D permit artifact, Decision Pulse and finale.
  * Every rule is scoped under .sc-page (the landing resets p/a/button). No WebGL is used here. */
 .sc-page .sxj { --sxj-amber: var(--sc-orange, #ff9b51); --sxj-text: #f2f3ed; --sxj-muted: #9fb0b8; --sxj-line: #ffffff1a; --sxj-dir: 1; --sxj-ok: #2f7d5a;
   overflow: hidden; isolation: isolate; color: var(--sxj-text);
@@ -165,17 +165,17 @@ html[dir="rtl"] .sc-page .sxj.is-arriving[data-stage="0"] .sc-permit-fields > di
 /* ---- opening sequence (armed only while the section is still below the fold) ---- */
 .sc-page .sxj.sxj-armed :is(.sxj-head, .sxj-node, .sxj-panel, .sxj-demo-note), .sc-page .sxj.sxj-armed .sxj-rise { opacity: 0; }
 .sc-page .sxj.sxj-armed .sxj-path { opacity: 0; }
-.sc-page .sxj.sxj-intro .sxj-dim { animation: sxj-dim 1.6s ease both; }
+.sc-page .sxj.sxj-intro .sxj-dim { animation: sxj-dim 1.6s cubic-bezier(.16, 1, .3, 1) both; }
 @keyframes sxj-dim { 0% { opacity: 0; } 30% { opacity: .55; } 100% { opacity: 0; } }
 .sc-page .sxj.sxj-intro .sxj-sweep { animation: sxj-sweep 1.5s cubic-bezier(.45, 0, .2, 1) .35s both; }
 @keyframes sxj-sweep { 0% { opacity: 0; transform: translateX(-130%) skewX(-16deg); } 20%, 75% { opacity: 1; } 100% { opacity: 0; transform: translateX(330%) skewX(-16deg); } }
 .sc-page .sxj.sxj-intro .sxj-floor { animation: sxj-floor 1.6s cubic-bezier(.2, .8, .2, 1) both; }
 @keyframes sxj-floor { from { opacity: 0; transform: perspective(700px) rotateX(80deg) translateY(30px); } to { opacity: 1; transform: perspective(700px) rotateX(72deg); } }
-.sc-page .sxj.sxj-intro .sx-kicker { animation: sxj-fade .6s ease .1s both; }
+.sc-page .sxj.sxj-intro .sx-kicker { animation: sxj-fade .6s cubic-bezier(.16, 1, .3, 1) .1s both; }
 .sc-page .sxj.sxj-intro .sx-title > span { animation: sxj-line .8s cubic-bezier(.2, .8, .2, 1) .2s both; }
 .sc-page .sxj.sxj-intro .sx-title > span + span { animation-delay: .38s; }
 @keyframes sxj-line { from { clip-path: inset(0 0 100% 0); transform: translateY(40%); } to { clip-path: inset(0 0 -10% 0); transform: none; } }
-.sc-page .sxj.sxj-intro .sx-intro { animation: sxj-fade .7s ease .55s both; }
+.sc-page .sxj.sxj-intro .sx-intro { animation: sxj-fade .7s cubic-bezier(.16, 1, .3, 1) .55s both; }
 @keyframes sxj-fade { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 .sc-page .sxj.sxj-intro .sxj-rise { animation: sxj-rise 1.15s cubic-bezier(.2, .8, .2, 1) .45s both; }
 @keyframes sxj-rise { from { opacity: 0; transform: translateY(90px) rotateX(38deg) scale(.92); } to { opacity: 1; transform: none; } }
@@ -186,8 +186,8 @@ html[dir="rtl"] .sc-page .sxj.is-arriving[data-stage="0"] .sc-permit-fields > di
 .sc-page .sxj.sxj-intro .sxj-node:nth-of-type(4) { animation-delay: 1.18s; }
 .sc-page .sxj.sxj-intro .sxj-path__base { animation: sxj-draw 1s cubic-bezier(.65, 0, .35, 1) both; animation-delay: calc(.8s + var(--sxj-seg, 0) * .16s); }
 @keyframes sxj-draw { from { stroke-dashoffset: var(--sxj-len, 400); } to { stroke-dashoffset: 0; } }
-.sc-page .sxj.sxj-intro .sxj-panel { animation: sxj-fade .7s ease .95s both; }
-.sc-page .sxj.sxj-intro .sxj-demo-note { animation: sxj-fade .6s ease 1.5s both; }
+.sc-page .sxj.sxj-intro .sxj-panel { animation: sxj-fade .7s cubic-bezier(.16, 1, .3, 1) .95s both; }
+.sc-page .sxj.sxj-intro .sxj-demo-note { animation: sxj-fade .6s cubic-bezier(.16, 1, .3, 1) 1.5s both; }
 .sc-page .sxj.sxj-intro.sxj-intro--short :is(.sxj-rise, .sxj-panel, .sxj-node, .sx-title > span, .sx-intro, .sxj-path__base, .sxj-demo-note) { animation-duration: .6s; animation-delay: 0s; }
 
 /* ---- Arabic ---- */
@@ -252,4 +252,36 @@ html[lang="ar"] .sc-page .sxj-demo-note { font-size: 13px; letter-spacing: 0; }
 @media (prefers-reduced-motion: reduce) {
   .sc-page .sxj *, .sc-page .sxj *::before, .sc-page .sxj *::after { animation: none !important; transition: none !important; }
   .sc-page .sxj-pulse { display: none; }
+}
+
+/* v13.9.5 physical motion: the permit behaves like a sheet of paper on a desk.
+   --sxj-lift (0..1) is written by home-journey.js from the sheet's height above the desk. */
+.sc-page .sxj-shadow { opacity: calc(1 - var(--sxj-lift, .1) * .45); filter: blur(calc(7px + var(--sxj-lift, .1) * 14px)); transform: translate3d(var(--sxj-shadow-x, 0px), calc(var(--sxj-lift, .1) * 12px), 0) scale(calc(.96 + var(--sxj-lift, .1) * .16), calc(1 + var(--sxj-lift, .1) * .5)); }
+/* Review marks are drawn with a pen stroke instead of popping in. */
+.sc-page .sxj .sc-review-record li.is-done .sc-check-mark::after { transform: rotate(-6deg) translateY(-1px); }
+.sc-page .sxj .sc-review-record li.is-stamping .sc-check-mark { animation: sxj-ink-box .35s ease-out both; }
+.sc-page .sxj .sc-review-record li.is-stamping .sc-check-mark::after { animation: sxj-pen .42s cubic-bezier(.6, 0, .3, 1) .06s both; }
+@keyframes sxj-ink-box { from { background-color: transparent; } }
+@keyframes sxj-pen { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+/* Rubber stamp: its shadow converges as it comes down, ink appears on contact and dries slightly. */
+.sc-page .sxj[data-stage="final"] .sxj-seal { opacity: .92; -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' seed='11'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -3.2 2.45'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' seed='11'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -3.2 2.45'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+.sc-page .sxj.is-celebrating .sxj-seal { animation: sxj-ink 1.05s linear .1s both; }
+.sc-page .sxj.is-celebrating :is(.sxj-seal__ring, .sxj-seal__tick) { animation: none; }
+@keyframes sxj-ink {
+  0% { opacity: 0; filter: brightness(0) blur(12px); transform: rotate(-16deg) scale(1.32); animation-timing-function: cubic-bezier(.5, 0, .9, .45); }
+  18% { opacity: .14; }
+  52% { opacity: .3; filter: brightness(0) blur(1.5px); transform: rotate(-10.5deg) scale(1.02); animation-timing-function: steps(1, end); }
+  53% { opacity: 1; filter: none; transform: rotate(-10deg) scale(1.025); animation-timing-function: cubic-bezier(.2, .7, .3, 1); }
+  66% { transform: rotate(-10deg) scale(1); }
+  100% { opacity: .92; filter: none; transform: rotate(-10deg) scale(1); }
+}
+/* Opening: the sheet is laid down onto the desk rather than flying up from below. */
+.sc-page .sxj.sxj-intro .sxj-rise { animation: sxj-lay 1.2s cubic-bezier(.22, .9, .3, 1) .45s both; }
+@keyframes sxj-lay { from { opacity: 0; transform: translate3d(0, -26px, 60px) rotateX(-14deg) rotateZ(-3deg); } 35% { opacity: 1; } to { opacity: 1; transform: none; } }
+.sc-page .sxj.sxj-intro .sxj-shadow { animation: sxj-land 1.2s cubic-bezier(.22, .9, .3, 1) .45s both; }
+@keyframes sxj-land { from { opacity: 0; transform: translateY(26px) scale(1.25, 1.6); filter: blur(24px); } }
+.sc-page .sxj.sxj-intro.sxj-intro--short .sxj-shadow { animation-duration: .6s; animation-delay: 0s; }
+.sc-page .sxj.sxj-armed .sxj-shadow { opacity: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .sc-page .sxj .sxj-shadow { opacity: 1; filter: blur(8px); transform: none; }
 }

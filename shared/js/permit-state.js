@@ -7,7 +7,7 @@
   if (root.SafePermitPermitState) return;
 
   function demoRequested() {
-    return new URLSearchParams(root.location.search).get("demo") === "1";
+    return (!root.SafePermitAccountData || root.SafePermitAccountData.samplesAllowed()) && new URLSearchParams(root.location.search).get("demo") === "1";
   }
 
   function requestedId() {

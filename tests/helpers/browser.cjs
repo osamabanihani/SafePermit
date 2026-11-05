@@ -98,10 +98,22 @@ async function launch(root) {
       // Force a fresh document, including hash routes; an immediate reload can race a hash commit.
       const url=new URL(route,origin);
       url.searchParams.set('_phase1_test',String(++navigationCount));
-      await command('Page.navigate',{url:url.href});
+      const navigationInterrupted=error=>/Inspected target navigated|Execution context was destroyed|Cannot find context|Cannot find default execution context/i.test(String(error?.message));
+      // Workspace guards can replace the first document while CDP awaits readiness.
+      // Retry only transport interruptions; application exceptions still fail the test.
+      try { await command('Page.navigate',{url:url.href}); }
+      catch(error) { if(!navigationInterrupted(error))throw error; }
       await loaded;
-      await evaluate(async()=>{if(window.SafePermitI18n)await window.SafePermitI18n.ready();await document.fonts.ready;});
-      await delay(120);
+      const deadline=Date.now()+12000;
+      while(Date.now()<deadline) {
+        try {
+          await evaluate(async()=>{if(window.SafePermitI18n)await window.SafePermitI18n.ready();await document.fonts.ready;if(window.SafePermitPageLoader)await window.SafePermitPageLoader.done;});
+          await delay(120);
+          if(await evaluate(()=>document.readyState==='complete'&&(!window.SafePermitPageLoader||window.SafePermitPageLoader.state().removed)))return;
+        } catch(error) { if(!navigationInterrupted(error))throw error; }
+        await delay(40);
+      }
+      throw Error('Page did not settle after navigation: '+route);
     }
     async function key(key,shift=false) {
       const code=key==='Tab'?9:27;

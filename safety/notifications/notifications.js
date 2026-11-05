@@ -1,4 +1,5 @@
 (function () {
+  const storage = window.SafePermitAccountData?.storage || window.localStorage;
   const sidebar = document.getElementById("safetySidebar");
   const overlay = document.getElementById("safetyOverlay");
   const sidebarOpen = document.getElementById("sidebarOpen");
@@ -95,6 +96,7 @@
   }
 
   function riskLabel(score) {
+    if (!Number.isInteger(score) || score < 1 || score > 25) return "Not assessed";
     if (score >= 17) {
       return "Critical";
     }
@@ -111,44 +113,20 @@
   }
 
   function readSubmittedPermits() {
-    let permits = [];
+    return window.SafePermitData.readKnownPermits();
+  }
 
-    try {
-      const stored = JSON.parse(
-        localStorage.getItem("safePermitSubmittedPermits") || "[]"
-      );
-
-      if (Array.isArray(stored)) {
-        permits = stored.filter(Boolean);
-      }
-    } catch (error) {
-      permits = [];
-    }
-
-    try {
-      const latest = JSON.parse(
-        localStorage.getItem("safePermitSubmittedPermit") || "null"
-      );
-
-      if (
-        latest &&
-        latest.id &&
-        !permits.some(function (permit) { return permit.id === latest.id; })
-      ) {
-        permits.unshift(latest);
-      }
-    } catch (error) {
-    }
-
-    return permits;
+  function formatWhen(value) {
+    const time = Date.parse(value);
+    return Number.isFinite(time) ? new Date(time).toLocaleString() : '—';
   }
 
   function createDynamicNotificationForPermit(permit) {
-    if (!permit || !permit.id || permit.status !== "Pending Safety Review") {
+    if (!permit || !permit.id || (permit.status !== "Pending Safety Review" && permit.status !== "Stopped")) {
       return;
     }
 
-    const notificationId = "dynamic-safety-review-" + permit.id;
+    const notificationId = "dynamic-safety-review-" + permit.id + "-" + permit.status + "-" + (permit.revision || 0) + "-" + (permit.updatedAt || permit.submittedAt || permit.createdAt || "legacy");
 
     if (
       notificationsList.querySelector(
@@ -161,9 +139,10 @@
     const basic = permit.basicInfo || {};
     const score = getHighestResidual(permit);
     const risk = riskLabel(score);
-    const elevated = risk === "High" || risk === "Critical";
+    const stopped = permit.status === "Stopped";
+    const elevated = stopped || risk === "High" || risk === "Critical";
 
-    const worker = basic.workerName || "Omar Worker";
+    const worker = basic.workerName || permit.workerName || "—";
     const permitType = getPermitType(basic.permitType);
     const site = titleCase(basic.site) || "Site";
     const area = titleCase(basic.area) || "Area";
@@ -172,6 +151,7 @@
 
     item.className = "safety-notification-item is-unread";
     item.dataset.id = notificationId;
+    item.dataset.dynamic = "true";
     item.dataset.type = elevated ? "risk" : "review";
     item.dataset.read = "false";
     item.dataset.search =
@@ -181,7 +161,7 @@
         worker + " " +
         site + " " +
         area + " " +
-        risk + " pending safety review"
+        risk + (stopped ? " work stopped stop-work resume" : " pending safety review")
       ).toLowerCase();
 
     item.innerHTML =
@@ -196,20 +176,20 @@
         '<div class="safety-notification-item__top">' +
           '<div>' +
             '<span class="safety-notification-item__category">' +
-              escapeHTML(elevated ? risk + " Risk Alert" : "Safety Review") +
+              escapeHTML(stopped ? "Stop-Work" : elevated ? risk + " Risk Alert" : "Safety Review") +
             '</span>' +
-            '<h2>New permit waiting for your Safety Review</h2>' +
+            '<h2>' + (stopped ? 'Work stopped — resume needs HSE review' : 'Permit awaiting Safety Review') + '</h2>' +
           '</div>' +
-          '<span class="safety-notification-item__time">New</span>' +
+          '<span class="safety-notification-item__time">' + escapeHTML(formatWhen(permit.updatedAt || permit.submittedAt || permit.createdAt)) + '</span>' +
         '</div>' +
         '<p>' +
-          escapeHTML(permit.id) + ' · ' + escapeHTML(permitType) + ' from ' + escapeHTML(worker) +
+          escapeHTML(permit.id) + ' · ' + escapeHTML(permitType) + (worker !== '—' ? ' from ' + escapeHTML(worker) : '') +
           ' at ' + escapeHTML(site) + ' · ' + escapeHTML(area) +
-          ' is now Pending Safety Review. Residual risk: ' + escapeHTML(risk) + '.' +
+          (stopped ? ' was stopped and cannot resume until the controlled-resume review is complete.' : ' is now Pending Safety Review. Residual risk: ' + escapeHTML(risk) + '.') +
         '</p>' +
         '<div class="safety-notification-item__footer">' +
-          '<a href="../review-permit/?id=' + encodeURIComponent(permit.id) + '" data-dynamic-review>' +
-            'Review Permit →' +
+          '<a href="' + (stopped ? '../controlled-resume/' : '../review-permit/?id=' + encodeURIComponent(permit.id)) + '" data-dynamic-review>' +
+            (stopped ? 'Open Controlled Resume →' : 'Review Permit →') +
           '</a>' +
           '<button type="button" data-mark-read>Mark as read</button>' +
         '</div>' +
@@ -235,6 +215,39 @@
       .forEach(createDynamicNotificationForPermit);
   }
 
+  // A supervisor has proposed the hazards of a task and is waiting for the safety officer's recommendation.
+  function createTaskNotifications() {
+    const tasks = window.SafePermitAssignments;
+    if (!tasks || !tasks.safetyQueue) return;
+    let waiting = [];
+    try { waiting = tasks.safetyQueue(); } catch (error) { return; }
+    waiting.forEach(function (task) {
+      const sentAt = task.baseline && task.baseline.sentAt;
+      const notificationId = "dynamic-task-hazards-" + task.id + "-" + (sentAt || "");
+      if (notificationsList.querySelector('[data-id="' + CSS.escape(notificationId) + '"]')) return;
+      const item = document.createElement("article");
+      item.className = "safety-notification-item is-unread";
+      item.dataset.id = notificationId;
+      item.dataset.dynamic = "true";
+      item.dataset.type = "review";
+      item.dataset.read = "false";
+      item.dataset.search = (task.title + " " + task.supervisorName + " task hazards recommendation").toLowerCase();
+      item.innerHTML =
+        '<div class="safety-notification-item__icon safety-notification-item__icon--warning">R</div>' +
+        '<div class="safety-notification-item__content">' +
+          '<div class="safety-notification-item__top"><div>' +
+            '<span class="safety-notification-item__category">Safety Review</span>' +
+            '<h2>Task hazards awaiting your recommendation</h2></div>' +
+            '<span class="safety-notification-item__time">' + escapeHTML(formatWhen(sentAt)) + '</span></div>' +
+          '<p>' + escapeHTML(task.title) + ' · ' + escapeHTML(task.site + ' · ' + task.area) + ' · Supervisor: ' + escapeHTML(task.supervisorName) + '</p>' +
+          '<div class="safety-notification-item__footer"><a href="../review-queue/">Open recommendations →</a>' +
+          '<button type="button" data-mark-read>Mark as read</button></div>' +
+        '</div>' +
+        '<span class="safety-notification-item__unread-dot" aria-label="Unread"></span>';
+      notificationsList.prepend(item);
+    });
+  }
+
   function getItems() {
     return Array.from(
       notificationsList.querySelectorAll(".safety-notification-item")
@@ -242,7 +255,7 @@
   }
 
   function getSavedReadIds() {
-    const stored = localStorage.getItem(readStorageKey);
+    const stored = storage.getItem(readStorageKey);
 
     if (!stored) {
       return [];
@@ -266,7 +279,7 @@
         return item.dataset.id;
       });
 
-    localStorage.setItem(
+    storage.setItem(
       readStorageKey,
       JSON.stringify(readIds)
     );
@@ -414,11 +427,19 @@
 
   searchInput.addEventListener("input", applyFilters);
 
-  createDynamicNotifications();
-  applySavedReadState();
-  bindReadButtons();
-  updateCounts();
-  applyFilters();
+  if (window.SafePermitAccountData && !window.SafePermitAccountData.samplesAllowed()) {
+    notificationsList.replaceChildren();
+  }
+  function refreshNotifications() {
+    notificationsList.querySelectorAll('[data-dynamic="true"]').forEach(item => item.remove());
+    createDynamicNotifications();
+    createTaskNotifications();
+    applySavedReadState(); bindReadButtons(); updateCounts(); applyFilters();
+  }
+  window.addEventListener("safepermit:permits-updated", refreshNotifications);
+  window.addEventListener("safepermit:assignments-updated", refreshNotifications);
+  window.addEventListener("storage", refreshNotifications);
+  refreshNotifications();
 
   /* Notifications Motion System */
   (function () {

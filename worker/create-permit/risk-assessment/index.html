@@ -3,19 +3,22 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"/>
+<link rel="stylesheet" href="../../../shared/css/page-loader.css?v=13.10.0" data-sp-loader-style>
+<script src="../../../shared/js/page-loader.js?v=13.10.0"></script>
 <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
 <meta content="SafePermit - Risk Assessment" name="description"/>
 <title data-i18n-text="worker.create_permit.risk_assessment.risk_assessment_safepermit">Risk Assessment | SafePermit</title>
-<script src="../../../shared/js/theme-init.js?v=13.6.0"></script>
+<script src="../../../shared/js/theme-init.js?v=13.10.0"></script>
 <script src="../../../shared/js/language-init.js"></script>
 <link href="../../../shared/css/shared.css" rel="stylesheet"/>
-<link href="risk-assessment.css" rel="stylesheet"/>
-<link href="../../../shared/css/theme.css" rel="stylesheet"/>
+<link href="risk-assessment.css?v=13.10.0" rel="stylesheet"/>
+<link href="../../../shared/css/theme.css?v=13.10.0" rel="stylesheet"/>
 <link href="../../../shared/css/i18n.css" rel="stylesheet"/>
-<link href="../../../shared/css/motion.css?v=13.6.0" rel="stylesheet"/>
-<link href="../../../shared/css/ai-entry.css" rel="stylesheet"/><link rel="stylesheet" href="../../../shared/css/refinement.css?v=13.9.4">
+<link href="../../../shared/css/motion.css?v=13.10.0" rel="stylesheet"/>
+<link href="../../../shared/css/ai-entry.css" rel="stylesheet"/><link rel="stylesheet" href="../../../shared/css/worker-cycle-ui.css?v=13.10.0">
+<link rel="stylesheet" href="../../../shared/css/refinement.css?v=13.9.4">
 </head>
-<body class="risk-body sp-refined">
+<body class="risk-body sp-refined sp-worker-cycle">
 <main class="risk-app">
 <div class="sp-container risk-shell">
 <aside class="risk-sidebar" id="workerSidebar">
@@ -108,6 +111,12 @@
                   ＋ Add Hazard
                 </button>
 </div>
+<div class="risk-entry-guide">
+<p data-i18n-text="worker.create_permit.risk_assessment.clarity.intro">For each hazard: describe what could cause harm, assess the risk before controls, list specific controls, then estimate the risk you expect while they are in place.</p>
+<details class="risk-rating-guide"><summary data-i18n-text="worker.create_permit.risk_assessment.clarity.rating_help">How do I choose likelihood and severity?</summary>
+<p data-i18n-text="worker.create_permit.risk_assessment.clarity.rating_help_body">Likelihood describes the chance of harm; severity describes its consequence. The short descriptions explain the labels generally. Your site’s approved matrix defines the actual ratings. If unsure, ask your supervisor. </p><p data-i18n-text="worker.create_permit.risk_assessment.clarity.policy">This prototype requires the after-control score to be lower than the before-control score and below 10. These checks do not approve work or verify that controls are in place.</p>
+</details></div>
+<p class="risk-worked-example" data-i18n-ignore id="riskWorkedExample"></p>
 <div class="hazard-list" id="hazardList"></div>
 <div class="hazard-empty" id="hazardEmpty">
 <div class="hazard-empty__icon">!</div>
@@ -234,7 +243,7 @@
 <div class="hazard-card__top">
 <div>
 <span class="hazard-card__number" data-i18n-text="worker.create_permit.risk_assessment.hazard">Hazard</span>
-<h3 data-i18n-text="worker.create_permit.risk_assessment.risk_item">Risk Item</h3>
+<h3 data-i18n-text="worker.create_permit.risk_assessment.risk_item">Describe and assess this hazard</h3>
 </div>
 <button aria-label="Remove hazard" class="hazard-remove" data-i18n-aria-label="worker.create_permit.risk_assessment.remove_hazard" data-i18n-text="worker.create_permit.risk_assessment.remove" type="button">
           Remove
@@ -242,13 +251,15 @@
 </div>
 <div class="hazard-fields">
 <div class="risk-field risk-field--full">
-<label data-i18n-text="worker.create_permit.risk_assessment.hazard_description">Hazard Description <span>*</span></label>
-<input aria-label="Hazard description" class="hazard-name" data-i18n-aria-label="worker.create_permit.risk_assessment.hazard_description_2" data-i18n-placeholder="worker.create_permit.risk_assessment.example_contact_live_electrical_parts" maxlength="120" placeholder="Example: Contact with live electrical parts" required="" type="text"/>
-<small class="risk-error"></small>
+<label data-i18n-text="worker.create_permit.risk_assessment.hazard_description">1. Hazard and possible harm <span>*</span></label>
+<input aria-label="Hazard and possible harm" class="hazard-name" data-i18n-aria-label="worker.create_permit.risk_assessment.hazard_description_2" data-i18n-placeholder="worker.create_permit.risk_assessment.example_contact_live_electrical_parts" maxlength="120" placeholder="Example: Contact with live electrical parts" required="" type="text"/>
+<p class="risk-field-help" data-i18n-text="worker.create_permit.risk_assessment.clarity.hazard_help">Name the source of harm and what could happen. “Electrical work” describes the task, not the hazard.</p>
+<small class="risk-error" aria-live="polite"></small>
 </div>
+<div class="risk-stage risk-field--full"><h4 data-i18n-text="worker.create_permit.risk_assessment.clarity.before_title">2. Before controls </h4><p class="risk-before-help" data-i18n-text="worker.create_permit.risk_assessment.clarity.before_help">Assess the same harmful event without the controls listed in step 3. </p></div>
 <div class="risk-field">
-<label data-i18n-text="worker.create_permit.risk_assessment.likelihood">Likelihood <span>*</span></label>
-<select aria-label="Initial likelihood" class="initial-likelihood" data-i18n-aria-label="worker.create_permit.risk_assessment.initial_likelihood" required="">
+<label data-i18n-text="worker.create_permit.risk_assessment.likelihood">How likely is harm? <span>*</span></label>
+<select aria-label="Likelihood before controls" class="initial-likelihood" data-i18n-aria-label="worker.create_permit.risk_assessment.initial_likelihood" required="">
 <option data-i18n-text="worker.create_permit.risk_assessment.select" value="">Select</option>
 <option data-i18n-text="worker.create_permit.risk_assessment.1_rare" value="1">1 - Rare</option>
 <option data-i18n-text="worker.create_permit.risk_assessment.2_unlikely" value="2">2 - Unlikely</option>
@@ -256,11 +267,12 @@
 <option data-i18n-text="worker.create_permit.risk_assessment.4_likely" value="4">4 - Likely</option>
 <option data-i18n-text="worker.create_permit.risk_assessment.5_almost_certain" value="5">5 - Almost Certain</option>
 </select>
-<small class="risk-error"></small>
+<p class="risk-field-help" data-i18n-text="worker.create_permit.risk_assessment.clarity.before_likelihood_help">How likely is the harmful event before these controls?</p>
+<small class="risk-error" aria-live="polite"></small>
 </div>
 <div class="risk-field">
-<label data-i18n-text="worker.create_permit.risk_assessment.severity">Severity <span>*</span></label>
-<select aria-label="Initial severity" class="initial-severity" data-i18n-aria-label="worker.create_permit.risk_assessment.initial_severity" required="">
+<label data-i18n-text="worker.create_permit.risk_assessment.severity">How serious could the harm be? <span>*</span></label>
+<select aria-label="Severity before controls" class="initial-severity" data-i18n-aria-label="worker.create_permit.risk_assessment.initial_severity" required="">
 <option data-i18n-text="worker.create_permit.risk_assessment.select" value="">Select</option>
 <option data-i18n-text="worker.create_permit.risk_assessment.1_minor" value="1">1 - Minor</option>
 <option data-i18n-text="worker.create_permit.risk_assessment.2_moderate" value="2">2 - Moderate</option>
@@ -268,21 +280,24 @@
 <option data-i18n-text="worker.create_permit.risk_assessment.4_major" value="4">4 - Major</option>
 <option data-i18n-text="worker.create_permit.risk_assessment.5_catastrophic" value="5">5 - Catastrophic</option>
 </select>
-<small class="risk-error"></small>
+<p class="risk-field-help" data-i18n-text="worker.create_permit.risk_assessment.clarity.before_severity_help">How serious could the harm be before these controls?</p>
+<small class="risk-error" aria-live="polite"></small>
 </div>
 <div aria-live="polite" class="risk-score-box risk-score-box--initial">
-<span data-i18n-text="worker.create_permit.risk_assessment.initial_risk">Initial Risk</span>
+<span data-i18n-text="worker.create_permit.risk_assessment.initial_risk">Before controls</span>
 <strong class="initial-score">—</strong>
 <small class="initial-level" data-i18n-text="worker.create_permit.risk_assessment.not_calculated">Not calculated</small>
 </div>
 <div class="risk-field risk-field--full">
-<label data-i18n-text="worker.create_permit.risk_assessment.control_measures">Control Measures <span>*</span></label>
-<textarea aria-label="Control measures" class="control-measures" data-i18n-aria-label="worker.create_permit.risk_assessment.control_measures_2" data-i18n-placeholder="worker.create_permit.risk_assessment.describe_controls_will_reduce_risk" maxlength="400" placeholder="Describe the controls that will reduce this risk..." required="" rows="4"></textarea>
-<small class="risk-error"></small>
+<label data-i18n-text="worker.create_permit.risk_assessment.control_measures">3. Control measures: action, responsible person and verification <span>*</span></label>
+<textarea aria-label="Specific control measures" class="control-measures" data-i18n-aria-label="worker.create_permit.risk_assessment.control_measures_2" data-i18n-placeholder="worker.create_permit.risk_assessment.clarity.controls_placeholder" maxlength="400" placeholder="Action: …; responsible person: …; how it is checked: …" required="" rows="4"></textarea>
+<p class="risk-field-help" data-i18n-text="worker.create_permit.risk_assessment.clarity.control_help">Describe a specific action, who is responsible and how it will be checked. “Be careful” alone is not a control plan.</p>
+<small class="risk-error" aria-live="polite"></small>
 </div>
+<div class="risk-stage risk-field--full"><h4 data-i18n-text="worker.create_permit.risk_assessment.clarity.after_title">4. Expected risk once your controls are in place </h4><p class="risk-after-help" data-i18n-text="worker.create_permit.risk_assessment.clarity.after_help">This is your estimate of the risk if the controls in step 3 are fully applied during the work, not a measured result. The supervisor and safety officer review it, and the checklist and isolation checks must pass before the permit can be activated. Severity may stay the same even when likelihood falls. </p></div>
 <div class="risk-field">
-<label data-i18n-text="worker.create_permit.risk_assessment.residual_likelihood">Residual Likelihood <span>*</span></label>
-<select aria-label="Residual likelihood" class="residual-likelihood" data-i18n-aria-label="worker.create_permit.risk_assessment.residual_likelihood_2" required="">
+<label data-i18n-text="worker.create_permit.risk_assessment.residual_likelihood">With these controls in place, how likely is harm? <span>*</span></label>
+<select aria-label="Likelihood after controls" class="residual-likelihood" data-i18n-aria-label="worker.create_permit.risk_assessment.residual_likelihood_2" required="">
 <option data-i18n-text="worker.create_permit.risk_assessment.select" value="">Select</option>
 <option data-i18n-text="worker.create_permit.risk_assessment.1_rare" value="1">1 - Rare</option>
 <option data-i18n-text="worker.create_permit.risk_assessment.2_unlikely" value="2">2 - Unlikely</option>
@@ -290,11 +305,12 @@
 <option data-i18n-text="worker.create_permit.risk_assessment.4_likely" value="4">4 - Likely</option>
 <option data-i18n-text="worker.create_permit.risk_assessment.5_almost_certain" value="5">5 - Almost Certain</option>
 </select>
-<small class="risk-error"></small>
+<p class="risk-field-help" data-i18n-text="worker.create_permit.risk_assessment.clarity.after_likelihood_help">With these controls in place, how likely is the harmful event?</p>
+<small class="risk-error" aria-live="polite"></small>
 </div>
 <div class="risk-field">
-<label data-i18n-text="worker.create_permit.risk_assessment.residual_severity">Residual Severity <span>*</span></label>
-<select aria-label="Residual severity" class="residual-severity" data-i18n-aria-label="worker.create_permit.risk_assessment.residual_severity_2" required="">
+<label data-i18n-text="worker.create_permit.risk_assessment.residual_severity">With these controls in place, how serious could the harm still be? <span>*</span></label>
+<select aria-label="Severity after controls" class="residual-severity" data-i18n-aria-label="worker.create_permit.risk_assessment.residual_severity_2" required="">
 <option data-i18n-text="worker.create_permit.risk_assessment.select" value="">Select</option>
 <option data-i18n-text="worker.create_permit.risk_assessment.1_minor" value="1">1 - Minor</option>
 <option data-i18n-text="worker.create_permit.risk_assessment.2_moderate" value="2">2 - Moderate</option>
@@ -302,33 +318,40 @@
 <option data-i18n-text="worker.create_permit.risk_assessment.4_major" value="4">4 - Major</option>
 <option data-i18n-text="worker.create_permit.risk_assessment.5_catastrophic" value="5">5 - Catastrophic</option>
 </select>
-<small class="risk-error"></small>
+<p class="risk-field-help" data-i18n-text="worker.create_permit.risk_assessment.clarity.after_severity_help">If the event still occurred, how serious would the harm be? Keep the same severity unless the controls actually change the possible harm. </p>
+<small class="risk-error" aria-live="polite"></small>
 </div>
 <div aria-live="polite" class="risk-score-box risk-score-box--residual">
-<span data-i18n-text="worker.create_permit.risk_assessment.residual_risk">Residual Risk</span>
+<span data-i18n-text="worker.create_permit.risk_assessment.residual_risk">Expected with controls</span>
 <strong class="residual-score">—</strong>
 <small class="residual-level" data-i18n-text="worker.create_permit.risk_assessment.not_calculated">Not calculated</small>
 </div>
 <div aria-live="polite" class="risk-control-impact risk-field--full" hidden="">
 <div class="risk-control-impact__top">
-<span data-i18n-text="worker.create_permit.risk_assessment.control_effectiveness">Control Effectiveness</span>
+<span data-i18n-text="worker.create_permit.risk_assessment.clarity.score_reduction">Score reduction</span>
 <strong class="risk-control-impact__value">0%</strong>
 </div>
-<div aria-hidden="true" class="risk-control-impact__track">
-<span class="risk-control-impact__fill"></span>
-</div>
+<p class="risk-field-help" data-i18n-text="worker.create_permit.risk_assessment.clarity.score_reduction_help">This compares the two scores only. It does not measure or verify real-world control effectiveness.</p>
+
 </div>
 </div>
 </article>
 </template>
-<script src="../../../shared/js/paths.js"></script>
-<script src="../../../shared/js/theme.js"></script>
+<script src="../../../shared/js/paths.js?v=13.10.0"></script>
+
+
+
+<script src="../../../shared/js/account-onboarding.js?v=13.10.0"></script>
+<script src="../../../shared/js/account-data.js?v=13.10.0"></script>
+<script src="../../../shared/js/work-assignments.js?v=13.10.0"></script>
+<script src="../../../shared/js/theme.js?v=13.10.0"></script>
 <script src="../../../shared/js/i18n.js"></script>
-<script src="../../../shared/js/data-adapter.js"></script>
-<script src="../../../shared/js/shared.js?v=13.6.0"></script>
-<script src="../../../shared/js/motion.js?v=13.6.0"></script>
+<script src="../../../shared/js/data-adapter.js?v=13.10.0"></script>
+<script src="../../../shared/js/worker-updates.js?v=13.10.0"></script>
+<script src="../../../shared/js/shared.js?v=13.10.0"></script>
+<script src="../../../shared/js/motion.js?v=13.10.0"></script>
 <script src="../../../shared/js/risk-engine.js"></script>
-<script src="../../../shared/js/wizard-save-state.js"></script>
-<script src="risk-assessment.js"></script>
+<script src="../../../shared/js/wizard-save-state.js?v=13.10.0"></script>
+<script src="risk-assessment.js?v=13.10.0"></script>
 <script src="../../../shared/js/ai-entry-nav.js"></script></body>
 </html>

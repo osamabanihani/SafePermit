@@ -23,7 +23,7 @@ The application is static HTML5/CSS3/vanilla JavaScript with role/feature folder
 | `shared/js/i18n.js`, `shared/locales/{en,ar}.json` | Local bilingual strings and RTL/LTR updates. |
 | `shared/js/cockpit/`, dashboard helpers | Read-only dashboard summaries from stored records, with no invented counts or approvals. |
 | `shared/js/ai-role-assistant.js` and Worker AI UI | Deterministic local advisory analysis. AI never approves, activates or authorizes work. |
-| `shared/js/http-repository.js` | Optional unconfigured transport factory; no backend is connected. |
+| `shared/js/http-repository.js` / `api-client.js` | HTTP transport and optional Phase 1 API bridge; static default remains demo mode. |
 
 `docs/API-CONTRACT-v10.json` is a proposal with generic/unfinished schema areas, not a deployed contract. The interactive viewer at `docs/architecture/` is documentation only. Navbar/footer templates are fetched from `shared/components/`; local fonts/vendor/assets must remain available without installing dependencies.
 
@@ -59,6 +59,8 @@ Reviewers may Approve, Return for Correction or Reject through the existing stag
 
 These are simulated frontend responsibilities, not authenticated permissions. Demo email/quick-role selection, path-derived role context, typed reviewer names and navigation visibility do not establish identity or deny direct URL access. A backend must authenticate the actor and enforce organization/site/assignment authorization for every resource and transition. Do not claim otherwise.
 
+One browser-side exception, added 2026-11-04: once an Admin account created through the Admin page is active and has set its own password, a signed-out visitor is sent to the sign-in page for every workspace route (`guardWorkspace`, reason `sign-in-required`). Before that, the account-free demo, the demo Admin that creates the first accounts and a demo role chosen on the sign-in page stay as they were. This only hides pages in this browser; it is not authorization.
+
 ### Risk, checklist and integrated blockers
 
 The existing demo risk scale is 1–25: Low 1–4, Medium 5–9, High 10–16, Critical 17–25. Approval requires complete hazard/control evidence and residual risk both **below 10 and lower than initial risk**. Never accept a missing score as a safe low risk or replace meaningful submitted assessments with a sample.
@@ -72,6 +74,20 @@ Admin activation rereads the canonical record and current expiry, requires Appro
 Stop-Work persists a linked stop case and canonical Stopped state, preserving prior stage/audit. Closing the stop case alone never resumes the permit. Resume requires closed stop cases, a rationale, an explicit pending request and an HSE reviewer/evidence decision with current blockers cleared. No decision is preselected. Rejection remains Stopped. Approval for formerly Active work returns to **Pending Safety Review**, never directly Active. Other stages follow the existing controlled-resume rules.
 
 Keep lifecycle, date validity, approval evidence and safety blockers separate. QR, AI, animations and green readiness messages do not constitute live work authorization.
+
+### Expiry, task hazards, final report and closure (2026-11-03)
+
+These rules are enforced in the browser only, like everything else here; a backend must enforce the same ones.
+
+**Start and expiry.** Activation is refused before the scheduled start, in the Admin page and again in `savePermit`. Approved, Active and Stopped records whose scheduled end has passed become **Expired** (`SafePermitData.expireOverdue`, run on page load, on focus and every minute; stored records only, never bundled samples; audit entry `PERMIT_EXPIRED` with `system: true`). Expired is terminal for work, frees the task for a new permit and is ignored by SIMOPS. A diagnostic key, `safepermit:expiry-sweep` set to `off`, holds an overdue record in its old state for tests; do not use it to hide a failure.
+
+**Planned hazards on a task.** Creating a task now requires hazards and controls (`SafePermitAssignments.cleanHazards`: named hazard, specific controls of 10+ characters, ratings 1-5, residual score below 10 and below the starting score). A task carries a `stage`: `awaiting-safety`, `recommended`, `returned` or `released`; a task without a stage is a legacy task and counts as released. The Safety Officer recommends or returns the hazards at creation (queue section on Pending safety reviews, `recommend`, `sendBack`); the supervisor fixes and `resend`s, or `release`s a recommended task. Workers see only released tasks. The worker's risk page receives the planned hazards as locked cards (`source: "baseline"`) and may only add hazards; `baselineMissing` blocks the checklist and submission if one is absent. A scope change after a recommendation sends the hazards back (`awaiting-safety`); after release the work type, site and area cannot change (create a new task).
+
+**LOTO.** A checklist answer `yes` on the LOTO item requires a recorded isolation from the Safety stage onward (not at the Supervisor stage, which comes first); the permit's `requiresLOTO` flag still works as before. Closing needs every linked isolation Closed or Resolved.
+
+**Final work report.** The worker files `completionReport` (work completed, whether each planned control worked, unplanned hazards, incident or near miss, site left safe) on an Active or Expired permit. A near miss or incident is added to the Safety incident register once. The assigned supervisor acknowledges it or returns it with a reason (`SafePermitCompletion`, `shared/js/completion-report.js`); a returned report is corrected and filed again, keeping `history`. The Admin closes a permit that came from a task only after acknowledgment, or through an explicit exception recorded as `closedWithoutReport` and in the audit trail. Closing always needs a note of 10+ characters. Permits without an `assignmentId` keep the older path.
+
+**Admin settings** are saved in the browser and affect only: the default and maximum length of new tasks, which Admin notifications appear and the expiry alert lead time, and the support contact in the account menu. Auto-expiry, decision confirmation, activation recheck and the closure note are fixed rules, shown as always on.
 
 ## Permit ID integrity
 
@@ -129,3 +145,21 @@ Before delivery, run the full suite after documentation changes, check local res
 Phase 5's independent audit found N01/P1 (51-worker Edit/Save/Back submission/activation bypass) and N02/P2 (stale success after a failed Risk/Checklist save). Phase 6 records their red-before/green-after regressions. Final delivery independently replays these original scenarios plus ID collision and the valid 50-worker lifecycle. Historical v24 claims are not a current acceptance verdict. Full original reports/evidence, removal manifests and fresh verification records are delivered in the separate historical archive/verification directory described in README.
 
 Manual screen-reader announcements, Firefox/Safari, physical devices, actual QR camera/printing and site-specific PTW/HSE procedure acceptance remain unexecuted unless separately documented. A stable frontend verdict is limited to the executed prototype scope and never implies production readiness or industrial safety certification.
+
+## Current frontend-only delivery
+
+### Worker/supervisor restructure, 2026-11-02
+
+Read docs/WORKER-SUPERVISOR-WORKFLOW-2026-11-02.ar.md. User confirmed multiple named workers per
+supervisor task, with a SEPARATE permit per worker. New account creation flows must use an assigned
+task; preserve the original four-step wizard, legacy correction histories and demo fixtures. Shared
+work-assignments.js owns the browser-local catalog and assignment scope. Do not restore sup-001 as
+an authenticated supervisor identity, fabricated account work lists, or incomplete final submissions.
+Risk/checklist evidence for new tasks is bound to their Basic Info fingerprint. Keep historical data;
+never bulk-clear storage to migrate. Approved is still separate from Active; worker stop is never resume.
+
+The backend/database package was archived outside the project on 2026-11-01 at the user's request.
+Do not restore server dependencies, runtime API scripts or database configuration without a new explicit request.
+Preserve the browser-local account, contact, permit and safety workflows and their existing storage keys.
+Dormant HTTP adapter/proposal fixtures predate the database and are not active runtime dependencies.
+See docs/FRONTEND-RESTORE-2026-11-01.ar.md for archive details and actual verification scope.

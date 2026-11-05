@@ -11,3 +11,6 @@ __pycache__/
 .pytest_cache/
 .DS_Store
 Thumbs.db
+
+# Optional tooling dependencies are not part of the frontend delivery.
+node_modules/

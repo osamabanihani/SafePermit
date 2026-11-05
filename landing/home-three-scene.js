@@ -98,25 +98,41 @@
   const dustVertex = `
     attribute float aSeed;
     varying float vSeed;
+    varying float vBeam;
+    varying float vNear;
     uniform float uTime;
     uniform float uPixelRatio;
+    uniform vec2 uField;
     void main() {
       vSeed = aSeed;
       vec3 point = position;
-      point.x += sin(uTime * 0.18 + aSeed * 21.0) * 4.0;
-      point.y += cos(uTime * 0.12 + aSeed * 17.0) * 3.0;
-      gl_Position = projectionMatrix * modelViewMatrix * vec4(point, 1.0);
-      gl_PointSize = (1.2 + aSeed * 2.4) * uPixelRatio;
+      // Warm air carries the motes slowly upward; each one wraps back in below the frame.
+      float rise = uTime * (2.5 + aSeed * 6.5);
+      point.y = mod(point.y + uField.y * 0.5 + rise, uField.y) - uField.y * 0.5;
+      // Turbulence: three incommensurate octaves, so no mote ever retraces a loop.
+      point.x += sin(uTime * 0.21 + aSeed * 21.0) * 6.0 + sin(uTime * 0.53 + aSeed * 47.0) * 2.2 + sin(uTime * 1.31 + aSeed * 93.0) * 0.7;
+      point.y += cos(uTime * 0.17 + aSeed * 17.0) * 3.5 + cos(uTime * 0.71 + aSeed * 61.0) * 1.2;
+      vec4 clip = projectionMatrix * modelViewMatrix * vec4(point, 1.0);
+      gl_Position = clip;
+      vec2 screen = clip.xy / clip.w * 0.5 + 0.5;
+      // The same shaft as the haze layer: motes glint as they drift through it (forward scattering).
+      vBeam = exp(-pow((screen.x - (0.75 - screen.y * 0.16)) * 4.8, 2.0)) * smoothstep(0.08, 0.90, screen.y);
+      // Motes closest to the lens sit outside the focal plane: larger, softer, fainter.
+      vNear = smoothstep(18.0, 44.0, position.z);
+      gl_PointSize = (1.1 + aSeed * 2.2 + vNear * 5.0) * uPixelRatio;
     }
   `;
   const dustFragment = `
     varying float vSeed;
+    varying float vBeam;
+    varying float vNear;
     ${colorFunctions}
     void main() {
       vec2 point = gl_PointCoord - vec2(0.5);
-      float softness = exp(-dot(point, point) * 18.0);
-      float opacity = softness * (0.016 + lamp() * 0.055) * (0.4 + vSeed * 0.6);
-      gl_FragColor = vec4(vec3(0.72, 0.66, 0.51), opacity);
+      float softness = exp(-dot(point, point) * mix(18.0, 5.5, vNear));
+      float scatter = 0.012 + vBeam * 0.085 + lamp() * 0.055;
+      float opacity = softness * scatter * (0.35 + vSeed * 0.65) * mix(1.0, 0.5, vNear);
+      gl_FragColor = vec4(vec3(0.78, 0.70, 0.54), opacity);
       #include <colorspace_fragment>
     }
   `;
@@ -181,7 +197,7 @@
       resources.push(wordMaterial);
       const word = new THREE.Mesh(geometry, wordMaterial);
       const dustGeometry = new THREE.BufferGeometry();
-      const dustMaterial = material(dustFragment, { uTime: { value: 0 }, uPixelRatio: { value: 1 } }, true, dustVertex);
+      const dustMaterial = material(dustFragment, { uTime: { value: 0 }, uPixelRatio: { value: 1 }, uField: { value: new THREE.Vector2(1, 1) } }, true, dustVertex);
       const dust = new THREE.Points(dustGeometry, dustMaterial);
       resources.push(dustGeometry);
       hall.renderOrder = 0; haze.renderOrder = 1; word.renderOrder = 2;
@@ -229,8 +245,8 @@
         const positions = [], seeds = [];
         let seed = 1937;
         const random = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-        for (let index = 0; index < 72; index++) {
-          positions.push((random() - 0.5) * width, (random() - 0.5) * height, random() * 70 - 30);
+        for (let index = 0; index < 140; index++) {
+          positions.push((random() - 0.5) * width, (random() - 0.5) * height, random() * 74 - 30);
           seeds.push(random());
         }
         [["position", positions, 3], ["aSeed", seeds, 1]].forEach(([name, values, size]) => {
@@ -239,7 +255,10 @@
           else dustGeometry.setAttribute(name, new THREE.Float32BufferAttribute(values, size));
         });
         dustGeometry.computeBoundingSphere();
+        // Rising motes wrap inside the frame, so the volume is never culled by a stale bound.
+        dustGeometry.boundingSphere.radius = Math.hypot(width, height);
         dustMaterial.uniforms.uPixelRatio.value = pixelRatio;
+        dustMaterial.uniforms.uField.value.set(width, height);
       }
 
       function render(state) {
@@ -250,7 +269,8 @@
           const tail = Math.min(1, remaining / (lifetime * 0.28));
           shared.uRevealStrength.value = tail * tail * (3 - 2 * tail);
           shared.uLamp.value = shared.uRevealStrength.value * 0.72;
-          if (point) shared.uPointer.value.set(point.x / width, 1 - point.y / height);
+          if (Number.isFinite(motion.lampX)) shared.uPointer.value.set(motion.lampX, 1 - motion.lampY);
+          else if (point) shared.uPointer.value.set(point.x / width, 1 - point.y / height);
           maskTexture.needsUpdate = true;
           const box = backgroundBox;
           place(hall, {
@@ -263,9 +283,12 @@
           place(shadow, { x: engineerBox.x + engineerBox.width * 0.05 + motion.personX,
             y: height * 0.80, width: engineerBox.width, height: height * 0.30 }, -1);
           place(person, { ...engineerBox, x: engineerBox.x + motion.personX, y: engineerBox.y + motion.personY }, 8);
-          camera.position.x = motion.personX * 0.32;
-          camera.position.y = -motion.personY * 0.08;
+          // A hand-held camera never sits perfectly still: a slow, sub-2px drift and a trace of roll.
+          const t = timestamp / 1000, breathe = motion.ambient ? 1 : 0;
+          camera.position.x = motion.personX * 0.32 + breathe * (Math.sin(t * 0.31) * 1.6 + Math.sin(t * 0.77 + 1.7) * 0.6);
+          camera.position.y = -motion.personY * 0.08 + breathe * (Math.cos(t * 0.27 + 0.4) * 1.1 + Math.sin(t * 0.63 + 2.1) * 0.5);
           camera.lookAt(0, 0, 0);
+          if (breathe) camera.rotateZ(Math.sin(t * 0.23 + 0.9) * 0.0011);
           dustMaterial.uniforms.uTime.value = timestamp / 1000;
           renderer.render(scene, camera);
           if (failed) { stage.classList.remove("sc-three-ready"); return false; }

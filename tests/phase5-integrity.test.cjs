@@ -5,7 +5,7 @@ function environment(store=new Map(),locks){
  const ctx={console,Date,Math:Object.create(Math),JSON,Promise,Map,Set,navigator:{locks},CustomEvent:class{},dispatchEvent(){},localStorage:{getItem:k=>store.has(k)?store.get(k):null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)}};
  ctx.window=ctx;vm.createContext(ctx);vm.runInContext(source,ctx);return{ctx,store,repo:ctx.SafePermitData.repository};
 }
-const fresh=(id)=>({...(id?{id}:{}),status:'Pending Supervisor Review',basicInfo:require('./qa-evidence-fixtures.cjs').basicInfo({workTitle:'New unrelated scope'}),supervisorDecision:null,safetyDecision:null,adminDecision:null,safetyChecklist:{confirmed:true,answers:[]}});
+const fresh=(id)=>({...(id?{id}:{}),status:'Pending Supervisor Review',basicInfo:require('./qa-evidence-fixtures.cjs').basicInfo({workTitle:'New unrelated scope'}),supervisorDecision:null,safetyDecision:null,adminDecision:null,...require('./qa-evidence-fixtures.cjs').safety(id||'QA-FIXTURE')});
 for(const key of ['safePermitSubmittedPermits','safePermitSubmittedPermit','safePermitPermits'])for(const status of ['Stopped','Active','Approved','Expired','Closed'])test('F01 create-only rejects '+key+' '+status+' without modifying any bytes',async()=>{
  const e=environment(),old={id:'PTW-8896',status,basicInfo:{workTitle:'Original'},supervisorDecision:{reviewer:'Original'},auditTrail:[{type:'STOP'}],requiresLOTO:true};
  e.store.set(key,JSON.stringify(key==='safePermitSubmittedPermit'?old:[old]));e.store.set('safepermit:safety-suite:v1:stopworks',JSON.stringify([{id:'STOP-1',permitId:old.id,status:'Stopped'}]));const before=[...e.store];

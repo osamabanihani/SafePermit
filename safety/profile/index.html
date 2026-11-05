@@ -3,14 +3,16 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"/>
+<link rel="stylesheet" href="../../shared/css/page-loader.css?v=13.10.0" data-sp-loader-style>
+<script src="../../shared/js/page-loader.js?v=13.10.0"></script>
 <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
 <meta content="SafePermit - Safety Officer Profile" name="description"/>
 <title data-i18n-text="safety.profile.safety_profile_safepermit">Safety Profile | SafePermit</title>
-<script src="../../shared/js/theme-init.js?v=13.6.0"></script>
+<script src="../../shared/js/theme-init.js?v=13.10.0"></script>
 <script src="../../shared/js/language-init.js"></script>
 <link href="../../shared/css/shared.css" rel="stylesheet"/>
 <link href="profile.css" rel="stylesheet"/>
-<link href="../../shared/css/theme.css" rel="stylesheet"/>
+<link href="../../shared/css/theme.css?v=13.10.0" rel="stylesheet"/>
 <link href="../../shared/css/i18n.css" rel="stylesheet"/>
 <link href="../../shared/css/ai-entry.css" rel="stylesheet"/><link rel="stylesheet" href="../../shared/css/refinement.css?v=13.9.4">
 </head>
@@ -151,8 +153,9 @@
 <form id="profileForm" novalidate="">
 <div class="profile-fields">
 <div class="profile-field">
-<label data-i18n-text="safety.profile.email_address" for="email">Email Address</label>
-<input disabled="" id="email" maxlength="100" required="" type="email" value="sarah.nasser@safepermit.com"/>
+<label data-i18n-text="account.email.signin_label" for="email">Sign-in email</label>
+<input disabled="" aria-describedby="profileEmailHelp" id="email" maxlength="254" required="" type="email" value="sarah.nasser@safepermit.com"/>
+<p class="sp-email-help" id="profileEmailHelp"><a href="#email-settings" data-i18n-text="account.email.change_link">Change your sign-in email</a></p>
 <small class="profile-field__error" id="emailError"></small>
 </div>
 <div class="profile-field">
@@ -236,11 +239,17 @@
 <div class="profile-overlay" id="safetyOverlay"></div>
 </main>
 <div id="shared-footer"></div>
-<script src="../../shared/js/paths.js"></script>
-<script src="../../shared/js/theme.js"></script>
+<script src="../../shared/js/paths.js?v=13.10.0"></script>
+
+
+
+<script src="../../shared/js/account-onboarding.js?v=13.10.0"></script>
+<script src="../../shared/js/account-data.js?v=13.10.0"></script>
+<script src="../../shared/js/work-assignments.js?v=13.10.0"></script>
+<script src="../../shared/js/theme.js?v=13.10.0"></script>
 <script src="../../shared/js/i18n.js"></script>
-<script src="../../shared/js/data-adapter.js"></script>
-<script src="../../shared/js/shared.js?v=13.6.0"></script>
-<script src="profile.js"></script>
+<script src="../../shared/js/data-adapter.js?v=13.10.0"></script>
+<script src="../../shared/js/shared.js?v=13.10.0"></script>
+<script src="profile.js?v=13.10.0"></script>
 <script src="../../shared/js/ai-entry-nav.js"></script></body>
 </html>

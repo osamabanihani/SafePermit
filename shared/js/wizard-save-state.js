@@ -9,6 +9,10 @@
       failed:['Draft not saved. Your edits remain. Check browser storage and retry Save Draft.', 'لم تُحفظ المسودة. بقيت تعديلاتك. تحقق من تخزين المتصفح وأعد محاولة حفظ المسودة.']
     };
     let baseline = JSON.stringify(read()), state = 'unsaved', timer, version = 0, leaving = false;
+    const storage=root.SafePermitAccountData?.storage || root.localStorage;
+    const context=()=>JSON.stringify(root.SafePermitAssignments?.evidenceContext()||{});
+    let expectedRaw, openedContext;
+    try{expectedRaw=storage.getItem(key);openedContext=context();}catch(_){}
     function render() {
       message.dataset.saveState = state;
       message.className = className + (state === 'saved' ? ' is-success' : state === 'failed' ? ' is-error' : '');
@@ -28,9 +32,14 @@
     function save() {
       cancel();state='saving';render();
       try {
+        // A tab opened for task A must never stamp its answers onto task B after a switch.
+        const currentContext=context();
+        if(openedContext!==undefined&&currentContext!==openedContext)throw Error('Task context changed');
+        if(expectedRaw!==undefined&&storage.getItem(key)!==expectedRaw)throw Error('Draft changed in another tab');
         const raw = JSON.stringify(read());
-        root.localStorage.setItem(key, raw);
-        if (root.localStorage.getItem(key) !== raw) throw Error('Persistence could not be confirmed');
+        storage.setItem(key, raw);
+        if (storage.getItem(key) !== raw) throw Error('Persistence could not be confirmed');
+        expectedRaw=raw;openedContext=currentContext;
         baseline = raw; state='saved'; render(); return true;
       } catch (_) {state='failed';render();return false;}
     }
@@ -49,7 +58,7 @@
         timer = root.setTimeout(() => {
           if (run !== version) return;
           try {
-            if (snapshot !== JSON.stringify(read()) || root.localStorage.getItem(key) !== snapshot) {dirty();return;}
+            if (snapshot !== JSON.stringify(read()) || (root.SafePermitAccountData?.storage || root.localStorage).getItem(key) !== snapshot) {dirty();return;}
             leaving=true;root.location.href=url;
           } catch (_) {cancel();state='failed';render();}
         }, delay);

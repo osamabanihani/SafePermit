@@ -1,7 +1,32 @@
 (function(){const seed=[{id:1,type:'approval',title:'Permit ready for final approval',text:'PTW-1047 passed Safety Review and is waiting for Admin decision.',time:'10 min ago',read:false},{id:2,type:'lifecycle',title:'Approved permit requires recheck',text:'PTW-1042 is recorded as Approved; expiry and safety clearance must be rechecked before activation.',time:'34 min ago',read:false},{id:3,type:'lifecycle',title:'Review permit expiration',text:'PTW-1039 has a stored Active demo status; check expiry before any work decision.',time:'1 hr ago',read:false},{id:4,type:'approval',title:'Permit returned for correction',text:'PTW-1034 was returned by Safety Officer with a corrective comment.',time:'3 hrs ago',read:true}];
+const localStorage=window.SafePermitAccountData?.storage || window.localStorage;
+const actor=window.SafePermitAccounts?.sessionAccount();
 let items;
 try { items=JSON.parse(localStorage.getItem('safePermitAdminNotifications')||'null'); } catch (_) {}
-if(!Array.isArray(items)) items=seed;
+if(!Array.isArray(items)) items=actor?[]:seed;
+const label=(en,ar)=>document.documentElement?.lang==='ar'?ar:en;
+const when=v=>Number.isFinite(Date.parse(v))?new Date(v).toLocaleString():'';
+// What the Admin chose in Settings (kept in this browser): which events appear, and how long before an end to warn.
+let notify={};try{notify=JSON.parse(window.localStorage.getItem('safePermitAdminSettings')||'null')?.notifications||{};}catch(_){}
+const kindOf=p=>({'Pending Admin Approval':'reviewAssignment',Approved:'finalApproval',Expired:'permitExpiry','Returned for Correction':'returnedRejected',Rejected:'returnedRejected'}[p.status]||'');
+if(actor){
+ const previous=items;
+ items=window.SafePermitData.readKnownPermits().filter(p=>['Pending Admin Approval','Approved','Active','Stopped','Expired','Returned for Correction','Rejected'].includes(p.status)).map(p=>({
+  id:p.id+':'+(p.revision||1)+':'+p.status+':'+(p.updatedAt||p.submittedAt||'legacy'),kind:kindOf(p),
+  type:p.status==='Pending Admin Approval'?'approval':'lifecycle',
+  // The worker asked to close an Active permit: that is the next thing the admin has to do for it.
+  title:p.status==='Active'&&p.completionReport?.status==='Acknowledged'?label('Final report acknowledged — ready to close','التقرير النهائي مؤكَّد — جاهز للإغلاق'):p.status==='Active'&&p.closureRequest?label('Closure requested','طلب إغلاق'):({'Pending Admin Approval':label('Ready for final approval','جاهز للاعتماد النهائي'),Approved:label('Approved — ready to activate','معتمد — جاهز للتفعيل'),Active:label('Active','فعّال'),Stopped:label('Work stopped','تم إيقاف العمل'),Expired:label('Permit expired','انتهى التصريح'),'Returned for Correction':label('Returned for correction','أُعيد للتصحيح'),Rejected:label('Rejected','مرفوض')}[p.status]||p.status),
+  text:p.id+' · '+(p.basicInfo?.workTitle||p.workTitle||'')+(p.status==='Active'&&p.closureRequest?.note?' · '+p.closureRequest.note:''),time:when(p.status==='Active'&&p.closureRequest?.requestedAt||p.updatedAt||p.resubmittedAt||p.submittedAt),read:false
+ })).map(n=>({...n,read:previous.some(old=>old.id===n.id&&old.read===true)})).filter(n=>!n.kind||notify[n.kind]!==false);
+ // A live permit close to its end: the warning lead time is the Admin's setting (30 minutes unless saved otherwise).
+ const lead=Number(notify.expiryAlertMinutes)>0?Number(notify.expiryAlertMinutes):30;
+ if(notify.permitExpiry!==false)window.SafePermitData.readKnownPermits().filter(p=>p.status==='Active'&&p.basicInfo?.endDate&&p.basicInfo?.endTime).forEach(p=>{
+  const end=Date.parse(p.basicInfo.endDate+'T'+p.basicInfo.endTime),left=(end-Date.now())/60000;
+  if(!(left>0&&left<=lead))return;
+  const id=p.id+':expiring:'+p.basicInfo.endDate+'T'+p.basicInfo.endTime;
+  items.unshift({id,kind:'permitExpiry',type:'lifecycle',title:label('Ends in '+Math.ceil(left)+' minutes','ينتهي خلال '+Math.ceil(left)+' دقيقة'),text:p.id+' · '+(p.basicInfo.workTitle||p.workTitle||''),time:when(new Date(end).toISOString()),read:previous.some(old=>old.id===id&&old.read===true)});
+ });
+}
 const list=document.getElementById('notificationList'),filter=document.getElementById('notificationFilter'),feedback=document.getElementById('notificationFeedback');
 const pick=(en,ar)=>document.documentElement?.lang==='ar'?ar:en;
 function escapeHTML(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}

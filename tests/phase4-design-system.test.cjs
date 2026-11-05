@@ -29,7 +29,7 @@ test('Phase 4: browser design, focus, motion and populated-component checks',{ti
  const b=await launch(root);
  try{
   await b.goto('/auth/login/');
-  const p={id:'PTW-8804',status:'Approved',basicInfo:{...require('./qa-evidence-fixtures.cjs').basicInfo(),workTitle:'Verified panel inspection',site:'Plant QA',area:'Unit QA',endDate:'2099-10-20',endTime:'12:00'},...safety('PTW-8804'),supervisorDecision:decision('PTW-8804','supervisor'),safetyDecision:decision('PTW-8804','safety'),adminDecision:decision('PTW-8804','admin')};
+  const p={id:'PTW-8804',status:'Approved',basicInfo:{...require('./qa-evidence-fixtures.cjs').basicInfo(),startDate:'2020-01-01',workTitle:'Verified panel inspection',site:'Plant QA',area:'Unit QA',endDate:'2099-10-20',endTime:'12:00'},...safety('PTW-8804'),supervisorDecision:decision('PTW-8804','supervisor'),safetyDecision:decision('PTW-8804','safety'),adminDecision:decision('PTW-8804','admin')};
   async function prefs(lang,theme,width){await b.eval(({lang,theme,p})=>{localStorage.clear();localStorage.setItem('safePermitLanguage',lang);localStorage.setItem('safePermitTheme',theme);localStorage.setItem('safePermitSubmittedPermits',JSON.stringify([p]));},{lang,theme,p});await b.command('Emulation.setDeviceMetricsOverride',{width,height:1000,deviceScaleFactor:1,mobile:width<600});}
   await t.test('brand fills stay intact and new semantic/focus foregrounds meet 4.5:1 across themes',async()=>{
    for(const theme of ['light','dark']){await prefs('en',theme,1440);await b.goto('/worker/dashboard/');
@@ -82,9 +82,9 @@ test('Phase 4: browser design, focus, motion and populated-component checks',{ti
   });
   await t.test('landing copy, paper-section contrast, controls and live journey remain readable at three widths',async()=>{
    for(const width of [1440,1024,768,390]){await prefs('en','light',width);await b.goto('/');
-    const state=await b.eval(()=>{const intro=getComputedStyle(document.querySelector('.sc-hero-description')),accent=getComputedStyle(document.querySelector('.sx-intel .sc-accent'));return {intro:parseFloat(intro.fontSize),accent:accent.color,bg:getComputedStyle(document.querySelector('.sx-intel')).backgroundColor,overflow:Math.max(0,document.documentElement.scrollWidth-document.documentElement.clientWidth),range:document.querySelector('.sx-range').getBoundingClientRect().height};});
-    assert.ok(state.intro>=16);assert.ok(ratio(rgb(state.accent),rgb(state.bg))>=4.5);assert.equal(state.overflow,0);assert.ok(state.range>=44);
-    assert.equal(await b.eval(()=>[...document.querySelectorAll('[data-sx-status-name]')].filter(e=>e.getBoundingClientRect().height>0).length),6,'every status name remains visible on mobile');
+    const state=await b.eval(()=>{const intro=getComputedStyle(document.querySelector('.sc-hero-description')),accent=getComputedStyle(document.querySelector('.sxj .sc-accent'));return {intro:parseFloat(intro.fontSize),accent:accent.color,bg:getComputedStyle(document.querySelector('.sxj')).backgroundColor,overflow:Math.max(0,document.documentElement.scrollWidth-document.documentElement.clientWidth),control:document.querySelector('[data-sx-role]').getBoundingClientRect().height};});
+    assert.ok(state.intro>=16);assert.ok(ratio(rgb(state.accent),rgb(state.bg))>=4.5);assert.equal(state.overflow,0);assert.ok(state.control>=44);
+    assert.equal(await b.eval(()=>document.getElementById('permit-record')),null,'redundant inspector removed');
     await b.eval(()=>document.querySelector('[data-sx-role="1"]').click());
     assert.equal(await b.eval(()=>document.querySelector('[data-sx-role="1"]').getAttribute('aria-selected')),'true');
     assert.match(await b.eval(()=>document.getElementById('sxRolePanel').textContent),/Supervisor/);

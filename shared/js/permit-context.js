@@ -83,14 +83,16 @@
   }
   function resetFilters() {
     updating = true;
+    const workerStatus=route==='worker/permits/'?new URLSearchParams(location.search).get('status'):null;
     controls.forEach(({element,initial}) => {
       element.value = initial;
       element.dispatchEvent(new Event(element.tagName === "SELECT" ? "change" : "input", { bubbles: true }));
     });
-    document.querySelector('[data-status-filter="all"]')?.click();
+    if(!workerStatus)document.querySelector('[data-status-filter="all"]')?.click();
     document.querySelector('[data-risk-filter="all"]')?.click();
     const url = new URL(location.href);
     ["q","risk","status","sort","start","site","decision","checklist"].forEach(key => url.searchParams.delete(key));
+    if(workerStatus)url.searchParams.set("status",workerStatus);
     history.replaceState(history.state, "", url);
     root.dispatchEvent(new CustomEvent("safepermit:viewchange"));
     updating = false;
@@ -129,12 +131,19 @@
       filtered: text("No permits match these filters. Clear filters to see available records.", "لا تطابق أي تصاريح هذه المرشحات. امسح المرشحات لعرض السجلات المتاحة."),
       ready: text(count + " matching permit records. Browser demo data only.", count + " من سجلات التصاريح المطابقة. بيانات تجريبية في هذا المتصفح فقط.")
     };
+    if(route==='worker/permits/'&&state==='filtered'&&!new URLSearchParams(location.search).has('q')&&!new URLSearchParams(location.search).has('risk')){
+      const view=source.dataset.workerView;
+      const empty={ready:text('No approved permits awaiting activation.','لا توجد تصاريح معتمدة بانتظار التفعيل.'),rejected:text('No rejected permits for your account.','لا توجد تصاريح مرفوضة لحسابك.'),active:text('No active work. Permits under review or approved but not activated do not appear here.','لا يوجد عمل نشط. الطلبات قيد المراجعة أو المعتمدة دون تفعيل لا تظهر هنا.'),
+        stopped:text('No stopped permits for your account.','لا توجد تصاريح موقوفة لحسابك.'),returned:text('No permits awaiting your correction.','لا توجد تصاريح تنتظر تصحيحك.'),draft:text('No saved drafts. Start from an assigned task.','لا توجد مسودات محفوظة. ابدأ من مهمة مكلّف بها.')};
+      if(empty[view])labels[state]=empty[view];
+    }
     setText(message, labels[state]);
     setText(clear, text("Clear filters", "مسح المرشحات"));
     setText(retry, text("Retry", "إعادة المحاولة"));
     retry.hidden = state !== "error";
     const params = new URLSearchParams(location.search);
     clear.disabled = !["q","risk","status","sort","start","site","decision","checklist"].some(key => params.has(key));
+    if(route==='worker/permits/')clear.disabled=!["q","risk","sort"].some(key=>params.has(key));
     const targets = [table?.closest("table"), cards,
       document.querySelector('#permitCards,#queueMobileList,#pendingMobileList,#historyMobileList,#activeMobileList')].filter(Boolean);
     targets.forEach(target => {

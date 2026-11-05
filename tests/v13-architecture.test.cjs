@@ -36,7 +36,7 @@ test('D6: safety controls are only in the Safety Officer sidebar',()=>{
   assert.ok(!read(role+'/dashboard/index.html').includes('position:fixed;bottom:18px'),role+' dashboard still has the floating Command Center link');
 });
 test('every role page is reachable from its sidebar or from a permit row',()=>{
- const contextual=new Set(['supervisor/permit-details/index.html','safety/permit-details/index.html','worker/permit-details/index.html','supervisor/review-permit/index.html','safety/review-permit/index.html','admin/review-permit/index.html','worker/create-permit/risk-assessment/index.html','worker/create-permit/safety-checklist/index.html','worker/create-permit/review-submit/index.html']);
+ const contextual=new Set(['safety/risk-overview/index.html' /* linked from the Pending safety reviews page, not the sidebar */,'supervisor/permit-details/index.html','safety/permit-details/index.html','worker/permit-details/index.html','supervisor/review-permit/index.html','safety/review-permit/index.html','admin/review-permit/index.html','worker/create-permit/basic-info/index.html','worker/create-permit/risk-assessment/index.html','worker/create-permit/safety-checklist/index.html','worker/create-permit/review-submit/index.html']);
  const linked=new Set(Object.values(nav.roles).flatMap(c=>c.items.map(i=>routeFile(i.route))));
  const redirects=new Set(['admin/resume-permit/index.html']);
  for(const f of files.filter(f=>/^(worker|supervisor|safety|admin)\/.+\/index\.html$/.test(f))){
@@ -76,7 +76,7 @@ test('Arabic parity for all English runtime strings',()=>{
 test('Worker My Permits groups Stopped permits separately (not as Pending)',()=>{
  const src=read('worker/permits/permits.js');const fn=src.match(/function statusGroup\(status\)\{[^}]*\}/)[0];
  const statusGroup=vm.runInNewContext(fn+';statusGroup;');
- assert.equal(statusGroup('Stopped'),'stopped');assert.equal(statusGroup('Pending Safety Review'),'pending');assert.equal(statusGroup('Active'),'approved');
+ assert.equal(statusGroup('Stopped'),'stopped');assert.equal(statusGroup('Rejected'),'rejected');assert.equal(statusGroup('Pending Safety Review'),'pending');assert.equal(statusGroup('Active'),'approved');
 });
 test('active item: query-specific links win over the plain page link',()=>{
  const link=(href,extra={})=>{const u=new URL(href,'http://x/');return {pathname:u.pathname,search:u.search,hash:u.hash,dataset:extra};};

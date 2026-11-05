@@ -75,6 +75,10 @@
       c = mix(c, blueprint, uTech);
       c *= uExposure;
       c = c / (1.0+c*.18);
+      // Filmic shoulder: linear (unchanged colour) below .8, then highlights roll off smoothly
+      // like a camera sensor instead of clipping to a flat patch.
+      vec3 over = max(c - vec3(.8), vec3(0.0));
+      c = min(c, vec3(.8)) + .2 * (vec3(1.0) - exp(-over / .2));
       gl_FragColor = vec4(pow(clamp(c,0.0,1.0),vec3(1.0/2.2)),1.0);
     }`;
 

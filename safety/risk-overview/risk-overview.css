@@ -779,3 +779,5 @@
     padding-block: 12px;
   }
 }
+
+.risk-back-link{display:inline-block;margin-bottom:10px;font-size:.875rem;font-weight:600;color:var(--sp-link,var(--color-accent))}

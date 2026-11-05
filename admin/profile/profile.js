@@ -28,7 +28,7 @@
   const sidebarAvatarImage = document.getElementById("sidebarAvatarImage");
   const sidebarAvatarText = document.getElementById("sidebarAvatarText");
 
-  const storageKey = "safePermitAdminProfile";
+  const storageKey = window.SafePermitAccounts ? window.SafePermitAccounts.profileKey("admin") : "safePermitAdminProfile";
 
   let editMode = false;
 
@@ -115,6 +115,7 @@
 
     fullName.disabled = !enabled;
     email.disabled = !enabled;
+    if (window.SafePermitAccounts?.sessionAccount()) { email.disabled = false; email.readOnly = true; }
     phone.disabled = !enabled;
     changePhotoButton.disabled = !enabled;
 
@@ -207,7 +208,7 @@
         if (adminSidebarName) adminSidebarName.textContent = data.fullName;
       }
 
-      if (data.email) {
+      if (data.email && !window.SafePermitAccounts?.sessionAccount()) {
         email.value = data.email;
       }
 
@@ -380,6 +381,7 @@
 
       message.textContent =
         "Profile updated successfully.";
+      document.dispatchEvent(new CustomEvent("safepermit:profilechange"));
     }
   );
 
@@ -400,4 +402,16 @@
   );
 
   loadProfile();
+  function syncSignInEmail() {
+    let account;
+    try { account = window.SafePermitAccounts?.sessionAccount(); } catch (_) { return; }
+    if (!account) return;
+    email.value = account.email; email.readOnly = true;
+    originalState.email = account.email;
+    const display = document.getElementById('profileDisplayEmail');
+    if (display) display.textContent = account.email;
+  }
+  form.addEventListener('submit', syncSignInEmail, true);
+  document.addEventListener('safepermit:accountemailchange', syncSignInEmail);
+  syncSignInEmail();
 })();

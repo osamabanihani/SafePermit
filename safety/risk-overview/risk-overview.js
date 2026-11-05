@@ -71,24 +71,7 @@
   }
 
   function readSubmittedPermits() {
-    let permits = [];
-
-    try {
-      const stored = JSON.parse(localStorage.getItem("safePermitSubmittedPermits") || "[]");
-      if (Array.isArray(stored)) permits = stored.filter(Boolean);
-    } catch (error) {
-      permits = [];
-    }
-
-    try {
-      const latest = JSON.parse(localStorage.getItem("safePermitSubmittedPermit") || "null");
-      if (latest && latest.id && !permits.some(function (item) { return item.id === latest.id; })) {
-        permits.unshift(latest);
-      }
-    } catch (error) {
-    }
-
-    return permits;
+    return window.SafePermitData.readKnownPermits();
   }
 
   function addPermitCard(permit) {
@@ -114,7 +97,7 @@
     if (residualRisk.className !== "critical" && residualRisk.className !== "high") return;
 
     const basic = permit.basicInfo || {};
-    const worker = basic.workerName || "Omar Worker";
+    const worker = basic.workerName || permit.workerName || "—";
     const site = titleCase(basic.site) || "Site";
     const area = titleCase(basic.area) || "Area";
     const permitType = titleCase(basic.permitType) || "Permit";
@@ -123,10 +106,11 @@
       ? permit.safetyChecklist.answers
       : [];
 
+    // Same rule as the review queue: a missing or incomplete checklist is never shown as Ready.
     const checklistAttention = checklistAnswers.some(function (item) {
       return String(item.answer || "").toLowerCase() === "no" ||
         (item.required && !item.answer);
-    });
+    }) || !window.SafePermitData.hasCompleteChecklist(permit);
 
     const controls = hazards
       .map(function (hazard) { return hazard.controls; })
@@ -135,6 +119,7 @@
       .join(" ");
 
     const card = document.createElement("article");
+    card.dataset.dynamic = "true";
     card.className = "risk-card";
     card.dataset.id = permit.id;
     card.dataset.worker = worker;
@@ -301,8 +286,22 @@
   statusFilter.addEventListener("change", applyFilters);
   sortFilter.addEventListener("change", applyFilters);
 
-  injectSubmittedPermits();
-  updateSummary();
-  bindReviewLinks();
-  applyFilters();
+  const sampleCards = Array.from(list.querySelectorAll(".risk-card"));
+  function refresh() {
+    const permits = readSubmittedPermits();
+    list.querySelectorAll('.risk-card[data-dynamic="true"]').forEach(card => card.remove());
+    const ids = new Set(permits.map(p => String(p.id)));
+    const realAccount = window.SafePermitAccountData && !window.SafePermitAccountData.samplesAllowed();
+    sampleCards.forEach(card => {
+      if (realAccount || ids.has(String(card.dataset.id))) card.remove();
+      else if (!card.isConnected) list.append(card);
+    });
+    injectSubmittedPermits();
+    const alert = document.querySelector(".risk-alert");
+    if (realAccount && alert) alert.remove();
+    updateSummary(); bindReviewLinks(); applyFilters();
+  }
+  window.addEventListener("safepermit:permits-updated", refresh);
+  window.addEventListener("storage", refresh);
+  refresh();
 })();

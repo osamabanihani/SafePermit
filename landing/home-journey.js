@@ -34,11 +34,11 @@
   const dashboards = ["worker/dashboard/", "supervisor/dashboard/", "safety/dashboard/", "admin/dashboard/"];
   // Role personalities: how the permit artifact presents itself to each reviewer (degrees / px).
   const poses = [
-    { rx: 14, ry: -18, rz: -3.5, z: -16, y: 10 },  // Worker: drafting on the desk
-    { rx: 7, ry: 15, rz: 2, z: 0, y: 6 },          // Supervisor: turned toward operations
-    { rx: 11, ry: -7, rz: -1, z: 34, y: 0 },       // Safety officer: brought close for inspection
-    { rx: 5, ry: 7, rz: 0, z: 14, y: 0 },          // Admin: presented for the decision
-    { rx: 0, ry: 0, rz: 0, z: 46, y: -8 }          // Final: frontal settle
+    { rx: 9, ry: -10, rz: -2, z: -8, y: 8 },  // Worker: drafting on the desk
+    { rx: 5, ry: 9, rz: 1, z: 0, y: 5 },          // Supervisor: turned toward operations
+    { rx: 7, ry: -5, rz: -.5, z: 18, y: 0 },       // Safety officer: brought close for inspection
+    { rx: 3, ry: 5, rz: 0, z: 10, y: 0 },          // Admin: presented for the decision
+    { rx: 0, ry: 0, rz: 0, z: 30, y: -5 }          // Final: frontal settle
   ];
   const TILT = 7;
   let current = 0, final = false, playing = false, playTimer = 0, introTimer = 0, introState = "idle";
@@ -188,6 +188,8 @@
   function celebrate() {
     if (!motion()) return;
     restart(section, "is-celebrating");
+    // The rubber stamp lands at ~55% of its press (CSS sxj-ink): the sheet gives under it.
+    pulseTimers.push(window.setTimeout(() => { kick({ z: -150, rx: 18 }); }, 640));
   }
 
   /* ---------- navigation ---------- */
@@ -205,7 +207,9 @@
     if (!final) section.classList.remove("is-celebrating");
     if (forward && motion()) runPulse(from, next);
     else syncTrack(decided());
-    setPose();
+    // Hand-off: the sheet is lifted, slid toward the next reviewer (reading order) and set down.
+    const dir = (forward ? 1 : -1) * (rtl() ? -1 : 1);
+    kick({ x: 150 * dir, z: 240, rz: 22 * dir, rx: -14 });
   }
   function step(delta, options) { go(index() + delta, options); }
   tabs.forEach((tab, i) => tab.addEventListener("click", () => { if (!(final && i === 3)) go(i, { user: true }); }));
@@ -248,24 +252,25 @@
   if (playButton) playButton.addEventListener("click", () => (playing ? stopPlay() : play()));
 
   /* ---------- the CSS 3D artifact: poses, pointer tilt with inertia ---------- */
-  const keys = ["rx", "ry", "rz", "z", "y"];
+  const keys = ["rx", "ry", "rz", "x", "z", "y"];
   const spring = {}; keys.forEach((k) => { spring[k] = { x: poses[0][k], v: 0 }; });
   const tilt = { x: 0, y: 0 };
   let springFrame = 0, lastTime = 0;
   function target(k) {
     const pose = poses[index()], mirror = rtl() && (k === "ry" || k === "rz") ? -1 : 1;
-    let value = pose[k] * mirror;
+    let value = (pose[k] || 0) * mirror;
     if (k === "ry") value += tilt.x * TILT;
     if (k === "rx") value -= tilt.y * TILT;
     return value;
   }
   function paint() {
     const s = spring;
-    artifact.style.transform = "translate3d(0," + s.y.x.toFixed(2) + "px," + s.z.x.toFixed(2) + "px) rotateX(" + s.rx.x.toFixed(2) + "deg) rotateY(" + s.ry.x.toFixed(2) + "deg) rotateZ(" + s.rz.x.toFixed(2) + "deg)";
+    artifact.style.transform = "translate3d(" + s.x.x.toFixed(2) + "px," + s.y.x.toFixed(2) + "px," + s.z.x.toFixed(2) + "px) rotateX(" + s.rx.x.toFixed(2) + "deg) rotateY(" + s.ry.x.toFixed(2) + "deg) rotateZ(" + s.rz.x.toFixed(2) + "deg)";
     // The reflection and the floor shadow answer the same motion.
     stage.style.setProperty("--sxj-sheen", (50 - s.ry.x * 3.2 + s.rx.x * 1.2).toFixed(1) + "%");
-    stage.style.setProperty("--sxj-shadow-x", (-s.ry.x * 1.6).toFixed(1) + "px");
-    stage.style.setProperty("--sxj-shadow-s", (1 - s.z.x / 260).toFixed(3));
+    // Height above the desk: a lifted sheet casts a larger, softer and fainter shadow.
+    stage.style.setProperty("--sxj-lift", Math.max(0, Math.min(1, (s.z.x + 12) / 70)).toFixed(3));
+    stage.style.setProperty("--sxj-shadow-x", (-s.ry.x * 1.6 + s.x.x * .35).toFixed(1) + "px");
   }
   function animate(now) {
     springFrame = 0;
@@ -282,6 +287,12 @@
     });
     paint();
     if (moving && !document.hidden) springFrame = window.requestAnimationFrame(animate); else lastTime = 0;
+  }
+  // Velocity impulses (px/s, deg/s) on the same springs, so hand-offs and the stamp read as weight.
+  function kick(impulse) {
+    if (!motion()) { setPose(); return; }
+    Object.keys(impulse).forEach((k) => { if (spring[k]) spring[k].v += impulse[k]; });
+    setPose();
   }
   function setPose() {
     if (!motion()) { keys.forEach((k) => { spring[k].x = target(k); spring[k].v = 0; }); paint(); return; }

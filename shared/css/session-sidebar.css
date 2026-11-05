@@ -29,6 +29,13 @@
   border-bottom: 1px solid var(--sp-session-border);
 }
 
+/* Some role pages ship without a border-box reset: the 100%-wide links then grow by their padding and overflow the sidebar. */
+.sp-session-sidebar, .sp-session-sidebar *, .sp-session-sidebar *::before, .sp-session-sidebar *::after { box-sizing: border-box; }
+.sp-session-sidebar .sp-session-nav, .sp-session-sidebar .sp-session-priority, .sp-session-sidebar .sp-session-group-links { grid-template-columns: minmax(0, 1fr); }
+.sp-session-sidebar .sp-session-link { min-width: 0; max-width: 100%; }
+/* Long labels wrap onto a second line instead of being cut off next to a count pill. */
+.sp-session-sidebar .sp-session-link > .sp-session-label { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; line-height: 1.25; }
+.sp-session-workspace { text-decoration: none; }
 .sp-session-workspace,
 .sp-session-account,
 .sp-session-pin {
@@ -105,8 +112,7 @@
   padding: 0;
   overflow-x: hidden;
   overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: var(--sp-session-border) transparent;
+  scrollbar-width: none;
   overscroll-behavior: contain;
 }
 
@@ -197,6 +203,19 @@
 .sp-session-sidebar .sp-session-badge {
   flex-shrink: 0;
   margin-inline-start: auto;
+  /* One count pill on every role page; page stylesheets used to style it, so pages without those rules showed a bare number. */
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: var(--radius-round);
+  background: var(--color-info-bg, #e7edf1);
+  color: var(--color-info-text, #354d5a);
+  font-size: .66rem;
+  font-weight: 900;
+  line-height: 1;
 }
 
 .sp-session-dropdown {
@@ -333,7 +352,8 @@ html[lang="ar"] .sp-session-dropdown { font-family: var(--font-arabic); }
 }
 
 /* v13 — central role navigation (shared/js/nav-config.js): group headings, live badges, breadcrumb. */
-.sp-session-sidebar .sp-session-nav { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.sp-session-sidebar .sp-session-nav { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.sp-session-sidebar .sp-session-nav::-webkit-scrollbar { display: none; }
 .sp-session-sidebar .sp-nav-group {
   display: block;
   padding: 12px 12px 4px;

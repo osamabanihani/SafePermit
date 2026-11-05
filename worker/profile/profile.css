@@ -860,3 +860,8 @@ html[data-theme="dark"] .profile-back-link {
     width: 100%;
   }
 }
+.sp-refined .profile-hero__meta :is(span, strong),
+.sp-refined .profile-identity__badges span,
+.sp-refined .profile-stats span,
+.sp-refined .profile-side-list :is(span, strong),
+.sp-refined .profile-security-item__icon { font-size: 14px; line-height: 1.5; }

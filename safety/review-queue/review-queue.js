@@ -20,7 +20,7 @@
   const summarySoon = document.getElementById("summarySoon");
   const queueBadge = document.getElementById("queueBadge");
 
-  const riskOrder = { critical: 4, high: 3, medium: 2, low: 1 };
+  const riskOrder = { critical: 4, high: 3, medium: 2, low: 1, unknown: 0 };
 
   const permitTypeLabels = {
     electrical: "Electrical Work",
@@ -91,6 +91,7 @@
       return Math.max(max, Number(hazard.residualScore) || 0);
     }, 0);
 
+    if (!hazards.length || hazards.some(h => !Number.isInteger(Number(h.residualScore)) || Number(h.residualScore) < 1 || Number(h.residualScore) > 25)) return {score:"—", label:"Not assessed", className:"unknown"};
     if (score >= 17) return { score: score, label: "Critical", className: "critical" };
     if (score >= 10) return { score: score, label: "High", className: "high" };
     if (score >= 5) return { score: score, label: "Medium", className: "medium" };
@@ -110,13 +111,13 @@
       return item.required && !item.answer;
     });
 
-    return hasNo || hasMissingRequired ? "attention" : "ready";
+    return hasNo || hasMissingRequired || !window.SafePermitData.hasCompleteChecklist(permit) ? "attention" : "ready";
   }
 
   function getWorkerName(permit) {
     return permit && permit.basicInfo && permit.basicInfo.workerName
       ? permit.basicInfo.workerName
-      : "Omar Worker";
+      : (permit?.workerName || "—");
   }
 
   function getStartLabel(basic) {
@@ -334,6 +335,19 @@
     summaryChecklist.textContent = attention;
     summarySoon.textContent = soon;
     queueBadge.textContent = rows.length;
+    const banner = document.querySelector(".safety-priority-banner");
+    if (banner && window.SafePermitAccountData && !window.SafePermitAccountData.samplesAllowed()) {
+      const critical = rows.find(row => row.dataset.risk === "critical");
+      banner.hidden = !critical;
+      banner.style.display = critical ? "" : "none";
+      if (critical) {
+        const title = banner.querySelector("strong");
+        title.removeAttribute("data-i18n-text");
+        title.setAttribute("data-i18n-ignore", "");
+        title.textContent = critical.dataset.id;
+        banner.querySelector("a").href = "../review-permit/?id=" + encodeURIComponent(critical.dataset.id);
+      }
+    }
   }
 
   function applyFilters() {
@@ -363,22 +377,33 @@
   }
 
   search.addEventListener("input", applyFilters);
+  // ?risk=critical|high opens the queue already filtered (links from the dashboard and elevated-risk page).
+  const requestedRisk = new URLSearchParams(window.location.search).get("risk");
+  if (requestedRisk && Array.from(riskFilter.options).some(function (option) { return option.value === requestedRisk; })) {
+    riskFilter.value = requestedRisk;
+  }
   riskFilter.addEventListener("change", applyFilters);
   checklistFilter.addEventListener("change", applyFilters);
   sortFilter.addEventListener("change", applyFilters);
 
+  if (window.SafePermitAccountData && !window.SafePermitAccountData.samplesAllowed()) {
+    tableBody.replaceChildren(); updateSummary();
+  }
+  let queueGeneration = 0;
   const queueState = window.SafePermitAsyncView.create(tableBody.closest("table") || tableBody);
   async function loadQueue() {
+    const generation = ++queueGeneration;
     queueState.set("loading", "Loading safety permits…");
     try {
       const permits = await window.SafePermitData.repository.listForReview("safety");
       tableBody.querySelectorAll('tr[data-dynamic="true"]').forEach(row => row.remove());
       // Static demo rows are not authoritative once a saved permit with that ID exists.
       const known = await window.SafePermitData.repository.listKnownPermits();
+      if (generation !== queueGeneration) return;
       const authoritative = new Map(known.map(item => [String(item.id), item]));
       tableBody.querySelectorAll('tr:not([data-dynamic="true"])').forEach(row => {
         const saved = authoritative.get(String(row.dataset.id));
-        if (saved) row.hidden = saved.status !== "Pending Safety Review";
+        if (saved || (window.SafePermitAccountData && !window.SafePermitAccountData.samplesAllowed())) row.remove();
       });
       injectSubmittedPermits(permits);
       updateSummary();
@@ -386,6 +411,7 @@
       applyFilters();
       queueState.set("ready");
     } catch (error) {
+      if (generation !== queueGeneration) return;
       console.error("Safety queue:", error);
       queueState.set("error", "Unable to refresh permits. Check storage and reload this page.");
       updateSummary();
@@ -393,5 +419,6 @@
     }
   }
   window.addEventListener("safepermit:permits-updated", loadQueue);
+  window.addEventListener("storage", event => {if (["safePermitSubmittedPermits","safePermitSubmittedPermit","safePermitPermits"].includes(event.key)) loadQueue();});
   loadQueue();
 })();
