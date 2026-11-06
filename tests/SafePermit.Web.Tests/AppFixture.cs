@@ -32,6 +32,7 @@ public class AppFixture : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseEnvironment("Development");
         builder.UseSetting("ConnectionStrings:SafePermit", _connection);
         builder.UseSetting("Auth:LoginRateLimitPerMinute", "100000");
+        builder.UseSetting("Auth:Mode", "server");
     }
 
     public async Task InitializeAsync()
@@ -82,6 +83,19 @@ public class AppFixture : WebApplicationFactory<Program>, IAsyncLifetime
         await db.SaveChangesAsync();
         db.MembershipRoles.Add(new MembershipRole { MembershipId = membership.Id, RoleId = role.Id, SiteId = scopeToSite ? site.Id : null });
         await db.SaveChangesAsync();
+    }
+
+    public async Task<string> CreateSiteAsync(bool active = true)
+    {
+        using var scope = Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<SafePermitDbContext>();
+        var suffix = Guid.NewGuid().ToString("N")[..6];
+        var org = await db.Organizations.FirstOrDefaultAsync() ?? new Organization { LegalName = "Test Org", DisplayName = "Test Org", Slug = "test-" + suffix };
+        if (db.Entry(org).State == EntityState.Detached) db.Organizations.Add(org);
+        var site = new Site { OrganizationId = org.Id, Code = "S" + suffix, Name = "Site " + suffix, Status = active ? "ACTIVE" : "INACTIVE" };
+        db.Sites.Add(site);
+        await db.SaveChangesAsync();
+        return site.Id;
     }
 
     public async Task SetStatusAsync(string userId, string status)

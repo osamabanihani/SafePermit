@@ -1,5 +1,7 @@
 using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization.Policy;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.AspNetCore.RateLimiting;
@@ -29,7 +31,8 @@ public static class AuthSetup
             options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(configuration.GetValue("Auth:LockoutMinutes", 15));
         })
         .AddPasswordValidator<MaxLengthPasswordValidator>()
-        .AddSignInManager();
+        .AddSignInManager()
+        .AddDefaultTokenProviders(); // the in-process reset token used by the admin password reset; never sent anywhere
         services.AddScoped<IUserStore<User>, UserOnlyStore<User, SafePermitDbContext, string, AspNetUserClaim, AspNetUserLogin, AspNetUserToken>>();
 
         services.AddAuthentication(IdentityConstants.ApplicationScheme).AddIdentityCookies(options => { });
@@ -57,6 +60,10 @@ public static class AuthSetup
             options.Cookie.SecurePolicy = environment.IsDevelopment() ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
         });
 
+        // Check the security stamp on every request: disabling an account, resetting a password or changing a role ends its sessions at once
+        // (the default would only look every 30 minutes).
+        services.Configure<SecurityStampValidatorOptions>(options => options.ValidationInterval = TimeSpan.Zero);
+        services.AddSingleton<IAuthorizationMiddlewareResultHandler, ApiAuthorizationResultHandler>();
         services.AddScoped<AccessContext>();
         services.AddScoped<IAuthorizationHandler, AccessHandler>();
         services.AddScoped<ReferenceDataSeeder>();
@@ -67,7 +74,8 @@ public static class AuthSetup
             .AddPolicy(Policies.Supervisor, p => p.AddRequirements(new AccessRequirement([RoleKeys.Supervisor])))
             .AddPolicy(Policies.SafetyOfficer, p => p.AddRequirements(new AccessRequirement([RoleKeys.SafetyOfficer])))
             // Admin is company-wide only: a grant limited to one site never makes someone an Admin.
-            .AddPolicy(Policies.Admin, p => p.AddRequirements(new AccessRequirement([RoleKeys.Admin, RoleKeys.SystemAdmin], companyWideOnly: true)));
+            .AddPolicy(Policies.Admin, p => p.AddRequirements(new AccessRequirement([RoleKeys.Admin, RoleKeys.SystemAdmin], companyWideOnly: true)))
+            .AddPolicy(Policies.UserAdmin, p => p.AddRequirements(new AccessRequirement([RoleKeys.Admin, RoleKeys.SystemAdmin], companyWideOnly: true, permission: PermissionKeys.UserManage)));
 
         services.AddRateLimiter(options =>
         {
@@ -84,6 +92,44 @@ public static class AuthSetup
     {
         if (request.Path.StartsWithSegments("/api")) response.StatusCode = status; else redirect();
         return Task.CompletedTask;
+    }
+}
+
+/// <summary>
+/// Policy failures on /api answer with a status and a machine-readable code instead of a redirect: an account that is not signed in or no
+/// longer active gets 401, a first-login account gets 403 PASSWORD_CHANGE_REQUIRED, anything else 403 FORBIDDEN.
+/// </summary>
+public sealed class ApiAuthorizationResultHandler : IAuthorizationMiddlewareResultHandler
+{
+    private readonly AuthorizationMiddlewareResultHandler _default = new();
+
+    public async Task HandleAsync(RequestDelegate next, HttpContext context, AuthorizationPolicy policy, PolicyAuthorizationResult result)
+    {
+        if (result.Succeeded || !context.Request.Path.StartsWithSegments("/api"))
+        {
+            await _default.HandleAsync(next, context, policy, result);
+            return;
+        }
+        var reasons = result.AuthorizationFailure?.FailureReasons.Select(r => r.Message).ToList() ?? [];
+        if (!context.User.Identity?.IsAuthenticated == true || reasons.Contains(nameof(AccessProblem.NotSignedIn)))
+        {
+            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            await context.Response.WriteAsJsonAsync(new { code = "SIGN_IN_REQUIRED", message = "Sign in to continue." });
+        }
+        else if (reasons.Contains(nameof(AccessProblem.AccountInactive)))
+        {
+            await context.SignOutAsync(IdentityConstants.ApplicationScheme);
+            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            await context.Response.WriteAsJsonAsync(new { code = "ACCOUNT_INACTIVE", message = "This account cannot sign in." });
+        }
+        else
+        {
+            var change = reasons.Contains(nameof(AccessProblem.PasswordChangeRequired));
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+            await context.Response.WriteAsJsonAsync(change
+                ? new { code = "PASSWORD_CHANGE_REQUIRED", message = "Set a new password before continuing." }
+                : new { code = "FORBIDDEN", message = "This account does not have access to that resource." });
+        }
     }
 }
 

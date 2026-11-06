@@ -33,6 +33,26 @@ if (!app.Environment.IsDevelopment())
     app.UseHttpsRedirection();
 }
 
+// Auth:Mode=server makes the server the authority for the workspaces (pages are only served to the right signed-in role) and tells the
+// pages so. The default stays "local" until the data APIs replace the browser-local records (phase 4).
+if (WorkspacePages.ServerMode(builder.Configuration))
+{
+    if (databaseConfigured)
+    {
+        app.UseAuthModeCookie();
+        app.UseWorkspacePageGuard();
+    }
+    else
+    {
+        // Fail closed: server mode without a database must not publish the workspaces.
+        app.UseWhen(c => WorkspacePages.WorkspaceOf(c.Request.Path) is not null, branch => branch.Run(async c =>
+        {
+            c.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+            await c.Response.WriteAsync("Database not configured");
+        }));
+    }
+}
+
 // /admin/active-permits -> redirects to /admin/active-permits/ and serves index.html (the site uses relative links).
 app.UseDefaultFiles();
 app.UseStaticFiles();

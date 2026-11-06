@@ -1,0 +1,75 @@
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Identity;
+using SafePermit.Data.ReferenceData;
+
+namespace SafePermit.Web.Security;
+
+/// <summary>
+/// Server-side protection of the four role workspaces when Auth:Mode is "server": /worker/, /supervisor/, /safety/ and /admin/ are only
+/// served to a signed-in, active account whose live role grant matches. Everything else (public pages, /shared, /assets, /auth) stays public.
+/// The browser still hides links, but it no longer decides access.
+/// </summary>
+public static class WorkspacePages
+{
+    public const string ModeCookie = "safepermit_mode";
+
+    private static readonly string[] Roots = ["worker", "supervisor", "safety", "admin"];
+
+    public static bool ServerMode(IConfiguration configuration) =>
+        string.Equals(configuration["Auth:Mode"], "server", StringComparison.OrdinalIgnoreCase);
+
+    public static string? WorkspaceOf(PathString path)
+    {
+        var first = path.Value?.Split('/', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
+        return first is not null && Roots.Contains(first, StringComparer.Ordinal) ? first : null;
+    }
+
+    /// <summary>Tells the pages (through a non-secret cookie they can read synchronously) that the server is the authority.</summary>
+    public static IApplicationBuilder UseAuthModeCookie(this IApplicationBuilder app) => app.Use(async (context, next) =>
+    {
+        if (!context.Request.Cookies.ContainsKey(ModeCookie))
+            context.Response.Cookies.Append(ModeCookie, "server", new CookieOptions { Path = "/", SameSite = SameSiteMode.Lax, HttpOnly = false, Secure = context.Request.IsHttps });
+        await next();
+    });
+
+    public static IApplicationBuilder UseWorkspacePageGuard(this IApplicationBuilder app) =>
+        app.UseWhen(context => WorkspaceOf(context.Request.Path) is not null, branch => branch.Use(async (context, next) =>
+        {
+            var workspace = WorkspaceOf(context.Request.Path)!;
+            var authenticated = await context.AuthenticateAsync(IdentityConstants.ApplicationScheme);
+            if (authenticated.Succeeded) context.User = authenticated.Principal!;
+            var access = context.RequestServices.GetRequiredService<AccessContext>();
+            var policyRoles = workspace switch
+            {
+                "worker" => new[] { RoleKeys.Worker },
+                "supervisor" => new[] { RoleKeys.Supervisor },
+                "safety" => new[] { RoleKeys.SafetyOfficer },
+                _ => new[] { RoleKeys.Admin, RoleKeys.SystemAdmin },
+            };
+            var problem = await access.CheckAsync(context.User, policyRoles, companyWideOnly: workspace == "admin", allowPasswordChangePending: false, cancel: context.RequestAborted);
+            switch (problem)
+            {
+                case AccessProblem.None:
+                    context.Response.Headers.CacheControl = "no-store";
+                    await next();
+                    return;
+                case AccessProblem.NotSignedIn:
+                    context.Response.Redirect("/auth/login/?reason=sign-in-required&next=" + Uri.EscapeDataString(context.Request.Path.Value ?? "/"));
+                    return;
+                case AccessProblem.AccountInactive:
+                    await context.SignOutAsync(IdentityConstants.ApplicationScheme);
+                    context.Response.Redirect("/auth/login/?reason=account-inactive");
+                    return;
+                case AccessProblem.PasswordChangeRequired:
+                    context.Response.Redirect("/auth/reset-password/?mode=first-login");
+                    return;
+                default:
+                    var own = (await access.GrantsAsync(context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)!.Value, context.RequestAborted))
+                        .Where(g => g.RoleKey is not (RoleKeys.Admin or RoleKeys.SystemAdmin) || g.SiteId is null)
+                        .Select(g => RoleKeys.Workspace(g.RoleKey)).FirstOrDefault(w => w is not null);
+                    if (own is not null) context.Response.Redirect($"/{own}/dashboard/");
+                    else { context.Response.StatusCode = StatusCodes.Status403Forbidden; await context.Response.WriteAsync("Forbidden"); }
+                    return;
+            }
+        }));
+}

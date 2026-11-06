@@ -132,7 +132,7 @@ public sealed class AuthController(
     {
         var policy = Policies.ForWorkspace(name);
         if (policy is null) return NotFound();
-        var problem = await access.CheckAsync(User, PolicyRoles(policy), policy == Policies.Admin, allowPasswordChangePending: false, cancel);
+        var problem = await access.CheckAsync(User, PolicyRoles(policy), policy == Policies.Admin, allowPasswordChangePending: false, cancel: cancel);
         switch (problem)
         {
             case AccessProblem.None: return Ok(new { workspace = name });

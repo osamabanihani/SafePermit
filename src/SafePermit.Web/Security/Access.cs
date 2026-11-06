@@ -15,6 +15,8 @@ public static class Policies
     public const string Supervisor = "Supervisor";
     public const string SafetyOfficer = "SafetyOfficer";
     public const string Admin = "Admin";
+    /// <summary>Admin who also holds the user.manage permission (employee administration).</summary>
+    public const string UserAdmin = "UserAdmin";
 
     public static string? ForWorkspace(string name) => name switch
     {
@@ -71,7 +73,20 @@ public sealed class AccessContext(SafePermitDbContext db)
         return _grants[userId] = [.. company, .. scoped];
     }
 
-    public async Task<AccessProblem> CheckAsync(ClaimsPrincipal principal, string[] roleKeys, bool companyWideOnly, bool allowPasswordChangePending, CancellationToken cancel = default)
+    /// <summary>True when a company-wide or live membership grant of the user carries the permission through role_permissions.</summary>
+    public async Task<bool> HasPermissionAsync(string userId, string permissionKey, bool companyWideOnly, CancellationToken cancel = default)
+    {
+        var grants = await GrantsAsync(userId, cancel);
+        var roleKeys = grants.Where(g => !companyWideOnly || g.SiteId is null).Select(g => g.RoleKey).Distinct().ToList();
+        if (roleKeys.Count == 0) return false;
+        return await (from rp in db.RolePermissions
+                      join r in db.Roles on rp.RoleId equals r.Id
+                      join p in db.Permissions on rp.PermissionId equals p.Id
+                      where roleKeys.Contains(r.Key) && p.Key == permissionKey
+                      select rp.RoleId).AnyAsync(cancel);
+    }
+
+    public async Task<AccessProblem> CheckAsync(ClaimsPrincipal principal, string[] roleKeys, bool companyWideOnly, bool allowPasswordChangePending, string? permission = null, CancellationToken cancel = default)
     {
         var userId = principal.FindFirstValue(ClaimTypes.NameIdentifier);
         if (principal.Identity?.IsAuthenticated != true || string.IsNullOrEmpty(userId)) return AccessProblem.NotSignedIn;
@@ -81,12 +96,14 @@ public sealed class AccessContext(SafePermitDbContext db)
         if (roleKeys.Length == 0) return AccessProblem.None;
         var grants = await GrantsAsync(userId, cancel);
         var ok = grants.Any(g => roleKeys.Contains(g.RoleKey) && (!companyWideOnly || g.SiteId is null));
+        if (ok && permission is not null) ok = await HasPermissionAsync(userId, permission, companyWideOnly, cancel);
         return ok ? AccessProblem.None : AccessProblem.MissingRole;
     }
 }
 
-public sealed class AccessRequirement(string[] roleKeys, bool companyWideOnly = false, bool allowPasswordChangePending = false) : IAuthorizationRequirement
+public sealed class AccessRequirement(string[] roleKeys, bool companyWideOnly = false, bool allowPasswordChangePending = false, string? permission = null) : IAuthorizationRequirement
 {
+    public string? Permission { get; } = permission;
     public string[] RoleKeys { get; } = roleKeys;
     public bool CompanyWideOnly { get; } = companyWideOnly;
     public bool AllowPasswordChangePending { get; } = allowPasswordChangePending;
@@ -96,7 +113,8 @@ public sealed class AccessHandler(AccessContext access) : AuthorizationHandler<A
 {
     protected override async Task HandleRequirementAsync(AuthorizationHandlerContext context, AccessRequirement requirement)
     {
-        var problem = await access.CheckAsync(context.User, requirement.RoleKeys, requirement.CompanyWideOnly, requirement.AllowPasswordChangePending);
+        var problem = await access.CheckAsync(context.User, requirement.RoleKeys, requirement.CompanyWideOnly, requirement.AllowPasswordChangePending, requirement.Permission);
         if (problem == AccessProblem.None) context.Succeed(requirement);
+        else context.Fail(new AuthorizationFailureReason(this, problem.ToString()));
     }
 }
