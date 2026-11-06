@@ -3,4 +3,7 @@
     <Project Path="src/SafePermit.Data/SafePermit.Data.csproj" />
     <Project Path="src/SafePermit.Web/SafePermit.Web.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/SafePermit.Web.Tests/SafePermit.Web.Tests.csproj" />
+  </Folder>
 </Solution>

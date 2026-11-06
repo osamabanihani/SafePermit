@@ -30,6 +30,7 @@ dotnet tool run dotnet-ef database update --project src/SafePermit.Data
 ## Notes
 
 - Ids are `char(36)` strings generated in code (`Guid.NewGuid().ToString()`); the database default stays as a safety net for raw inserts. Columns with defaults are always sent explicitly, so a `false`/`0` is never silently replaced by a database default.
-- `users` and the `AspNet*` tables are plain entities for now; phase 3 maps them onto ASP.NET Identity.
+- `User` derives from `IdentityUser<string>` and `AspNetUserClaim/Login/Token` from the Identity base types (generator rule); the schema is unchanged. Roles are not Identity roles: grants live in `user_roles` and `membership_roles`.
+- Reference data (roles, permissions) is inserted by `ReferenceDataSeeder` (`dotnet run --project src/SafePermit.Web -- --seed-reference-data`), never by a migration, and never as demo data.
 - All relationships restrict deletes (SQL Server NO ACTION). Nothing cascades.
 - The `tasks` table is the entity `WorkTask` to avoid clashing with `System.Threading.Tasks.Task`.
