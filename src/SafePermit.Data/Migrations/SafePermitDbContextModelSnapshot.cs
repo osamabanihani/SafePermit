@@ -755,7 +755,9 @@ namespace SafePermit.Data.Migrations
 
                     b.ToTable("commercial_requests", null, t =>
                         {
-                            t.HasCheckConstraint("CK_commercial_requests_kind", "([kind] = N'DEMO' AND [contact_name] IS NOT NULL AND [sites] IS NOT NULL AND [people] IS NOT NULL AND [consent] = 1) OR ([kind] <> N'DEMO' AND [owner_key] IS NOT NULL)");
+                            t.HasCheckConstraint("CK_commercial_requests_kind", "[kind] IN (N'DEMO', N'QUOTATION', N'RENEWAL')");
+
+                            t.HasCheckConstraint("CK_commercial_requests_kind_fields", "([kind] = N'DEMO' AND [contact_name] IS NOT NULL AND [sites] IS NOT NULL AND [people] IS NOT NULL AND [consent] = 1) OR ([kind] <> N'DEMO' AND [owner_key] IS NOT NULL)");
                         });
                 });
 

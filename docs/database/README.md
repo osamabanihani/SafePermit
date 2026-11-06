@@ -2339,7 +2339,7 @@ A public demo request or a company quotation/renewal request. No account, agreem
 | `consent` | `bit` | yes |  |  |
 | `created_at` | `datetime2(3)` | no |  | `SYSUTCDATETIME()` |
 
-Constraints: check `CK_commercial_requests_kind`: `([kind] = N'DEMO' AND [contact_name] IS NOT NULL AND [sites] IS NOT NULL AND [people] IS NOT NULL AND [consent] = 1) OR ([kind] <> N'DEMO' AND [owner_key] IS NOT NULL)`
+Constraints: check `CK_commercial_requests_kind_fields`: `([kind] = N'DEMO' AND [contact_name] IS NOT NULL AND [sites] IS NOT NULL AND [people] IS NOT NULL AND [consent] = 1) OR ([kind] <> N'DEMO' AND [owner_key] IS NOT NULL)`
 
 Points to: nothing  
 Referenced by: `commercial_lead_events`, `commercial_customers`

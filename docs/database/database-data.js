@@ -919,7 +919,7 @@ window.DB_DATA = {
       {"name":"updated_at","type":"datetime2(3)","def":"SYSUTCDATETIME()"},
       {"name":"version","type":"int","def":"1"}
     ]},
-    {"name":"commercial_requests","group":"commercial","source":"proposed-prototype","desc":"A public demo request or a company quotation/renewal request. No account, agreement or permit access is created by it.","checks":[{"name":"CK_commercial_requests_kind","expr":"([kind] = N'DEMO' AND [contact_name] IS NOT NULL AND [sites] IS NOT NULL AND [people] IS NOT NULL AND [consent] = 1) OR ([kind] <> N'DEMO' AND [owner_key] IS NOT NULL)"}],"columns":[
+    {"name":"commercial_requests","group":"commercial","source":"proposed-prototype","desc":"A public demo request or a company quotation/renewal request. No account, agreement or permit access is created by it.","checks":[{"name":"CK_commercial_requests_kind_fields","expr":"([kind] = N'DEMO' AND [contact_name] IS NOT NULL AND [sites] IS NOT NULL AND [people] IS NOT NULL AND [consent] = 1) OR ([kind] <> N'DEMO' AND [owner_key] IS NOT NULL)"}],"columns":[
       {"name":"id","type":"char(36)","pk":true,"def":"CONVERT(char(36), NEWID())"},
       {"name":"kind","type":"nvarchar(20)","enum":["DEMO","QUOTATION","RENEWAL"]},
       {"name":"owner_key","type":"nvarchar(300)","null":true},

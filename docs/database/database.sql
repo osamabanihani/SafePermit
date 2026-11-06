@@ -111,7 +111,7 @@ CREATE TABLE [commercial_requests] (
     [created_at] datetime2(3) NOT NULL DEFAULT (SYSUTCDATETIME()),
     CONSTRAINT [PK_commercial_requests] PRIMARY KEY ([id]),
     CONSTRAINT [CK_commercial_requests_kind] CHECK ([kind] IN (N'DEMO', N'QUOTATION', N'RENEWAL')),
-    CONSTRAINT [CK_commercial_requests_kind] CHECK (([kind] = N'DEMO' AND [contact_name] IS NOT NULL AND [sites] IS NOT NULL AND [people] IS NOT NULL AND [consent] = 1) OR ([kind] <> N'DEMO' AND [owner_key] IS NOT NULL))
+    CONSTRAINT [CK_commercial_requests_kind_fields] CHECK (([kind] = N'DEMO' AND [contact_name] IS NOT NULL AND [sites] IS NOT NULL AND [people] IS NOT NULL AND [consent] = 1) OR ([kind] <> N'DEMO' AND [owner_key] IS NOT NULL))
 );
 
 -- commercial_audit_events [proposed]

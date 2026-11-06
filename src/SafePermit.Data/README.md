@@ -13,7 +13,8 @@ EF Core 10 (SQL Server) data layer. **Generated from the documentation model**, 
 1. Edit `docs/database/database-data.js` (and regenerate `database.sql` / `README.md` there).
 2. `node tools/generate-data-model.cjs`
 3. `dotnet tool run dotnet-ef migrations add <Name> --project src/SafePermit.Data`
-4. `dotnet tool run dotnet-ef migrations script --project src/SafePermit.Data --idempotent -o out.sql` then `node tools/verify-migration.cjs out.sql` (offline check that the script matches the model).
+4. Verify offline: `dotnet tool run dotnet-ef dbcontext script --project src/SafePermit.Data -o out.sql` then `node tools/verify-migration.cjs out.sql` (the DDL of the current model must match the documentation model; it also rejects duplicate constraint names, which EF would silently merge).
+5. After applying to a database: `node tools/verify-live-database.cjs` (read-only; compares tables, columns, keys, checks and indexes of the live database with the model).
 
 ## Apply to a database (not done by the build)
 
@@ -24,7 +25,7 @@ $env:SAFEPERMIT_CONNECTION = "<connection string>"
 dotnet tool run dotnet-ef database update --project src/SafePermit.Data
 ```
 
-The web app reads `ConnectionStrings:SafePermit` from user-secrets or the environment; `GET /healthz/db` reports `not-configured`, `unreachable` or `ok` and never prints connection details.
+`SafePermit_Dev` on the local SQL Server was created and migrated this way on 2026-11-06 (both migrations applied; verified: 74 tables, 834 columns, 204 foreign keys, 43 checks, 225 indexes, 0 rows). The web app reads `ConnectionStrings:SafePermit` from user-secrets or the environment; `GET /healthz/db` reports `not-configured`, `unreachable` or `ok` and never prints connection details.
 
 ## Notes
 

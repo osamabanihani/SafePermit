@@ -23,6 +23,9 @@ for (const m of sql.matchAll(/CREATE TABLE \[([^\]]+)\] \(\n([\s\S]*?)\n\s*\);/g
 const idx = {}; for (const m of sql.matchAll(/CREATE (UNIQUE )?INDEX \[([^\]]+)\] ON \[([^\]]+)\] \(([^)]*)\)/g)) idx[m[2]] = { unique: !!m[1], table: m[3], cols: m[4].split(',').map(s => s.trim().replace(/[\[\]]/g, '')) };
 
 if (Object.keys(tables).length !== D.tables.length) bad('table count ' + Object.keys(tables).length + ' vs ' + D.tables.length);
+// Constraint and index names must be unique database-wide; EF silently keeps only one of two equal check names.
+const allNames = []; D.tables.forEach(t => { t.columns.filter(c => c.enum).forEach(c => allNames.push('CK_' + t.name + '_' + c.name)); (t.checks || []).forEach(k => allNames.push(k.name)); });
+allNames.filter((n, i) => allNames.indexOf(n) !== i).forEach(n => bad('duplicate check constraint name in the model: ' + n));
 let fkSql = 0, checks = 0;
 for (const t of D.tables) {
   const s = tables[t.name]; if (!s) { bad('missing table ' + t.name); continue; }
@@ -53,6 +56,8 @@ for (const t of D.tables) {
 }
 if (fkSql !== D.relationships.length) bad('FK count ' + fkSql + ' vs ' + D.relationships.length);
 const cols = D.tables.reduce((n, t) => n + t.columns.length, 0);
+const sqlChecks = (sql.match(/CONSTRAINT \[CK_[^\]]+\] CHECK/g) || []).length;
+if (sqlChecks !== checks) bad('CHECK count in script ' + sqlChecks + ' vs model ' + checks);
 console.log(JSON.stringify({ tables: Object.keys(tables).length, columns: cols, foreignKeys: fkSql, checks, indexes: Object.keys(idx).length }));
 if (errs.length) { console.log('MIGRATION DIFFERS (' + errs.length + ')'); errs.slice(0, 40).forEach(e => console.log(' - ' + e)); process.exit(1); }
 console.log('MIGRATION MATCHES MODEL');

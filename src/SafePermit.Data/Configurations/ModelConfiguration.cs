@@ -1596,7 +1596,7 @@ internal static class ModelConfiguration
             e.ToTable("commercial_requests", tb =>
             {
                 tb.HasCheckConstraint("CK_commercial_requests_kind", "[kind] IN (N'DEMO', N'QUOTATION', N'RENEWAL')");
-                tb.HasCheckConstraint("CK_commercial_requests_kind", "([kind] = N'DEMO' AND [contact_name] IS NOT NULL AND [sites] IS NOT NULL AND [people] IS NOT NULL AND [consent] = 1) OR ([kind] <> N'DEMO' AND [owner_key] IS NOT NULL)");
+                tb.HasCheckConstraint("CK_commercial_requests_kind_fields", "([kind] = N'DEMO' AND [contact_name] IS NOT NULL AND [sites] IS NOT NULL AND [people] IS NOT NULL AND [consent] = 1) OR ([kind] <> N'DEMO' AND [owner_key] IS NOT NULL)");
             });
             e.HasKey(x => x.Id).HasName("PK_commercial_requests");
             e.Property(x => x.Id).HasColumnName("id").HasColumnType("char(36)").IsRequired().HasDefaultValueSql("(CONVERT(char(36), NEWID()))").ValueGeneratedNever();
