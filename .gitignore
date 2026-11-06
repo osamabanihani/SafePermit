@@ -20,3 +20,6 @@ bin/
 obj/
 *.user
 .vs/
+
+# Test screenshots must never land in the published folder
+/src/SafePermit.Web/wwwroot/docs/
