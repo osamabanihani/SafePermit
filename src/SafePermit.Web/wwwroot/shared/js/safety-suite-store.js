@@ -84,5 +84,42 @@ if(type==="incidents"&&item.status==="Closed"&&old?.status!=="Closed"){const lin
  permits(){return root.SafePermitData?.repository?.listKnownPermits?.()||Promise.resolve([]);},
  async summary(){const entries=await Promise.all(TYPES.map(t=>adapter.list(t)));return Object.fromEntries(TYPES.map((t,i)=>[t,entries[i].length]));}
 });
-root.SafePermitSafety=adapter;
+// ---- Server mode: gates, isolations (LOTO) and stop-work cases are stored by the server (/api/safety), which also decides who may record or verify them.
+// The other collections (risks, zones, conflicts, indicators, passports, incidents, actions) are still kept in this browser until their own server slice.
+const serverMode=/(?:^|;\s*)safepermit_mode=server/.test((root.document&&root.document.cookie)||"");
+const KINDS=Object.freeze({gates:"gates",isolations:"isolations",stopworks:"stop-work"});
+const LABEL=Object.freeze({PENDING:"Pending",VERIFIED:"Verified",CLOSED:"Closed",OPEN:"Stopped"});
+const utc=iso=>iso?(/[zZ]|[+-]\d\d:?\d\d$/.test(iso)?iso:iso+"Z"):undefined;
+const fromServer=r=>({id:r.id,title:r.title,permitId:r.permitNumber,owner:r.decidedByName||r.reportedByName||"",area:r.location||"",controls:r.details||"",status:LABEL[r.status]||r.status,
+ verificationEvidence:r.evidence||"",evidence:"",createdAt:utc(r.createdAt),updatedAt:utc(r.updatedAt),version:r.version});
+const call=(...args)=>root.SafePermitServerApi.call(...args);
+function announce(type){root.dispatchEvent(new CustomEvent("safepermit:safety-updated",{detail:{type}}));root.dispatchEvent(new CustomEvent("safepermit:permits-updated"));}
+const server=Object.freeze({...adapter,serverMode:true,
+ async list(type){if(!KINDS[type])return adapter.list(type);return (await call("GET","safety/"+KINDS[type])).map(fromServer);},
+ async get(type,id){if(!KINDS[type])return adapter.get(type,id);return (await server.list(type)).find(x=>x.id===id)||null;},
+ async upsert(type,payload){
+  if(!KINDS[type])return adapter.upsert(type,payload);
+  const evidence=String(payload.evidence||"").trim(),wanted=payload.status;
+  let result;
+  if(!payload.id){
+   const body=type==="gates"?{permit:payload.permitId,title:payload.title,requiredEvidence:payload.controls}
+    :type==="isolations"?{permit:payload.permitId,title:payload.title,location:payload.area||null,energyAndControlDetails:payload.controls}
+    :{permit:payload.permitId,title:payload.title,unsafeCondition:payload.controls,location:payload.area||null};
+   result=await call("POST","safety/"+KINDS[type],body);
+   if(type!=="stopworks"&&wanted==="Verified")result=await call("POST","safety/"+KINDS[type]+"/"+result.id+"/verify",{evidence});
+  }else{
+   const existing=await server.get(type,payload.id);
+   if(!existing)throw Error("Record not found");
+   if(wanted===existing.status)return existing;
+   if(type==="stopworks"&&wanted==="Closed")result=await call("POST","safety/stop-work/"+existing.id+"/close",{evidence,resumptionConditions:payload.controls||null});
+   else if(type!=="stopworks"&&wanted==="Verified"&&existing.status==="Pending")result=await call("POST","safety/"+KINDS[type]+"/"+existing.id+"/verify",{evidence});
+   else if(type==="isolations"&&wanted==="Closed"&&existing.status==="Verified")result=await call("POST","safety/isolations/"+existing.id+"/release",{evidence});
+   else throw Error("This change is not allowed. A record moves Pending → Verified"+(type==="isolations"?" → Closed (released)":"")+"; a stop-work case is closed here and resumed from Controlled Resume.");
+  }
+  announce(type);return fromServer(result);
+ },
+ async remove(type,id,options){if(!KINDS[type])return adapter.remove(type,id,options);throw Error("Safety records are retained for audit and cannot be deleted.");},
+ async summary(){const entries=await Promise.all(TYPES.map(t=>server.list(t)));return Object.fromEntries(TYPES.map((t,i)=>[t,entries[i].length]));}
+});
+root.SafePermitSafety=serverMode?server:adapter;
 })(typeof window!=="undefined"?window:globalThis);

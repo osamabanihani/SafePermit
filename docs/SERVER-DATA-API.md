@@ -97,16 +97,41 @@ Permit pages in server mode: `shared/js/data-adapter.js` binds the same reposito
 Verified by `tools/e2e-permits.cjs` (20 real-browser checks: wizard from a released task, submit, another worker cannot see it, supervisor returns, worker corrects and resubmits (cycle 2, revision 1, history kept), the three approvals through the real review pages, activation checks, activate, close) plus the 59 integration tests, the 13 task checks and the 537 legacy browser tests (local mode unchanged).
 
 Known limits until the next slices:
-- **LOTO / isolation and other safety blockers are still browser-local.** The integrated safety review (`safety-workflow.js`) requires a verified isolation record when the checklist answers LOTO "Yes". Those records are not on the server yet (slice 4f), so in server mode a permit with LOTO "Yes" cannot pass the Safety and Admin review pages or activation. Answering LOTO "Not applicable" works end to end. Moving isolations, gates, passports, SIMOPS, stop-work and resume to the server (4f) removes this limit.
-- Stop-work, resume and completion reports (4f, 4g) are not on the server; `savePermit` refuses any status change other than activate, close and cancel, and closing a task permit needs the explicit no-report exception until reports are on the server.
+- **LOTO / isolation, gates, stop-work and resume are on the server** (slice 4f part 1, below). Risk register, SIMOPS conflicts, passports, incidents and corrective actions are still browser-local.
+- Completion reports (4g) are not on the server; `savePermit` accepts only activate, close and cancel (stop and resume have their own endpoints), and closing a task permit needs the explicit no-report exception until reports are on the server.
 - Some pages still contain bundled sample rows in their HTML (for example PTW-1045 on the admin pending list); they are removed in phase 5.
 - Browsers cache the `.js` files: after an upgrade, hard-refresh once (the page URLs carry a version query).
+
+### Slice 4f (part 1): Safety records that stop a permit (2026-11-06)
+
+Gates, isolations (LOTO), stop-work cases and controlled resume now live on the server. `SafetyController` (`/api/safety`), `SafetyService` (the blockers).
+
+| Method and path | Who | Purpose |
+|---|---|---|
+| `GET /api/safety/gates`, `/isolations`, `/stop-work` (`?permit=`) | everyone who can see the permit | Role-filtered lists (worker: own permits, supervisor: assigned, Safety Officer: their sites, Admin: all). |
+| `GET /api/safety/review/{permit}` | same | The blockers: `{ eligible, blockers[], unverifiedGates, openStopWork, isolationsToVerify, isolationMissing }`. `{permit}` is the id or the PTW number. |
+| `POST /api/safety/gates` `{ permit, title, requiredEvidence }`, `POST .../gates/{id}/verify` `{ evidence 10+ }` | **Safety Officer** of the permit's site (`safety.manage`) | PENDING then VERIFIED. Refused on a finished permit. |
+| `POST /api/safety/isolations` `{ permit, title, location?, energyAndControlDetails }`, `.../verify`, `.../release` | Safety Officer | PENDING, VERIFIED, then CLOSED (released). Evidence 10+ characters each time. |
+| `POST /api/safety/stop-work` `{ permit, title, unsafeCondition, location? }` | the permit's worker (own live permit, `permit.stop`), the assigned supervisor, a Safety Officer at the site, an Admin | Opens a case, writes a `permit_suspensions` row (previous stage kept) and moves the permit to STOPPED in one transaction. Only a live permit (pending review, approved or active); one open case per permit. |
+| `POST /api/safety/stop-work/{id}/close` `{ evidence 10+, resumptionConditions? }` | Safety Officer | Closes the case. It does **not** resume the permit. |
+| `POST /api/safety/resume/request` `{ permit, reason 5+ }` | same people as stop | Only for a STOPPED permit whose case is closed and with no request pending. |
+| `POST /api/safety/resume/decide` `{ permit, decision: approve/reject, evidence 5+ }` | Safety Officer (`stop.resume.decide`) | Reject keeps the permit STOPPED. Approve re-checks the other blockers, that the end has not passed and that the previous stage is resumable; the permit returns to its previous stage, except **Active work, which goes back to Pending Safety Review**: the Safety and Admin steps of the current cycle are reopened, the old decisions are kept in a `permit_revisions` row and the revision number rises. |
+
+What the blockers are (computed from the database, never from the browser): an open stop-work case, the permit being STOPPED or having a pending resume request, any gate not VERIFIED, any isolation not VERIFIED or CLOSED, and LOTO "Yes" on the checklist with no isolation recorded (not required at the Supervisor stage, so the chain cannot deadlock). The server consults them when a reviewer approves (Safety and Admin stages), when the Admin activates, and when a stopped permit resumes; closing a permit is refused while a stop-work case is open or an isolation is still applied (verified but not released). Every action is audited.
+
+Pages in server mode: `shared/js/safety-suite-store.js` sends gates, isolations and stop-work records to this API (the command center, Digital LOTO and Stop-Work tabs, with an extra **evidence** field that the server requires to mark Verified / Closed); `shared/js/safety-workflow.js` answers `getReview`, `recordStopWork`, `requestResume` and `decideResume` from the server; the worker's stop-work button, `safety/controlled-resume` and the Admin closure check use them unchanged. The permit record shows stopped / resume information (`previousStatusBeforeStop`, `stopWorkCaseId`, `resumeRequest`, `resumeReview`).
+
+Verified by 4 new integration tests (63 in total: roles, blockers at approval / activation / closure, isolation release, stop and resume including reject, re-authorization of Active work and the supervisor-stopped path) and by `tools/e2e-permits.cjs` (27 real-browser checks; the new ones drive the Safety Officer review page, the command center, the worker stop button and the controlled-resume page with a LOTO "Yes" permit).
+
+Still browser-local until their own slice (not consulted by the server's blockers): risk register, zones, SIMOPS conflicts, risk indicators, safety passports, incidents, corrective actions and compliance verification (4f part 2), final reports and notifications (4g).
+
+Rules added by the server that the browser prototype did not have, for the owner to confirm: only a Safety Officer verifies gates and isolations and closes a stop-work case; evidence minimums (10 characters, 5 for a resume); a closed case does not resume the permit; an isolation must be released before the permit closes.
 
 ## Not done yet (in the order they depend on each other)
 
 | Slice | What moves to the server | Why this order |
 |---|---|---|
-| 4f | **Safety records**: gates, isolations (LOTO), passports, SIMOPS, stop-work cases, resume requests, incidents, corrective actions, risk register | Blockers feed activation (4e). |
+| 4f (rest) | **Other safety records**: risk register, SIMOPS conflicts, safety passports, incidents, corrective actions, risk indicators | Gates, isolations, stop-work and resume are done (above). |
 | 4g | **Final work report** and its review; **notifications**, **reports/audit**, **contact messages** | Depend on permits and tasks. |
 
 Each slice follows the same pattern as 4a (controller + rules + integration tests + page switch + browser check). When 4b-4g are done: flip the default to `server`, delete the browser-local accounts and sample data (phase 5), convert the 537 browser tests to run against the server.

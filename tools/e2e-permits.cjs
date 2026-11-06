@@ -1,5 +1,5 @@
 /* End-to-end check of the permit workflow in a real browser: the worker prepares a permit from a released task through the four wizard pages,
-   the supervisor returns it, the worker corrects and resubmits, then supervisor, safety officer and admin approve and the admin activates and closes it.
+   the supervisor returns it, the worker corrects and resubmits, then supervisor, safety officer and admin approve and the admin activates and closes it. A second permit (LOTO "yes") then exercises the safety records: isolation, stop-work and controlled resume.
    Real Kestrel host, real SQL Server, real installer command, THROWAWAY database (SafePermit_E2E_xxxxxxxx, dropped at the end). Never touches
    SafePermit_Dev. All accounts are synthetic. Usage: node tools/e2e-permits.cjs */
 const path = require('path'), fs = require('fs'), crypto = require('crypto');
@@ -207,6 +207,89 @@ function session() {
     await statusIs('CLOSED');
     list = await permits();
     check('the admin closes the permit with a note (explicit no-report exception until reports are on the server)', list[0].status === 'CLOSED' && list[0].closedWithoutReport === true && /Bracket welded/.test(list[0].closureNotes), JSON.stringify(list[0]).slice(0, 200));
+
+    // ================= slice 4f: safety records (LOTO isolation, stop-work, controlled resume) through the real pages =================
+    // A second released task; the worker's permit (prepared through the API: the wizard was exercised above) answers LOTO "yes".
+    const task2 = await own.supervisor.call('POST', '/api/tasks', {
+      title: 'Replace pump valve', description: 'Replace the isolation valve on the pump discharge line.', permitTypeId: type.id, siteId: site.id, areaId: area.id,
+      plannedStartAt: new Date(Date.now() - 3600000).toISOString(), plannedEndAt: new Date(Date.now() + 5 * 3600000).toISOString(), workerIds: [people.worker.id],
+      hazards: [{ hazard: 'Stored energy', controls: 'Lock-out and tag-out of the pump feeder', initialLikelihood: 4, initialSeverity: 4, residualLikelihood: 2, residualSeverity: 2 }],
+    });
+    await own.safety.call('POST', `/api/tasks/${task2.id}/recommendation`, { hazards: task2.hazards.map(h => ({ hazard: h.hazard, controls: h.controls, initialLikelihood: h.initialLikelihood, initialSeverity: h.initialSeverity, residualLikelihood: h.residualLikelihood, residualSeverity: h.residualSeverity })) });
+    await own.supervisor.call('POST', `/api/tasks/${task2.id}/release`);
+    const draft2 = await own.worker.call('POST', '/api/permits', { taskId: task2.id });
+    const codes = ['ppe', 'isolation', 'loto', 'barricade', 'tools', 'access', 'lighting', 'emergency', 'housekeeping', 'toolbox'];
+    await own.worker.call('PUT', `/api/permits/${draft2.id}/details`, { plannedWorkerCount: 1 });
+    await own.worker.call('PUT', `/api/permits/${draft2.id}/risk`, { hazards: [] });
+    await own.worker.call('PUT', `/api/permits/${draft2.id}/checklist`, { answers: codes.map(item => ({ item, answer: 'yes', comment: null })) });
+    await own.worker.call('POST', `/api/permits/${draft2.id}/submit`);
+    await own.supervisor.call('POST', `/api/permits/${draft2.id}/decision`, { decision: 'approve', comment: 'Operationally reviewed.' });
+    const number2 = draft2.permitNumber;
+    const status2 = status => until(async s => (await (await fetch('/api/permits')).json()).find(p => p.permitNumber === s.n)?.status === s.status, 'permit 2 status ' + status, { n: number2, status });
+    const approveAsSafety = () => b.eval(() => {
+      [...document.querySelectorAll('input[name=safetyDecision]')].find(r => /approve/i.test(r.value)).click();
+      const c = document.getElementById('safetyComment'); c.value = 'Safety controls verified on site.'; c.dispatchEvent(new Event('input', { bubbles: true }));
+      const k = document.getElementById('safetyConfirmation'); if (!k.checked) k.click();
+      document.getElementById('submitDecisionButton').click();
+    });
+
+    await signOut();
+    await signIn('safety@e2e.test', people.safety.password);
+    await go('/safety/review-permit/?id=' + number2);
+    await until(() => !!document.querySelector('input[name=safetyDecision]'), 'safety review form');
+    await approveAsSafety();
+    await until(() => /LOTO isolation verification required/.test(document.body.innerText), 'LOTO blocker message');
+    check('LOTO "yes" without a verified isolation blocks the Safety decision, with the reason shown (decided by the server)', (await permits()).find(p => p.permitNumber === number2).status === 'PENDING_SAFETY_REVIEW', '');
+
+    await go('/safety/risk-command-center/?id=' + number2 + '#isolations');
+    await until(() => !!document.getElementById('suite-new') && document.getElementById('suite-title').innerText === 'Digital LOTO', 'command center on isolations');
+    await b.eval(() => document.getElementById('suite-new').click()); await delay(500);
+    await b.eval(() => {
+      const f = document.getElementById('suite-form'), set = (n, v) => { const e = f.elements[n]; e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); };
+      set('title', 'Pump feeder isolation'); set('area', 'Pump house'); set('owner', 'Sara Safety'); set('controls', 'Electrical lock-out and tag on feeder breaker 7');
+      set('evidence', 'Zero energy verified with tester at 09:10'); set('status', 'Verified'); f.requestSubmit();
+    });
+    await until(async () => { const r = await (await fetch('/api/safety/isolations')).json(); return r.length === 1 && r[0].status === 'VERIFIED' && r[0].decidedByName === 'Sara Safety'; }, 'isolation verified by the safety officer');
+    check('the Safety Officer records and verifies the isolation through the command center; the server stores it with the verifier', true);
+    await go('/safety/review-permit/?id=' + number2);
+    await until(() => !!document.querySelector('input[name=safetyDecision]'), 'safety review form (again)');
+    await approveAsSafety();
+    await status2('PENDING_ADMIN_APPROVAL');
+    check('with the isolation verified the Safety decision is accepted', true);
+    await signOut();
+
+    await admin.call('POST', `/api/permits/${draft2.id}/decision`, { decision: 'approve', comment: 'Final approval.' });
+    await admin.call('POST', `/api/permits/${draft2.id}/activate`, {});
+    check('the Admin approves and activates (the same blockers are checked by the server)', (await admin.get('/api/permits')).find(p => p.permitNumber === number2).status === 'ACTIVE', '');
+
+    await signIn('worker@e2e.test', people.worker.password);
+    await go('/worker/permit-details/?id=' + number2);
+    await until(() => !!document.querySelector('.sp-worker-stop form'), 'stop-work form for an active permit');
+    await b.eval(() => { const f = document.querySelector('.sp-worker-stop form'); f.querySelector('textarea').value = 'Gas smell near the pump'; f.requestSubmit(); });
+    await status2('STOPPED');
+    check('the worker stops their own active permit; the server suspends it and opens a stop-work case', (await b.eval(async () => (await (await fetch('/api/safety/stop-work')).json())[0].status)) === 'OPEN', '');
+    await signOut();
+
+    await signIn('safety@e2e.test', people.safety.password);
+    await go('/safety/risk-command-center/#stopworks');
+    await until(() => [...document.querySelectorAll('#suite-list button')].some(x => /Edit/.test(x.textContent)), 'stop-work case listed');
+    await b.eval(() => [...document.querySelectorAll('#suite-list button')].find(x => /Edit/.test(x.textContent)).click()); await delay(500);
+    await b.eval(() => { const f = document.getElementById('suite-form'), set = (n, v) => { const e = f.elements[n]; e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); }; set('evidence', 'Leak repaired and gas test clear at 10:05'); set('status', 'Closed'); f.requestSubmit(); });
+    await until(async () => (await (await fetch('/api/safety/stop-work')).json())[0].status === 'CLOSED', 'case closed');
+    await status2('STOPPED');
+    check('the Safety Officer closes the case with evidence; closing the case does not resume the permit', true);
+
+    await go('/safety/controlled-resume/?id=' + number2);
+    await until(() => /evidence loaded/i.test(document.getElementById('result').innerText), 'resume page loaded the permit');
+    await b.eval(() => { const r = document.getElementById('reason'); r.value = 'Leak repaired and gas test clear'; r.dispatchEvent(new Event('input', { bubbles: true })); document.getElementById('request').click(); });
+    await until(async n => (await (await fetch('/api/permits')).json()).find(p => p.permitNumber === n).safety.resumeRequest?.status === 'PENDING', 'resume request stored', number2);
+    await b.eval(() => {
+      const set = (id, v) => { const e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); };
+      set('reviewer', 'Sara Safety'); set('notes', 'Ventilation and gas test verified'); set('decision', 'approve'); document.getElementById('submit').click();
+    });
+    await status2('PENDING_SAFETY_REVIEW');
+    check('the authorized resume sends Active work back to Safety review (re-authorization), never straight to Active', (await permits()).find(p => p.permitNumber === number2).revision === 1, '');
+    await shot('permits-resume-server-mode');
     check('no page errors', b.errors.length === 0, JSON.stringify(b.errors.slice(0, 3)));
   } catch (error) {
     check('script completed', false, error.stack || String(error));

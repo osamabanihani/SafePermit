@@ -34,7 +34,8 @@ public sealed class PermitsApiTests(AppFixture app)
         new { hazard = name, controls = "Barrier tape and overhead exclusion zone", initialLikelihood = il, initialSeverity = isv, residualLikelihood = rl, residualSeverity = rs };
 
     private static readonly string[] Codes = ["ppe", "isolation", "loto", "barricade", "tools", "access", "lighting", "emergency", "housekeeping", "toolbox"];
-    private static object[] Answers(string answer = "yes") => Codes.Select(c => (object)new { item = c, answer, comment = (string?)null }).ToArray();
+    // LOTO defaults to "not applicable": a "yes" needs a verified isolation record from the Safety Officer (see the safety tests).
+    private static object[] Answers(string answer = "yes", string loto = "na") => Codes.Select(c => (object)new { item = c, answer = c == "loto" ? loto : answer, comment = (string?)null }).ToArray();
     private static object Details(int workers = 2, string ppe = "Gloves, helmet, glasses", string emergency = "Muster at gate B and call the control room", string work = "Replace the isolation valve on line 4") =>
         new { workDetails = work, plannedWorkerCount = workers, toolsAndEquipment = "Spanner set", requiredPpe = ppe, emergencyInstructions = emergency };
 
@@ -495,5 +496,158 @@ public sealed class PermitsApiTests(AppFixture app)
             Assert.Null(log.ActorUserId);
         }
         Assert.Equal("NOT_APPROVED", await (await f.Admin.PostJsonAsync($"/api/permits/{approved}/activate")).ErrorCodeAsync());
+    }
+
+    // ---------------------------------------------------------------- safety records (slice 4f)
+
+    private static async Task<string> ReadyWithLotoAsync(Flow f, string loto)
+    {
+        var id = await DraftAsync(f);
+        await PutAsync(f.Worker, $"/api/permits/{id}/details", Details());
+        await PutAsync(f.Worker, $"/api/permits/{id}/risk", new { hazards = new[] { Hazard("Hot surface") } });
+        Assert.Equal(HttpStatusCode.OK, (await PutAsync(f.Worker, $"/api/permits/{id}/checklist", new { answers = Answers("yes", loto) })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await f.Worker.PostJsonAsync($"/api/permits/{id}/submit")).StatusCode);
+        return id;
+    }
+
+    private static async Task<JsonElement> SafetyOk(HttpResponseMessage response) { Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync()); return await Json(response); }
+
+    [Fact]
+    public async Task Gates_and_isolations_are_recorded_and_verified_only_by_the_safety_officer_and_block_approval_until_cleared()
+    {
+        var f = await ReleasedTaskAsync();
+        var id = await ReadyWithLotoAsync(f, loto: "yes");
+        Assert.Equal(HttpStatusCode.OK, (await f.Supervisor.PostJsonAsync($"/api/permits/{id}/decision", new { decision = "approve" })).StatusCode); // the supervisor stage is exempt from LOTO
+
+        // Nobody but a Safety Officer records gates or isolations.
+        foreach (var client in new[] { f.Worker, f.Supervisor, f.Admin })
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, (await client.PostJsonAsync("/api/safety/gates", new { permit = id, title = "Gas test", requiredEvidence = "Gas test certificate" })).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await client.PostJsonAsync("/api/safety/isolations", new { permit = id, title = "Pump isolation", energyAndControlDetails = "Electrical lock-out" })).StatusCode);
+        }
+        Assert.Equal(HttpStatusCode.Unauthorized, (await app.NewClient().GetAsync("/api/safety/gates")).StatusCode);
+
+        // LOTO "yes" and no isolation record: the Safety stage is blocked, and the reason is stated.
+        var review = await Json(await f.Safety.GetAsync($"/api/safety/review/{id}"));
+        Assert.False(review.GetProperty("eligible").GetBoolean());
+        Assert.Contains("LOTO isolation verification required", review.GetProperty("blockers").EnumerateArray().Select(x => x.GetString()));
+        var blocked = await f.Safety.PostJsonAsync($"/api/permits/{id}/decision", new { decision = "approve" });
+        Assert.Equal(HttpStatusCode.Conflict, blocked.StatusCode);
+        Assert.Equal("SAFETY_BLOCKED", await blocked.ErrorCodeAsync());
+
+        var gate = await SafetyOk(await f.Safety.PostJsonAsync("/api/safety/gates", new { permit = id, title = "Gas test", requiredEvidence = "Gas test certificate" }));
+        var isolation = await SafetyOk(await f.Safety.PostJsonAsync("/api/safety/isolations", new { permit = id, title = "Pump isolation", location = "Pump house", energyAndControlDetails = "Electrical lock-out and tag" }));
+        Assert.Equal("PENDING", gate.GetProperty("status").GetString());
+        Assert.Equal("EVIDENCE_REQUIRED", await (await f.Safety.PostJsonAsync($"/api/safety/gates/{gate.GetProperty("id").GetString()}/verify", new { evidence = "short" })).ErrorCodeAsync());
+        Assert.Equal(HttpStatusCode.Forbidden, (await f.Admin.PostJsonAsync($"/api/safety/gates/{gate.GetProperty("id").GetString()}/verify", new { evidence = "Certificate checked on site" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await f.Safety.PostJsonAsync($"/api/permits/{id}/decision", new { decision = "approve" })).StatusCode); // gate and isolation still open
+
+        Assert.Equal("VERIFIED", (await SafetyOk(await f.Safety.PostJsonAsync($"/api/safety/gates/{gate.GetProperty("id").GetString()}/verify", new { evidence = "Certificate checked on site" }))).GetProperty("status").GetString());
+        Assert.Equal(HttpStatusCode.Conflict, (await f.Safety.PostJsonAsync($"/api/safety/gates/{gate.GetProperty("id").GetString()}/verify", new { evidence = "Certificate checked again" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await f.Safety.PostJsonAsync($"/api/permits/{id}/decision", new { decision = "approve" })).StatusCode); // isolation still pending
+        Assert.Equal(HttpStatusCode.Conflict, (await f.Safety.PostJsonAsync($"/api/safety/isolations/{isolation.GetProperty("id").GetString()}/release", new { evidence = "Releasing before verifying" })).StatusCode);
+        Assert.Equal("VERIFIED", (await SafetyOk(await f.Safety.PostJsonAsync($"/api/safety/isolations/{isolation.GetProperty("id").GetString()}/verify", new { evidence = "Zero energy verified with tester" }))).GetProperty("status").GetString());
+
+        Assert.Equal(HttpStatusCode.OK, (await f.Safety.PostJsonAsync($"/api/permits/{id}/decision", new { decision = "approve" })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await f.Admin.PostJsonAsync($"/api/permits/{id}/decision", new { decision = "approve" })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await f.Admin.PostJsonAsync($"/api/permits/{id}/activate")).StatusCode);
+
+        // An isolation applied for the work must be released before the permit can close.
+        var closing = await f.Admin.PostJsonAsync($"/api/permits/{id}/close", new { note = "Work finished and handed back.", withoutReport = true });
+        Assert.Equal(HttpStatusCode.Conflict, closing.StatusCode);
+        Assert.Equal("CLOSURE_BLOCKED", await closing.ErrorCodeAsync());
+        Assert.Equal("CLOSED", (await SafetyOk(await f.Safety.PostJsonAsync($"/api/safety/isolations/{isolation.GetProperty("id").GetString()}/release", new { evidence = "Locks removed and area restored" }))).GetProperty("status").GetString());
+        Assert.Equal("CLOSED", (await Json(await f.Admin.PostJsonAsync($"/api/permits/{id}/close", new { note = "Work finished and handed back.", withoutReport = true }))).GetProperty("status").GetString());
+    }
+
+    [Fact]
+    public async Task An_unverified_gate_blocks_activation_too_even_after_approval()
+    {
+        var f = await ReleasedTaskAsync();
+        var id = await ApprovedAsync(f);
+        var gate = await SafetyOk(await f.Safety.PostJsonAsync("/api/safety/gates", new { permit = id, title = "Hot work area check", requiredEvidence = "Fire watch signed on" }));
+        var refused = await f.Admin.PostJsonAsync($"/api/permits/{id}/activate");
+        Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
+        Assert.Equal("SAFETY_BLOCKED", await refused.ErrorCodeAsync());
+        await SafetyOk(await f.Safety.PostJsonAsync($"/api/safety/gates/{gate.GetProperty("id").GetString()}/verify", new { evidence = "Fire watch signed on at 08:00" }));
+        Assert.Equal(HttpStatusCode.OK, (await f.Admin.PostJsonAsync($"/api/permits/{id}/activate")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Stop_work_suspends_the_permit_and_resume_is_a_separate_authorized_step_that_reauthorizes_active_work()
+    {
+        var f = await ReleasedTaskAsync();
+        var id = await ApprovedAsync(f);
+        Assert.Equal(HttpStatusCode.OK, (await f.Admin.PostJsonAsync($"/api/permits/{id}/activate")).StatusCode);
+        var (stranger, _) = await SignInAsync(RoleKeys.Worker, "p-stop-stranger");
+        Assert.Equal(HttpStatusCode.NotFound, (await stranger.PostJsonAsync("/api/safety/stop-work", new { permit = id, title = "Gas smell", unsafeCondition = "Gas smell at the bracket" })).StatusCode);
+        Assert.Equal("INVALID_REQUEST", await (await f.Worker.PostJsonAsync("/api/safety/stop-work", new { permit = id, title = "x", unsafeCondition = "y" })).ErrorCodeAsync());
+
+        var stopped = await SafetyOk(await f.Worker.PostJsonAsync("/api/safety/stop-work", new { permit = id, title = "Gas smell", unsafeCondition = "Gas smell near the bracket", location = "Pump house" }));
+        var caseId = stopped.GetProperty("id").GetString()!;
+        Assert.Equal("OPEN", stopped.GetProperty("status").GetString());
+        var view = await Json(await f.Admin.GetAsync($"/api/permits/{id}"));
+        Assert.Equal("STOPPED", view.GetProperty("status").GetString());
+        Assert.Equal("ACTIVE", view.GetProperty("safety").GetProperty("previousStatusBeforeStop").GetString());
+        Assert.Equal(HttpStatusCode.Conflict, (await f.Worker.PostJsonAsync("/api/safety/stop-work", new { permit = id, title = "Again", unsafeCondition = "Second report" })).StatusCode);
+
+        // A stopped permit cannot be closed or approved, and resume cannot be requested while the case is open.
+        Assert.Equal(HttpStatusCode.Conflict, (await f.Admin.PostJsonAsync($"/api/permits/{id}/close", new { note = "Closing a stopped permit", withoutReport = true })).StatusCode);
+        Assert.Equal("CASE_OPEN", await (await f.Worker.PostJsonAsync("/api/safety/resume/request", new { permit = id, reason = "Gas cleared" })).ErrorCodeAsync());
+        Assert.Equal(HttpStatusCode.Forbidden, (await f.Worker.PostJsonAsync($"/api/safety/stop-work/{caseId}/close", new { evidence = "Worker trying to close it" })).StatusCode);
+        Assert.Equal("EVIDENCE_REQUIRED", await (await f.Safety.PostJsonAsync($"/api/safety/stop-work/{caseId}/close", new { evidence = "short" })).ErrorCodeAsync());
+        Assert.Equal("CLOSED", (await SafetyOk(await f.Safety.PostJsonAsync($"/api/safety/stop-work/{caseId}/close", new { evidence = "Leak repaired and gas test clear", resumptionConditions = "Gas test every hour" }))).GetProperty("status").GetString());
+        Assert.Equal("STOPPED", await StatusAsync(f.Admin, id)); // closing the case does not resume the permit
+
+        Assert.Equal("RATIONALE_REQUIRED", await (await f.Worker.PostJsonAsync("/api/safety/resume/request", new { permit = id, reason = "ok" })).ErrorCodeAsync());
+        Assert.Equal(HttpStatusCode.OK, (await f.Worker.PostJsonAsync("/api/safety/resume/request", new { permit = id, reason = "Leak repaired and gas clear" })).StatusCode);
+        Assert.Equal("RESUME_PENDING", await (await f.Worker.PostJsonAsync("/api/safety/resume/request", new { permit = id, reason = "Asking again" })).ErrorCodeAsync());
+        Assert.Equal("PENDING", (await Json(await f.Admin.GetAsync($"/api/permits/{id}"))).GetProperty("safety").GetProperty("resumeRequest").GetProperty("status").GetString());
+
+        // Only the Safety Officer decides; a rejection keeps the permit stopped.
+        Assert.Equal(HttpStatusCode.Forbidden, (await f.Admin.PostJsonAsync("/api/safety/resume/decide", new { permit = id, decision = "approve", evidence = "Admin is not the reviewer" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await f.Supervisor.PostJsonAsync("/api/safety/resume/decide", new { permit = id, decision = "approve", evidence = "Supervisor is not the reviewer" })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await f.Safety.PostJsonAsync("/api/safety/resume/decide", new { permit = id, decision = "reject", evidence = "Controls not sufficient yet" })).StatusCode);
+        Assert.Equal("STOPPED", await StatusAsync(f.Admin, id));
+        Assert.Equal("NO_PENDING_RESUME", await (await f.Safety.PostJsonAsync("/api/safety/resume/decide", new { permit = id, decision = "approve", evidence = "Nothing pending now" })).ErrorCodeAsync());
+
+        // A second request is approved: Active work returns to Safety review, never straight to Active.
+        Assert.Equal(HttpStatusCode.OK, (await f.Worker.PostJsonAsync("/api/safety/resume/request", new { permit = id, reason = "Additional ventilation installed" })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await f.Safety.PostJsonAsync("/api/safety/resume/decide", new { permit = id, decision = "approve", evidence = "Ventilation and gas test verified" })).StatusCode);
+        var resumed = await Json(await f.Admin.GetAsync($"/api/permits/{id}"));
+        Assert.Equal("PENDING_SAFETY_REVIEW", resumed.GetProperty("status").GetString());
+        Assert.Equal(1, resumed.GetProperty("revision").GetInt32());
+        var current = resumed.GetProperty("approvals").EnumerateArray().Where(a => a.GetProperty("cycle").GetInt32() == resumed.GetProperty("reviewCycle").GetInt32()).ToList();
+        Assert.Equal("APPROVED", current.Single(a => a.GetProperty("step").GetInt32() == 1).GetProperty("decision").GetString());
+        Assert.All(current.Where(a => a.GetProperty("step").GetInt32() >= 2), a => Assert.Equal("PENDING", a.GetProperty("decision").GetString()));
+        using var scope = app.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<SafePermitDbContext>();
+        Assert.Equal(1, await db.PermitRevisions.CountAsync(r => r.PermitId == id && r.Reason == "Resumed work must be re-authorized"));
+        Assert.Contains("PERMIT_STOPPED", await db.AuditLogs.Where(a => a.EntityId == id).Select(a => a.Action).ToListAsync());
+
+        // The work then goes through the Safety and Admin decisions again.
+        Assert.Equal(HttpStatusCode.OK, (await f.Safety.PostJsonAsync($"/api/permits/{id}/decision", new { decision = "approve" })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await f.Admin.PostJsonAsync($"/api/permits/{id}/decision", new { decision = "approve" })).StatusCode);
+        Assert.Equal("APPROVED", await StatusAsync(f.Admin, id));
+    }
+
+    [Fact]
+    public async Task A_permit_stopped_before_activation_resumes_to_its_previous_stage_and_only_live_permits_can_be_stopped()
+    {
+        var f = await ReleasedTaskAsync();
+        var draft = await DraftAsync(f);
+        Assert.Equal(HttpStatusCode.Conflict, (await f.Worker.PostJsonAsync("/api/safety/stop-work", new { permit = draft, title = "Too early", unsafeCondition = "A draft is not live work" })).StatusCode);
+        var id = await ApprovedAsync(await ReleasedTaskAsync());
+        var g = await ReleasedTaskAsync();
+        var approved = await ApprovedAsync(g);
+        var stopped = await SafetyOk(await g.Supervisor.PostJsonAsync("/api/safety/stop-work", new { permit = approved, title = "Crane nearby", unsafeCondition = "Crane operating over the area" })); // the assigned supervisor may stop
+        Assert.Equal("STOPPED", await StatusAsync(g.Admin, approved));
+        Assert.Equal(HttpStatusCode.Conflict, (await g.Admin.PostJsonAsync($"/api/permits/{approved}/activate")).StatusCode);
+        await SafetyOk(await g.Safety.PostJsonAsync($"/api/safety/stop-work/{stopped.GetProperty("id").GetString()}/close", new { evidence = "Crane moved to another area" }));
+        await SafetyOk(await g.Supervisor.PostJsonAsync("/api/safety/resume/request", new { permit = approved, reason = "Crane moved away from the area" }));
+        await SafetyOk(await g.Safety.PostJsonAsync("/api/safety/resume/decide", new { permit = approved, decision = "approve", evidence = "Area clear and verified" }));
+        Assert.Equal("APPROVED", await StatusAsync(g.Admin, approved));
+        Assert.Equal(HttpStatusCode.OK, (await g.Admin.PostJsonAsync($"/api/permits/{approved}/activate")).StatusCode);
+        _ = id;
     }
 }

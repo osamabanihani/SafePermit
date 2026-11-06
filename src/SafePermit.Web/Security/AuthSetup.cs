@@ -71,6 +71,7 @@ public static class AuthSetup
         services.AddScoped<SafePermit.Web.Permits.PermitConfiguration>();
         services.AddScoped<SafePermit.Web.Permits.AuditWriterForPermits>();
         services.AddScoped<SafePermit.Web.Permits.PermitService>();
+        services.AddScoped<SafePermit.Web.Permits.SafetyService>();
         services.AddHostedService<SafePermit.Web.Permits.PermitExpiryService>();
         services.AddScoped<OrganizationProvider>();
         services.AddAuthorizationBuilder()

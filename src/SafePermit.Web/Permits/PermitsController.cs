@@ -31,7 +31,7 @@ public sealed record CancelPermitRequest([StringLength(1000)] string? Reason, in
 [Route("api/permits")]
 [AutoValidateAntiforgeryToken]
 [Authorize(Policy = Policies.AnyRole)]
-public sealed class PermitsController(SafePermitDbContext db, AccessContext access, AuditWriter audit, PermitService service, PermitConfiguration configuration) : ControllerBase
+public sealed class PermitsController(SafePermitDbContext db, AccessContext access, AuditWriter audit, PermitService service, PermitConfiguration configuration, SafetyService safety) : ControllerBase
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private static readonly string[] Editable = [PermitStatus.Draft, PermitStatus.Returned];
@@ -268,6 +268,8 @@ public sealed class PermitsController(SafePermitDbContext db, AccessContext acce
             if (permit.PlannedEndAt <= DateTime.UtcNow) return Bad("SCHEDULE_PASSED", "The scheduled end has passed; this permit can no longer be approved.");
             if (!await service.RiskAcceptableAsync(permit.Id, cancel)) return Bad("RISK_NOT_ACCEPTABLE", "The recorded risk is not acceptable (residual risk must be below 10 and below the starting score).");
             if (!await service.ChecklistCompleteAsync(permit.Id, cancel)) return Bad("CHECKLIST_INCOMPLETE", "The safety checklist is not complete.");
+            var review = await safety.ReviewAsync(permit, cancel);
+            if (!review.Eligible) return Conflict(new ErrorResponse("SAFETY_BLOCKED", "Safety review blocked: " + string.Join("; ", review.Blockers)));
         }
 
         var finalStep = decision == "approve" && stage.Next == PermitStatus.Approved;
@@ -312,6 +314,8 @@ public sealed class PermitsController(SafePermitDbContext db, AccessContext acce
         if (approvals.Count != PermitStatus.Chain.Length || approvals.Any(a => a.Decision != "APPROVED")) return Conflict(new ErrorResponse("APPROVALS_INCOMPLETE", "The approval record is incomplete."));
         if (!await service.RiskAcceptableAsync(permit.Id, cancel)) return Conflict(new ErrorResponse("RISK_NOT_ACCEPTABLE", "The recorded risk is not acceptable."));
         if (!await service.ChecklistCompleteAsync(permit.Id, cancel)) return Conflict(new ErrorResponse("CHECKLIST_INCOMPLETE", "The safety checklist is not complete."));
+        var review = await safety.ReviewAsync(permit, cancel);
+        if (!review.Eligible) return Conflict(new ErrorResponse("SAFETY_BLOCKED", "Safety blockers: " + string.Join("; ", review.Blockers)));
         var by = UserId;
         if (!await service.TransitionAsync(permit, PermitStatus.Active, s => s.SetProperty(p => p.ActualStartAt, now).SetProperty(p => p.IssuedAt, now).SetProperty(p => p.IssuedById, by), cancel)) return Stale();
         audit.Add("PERMIT_ACTIVATED", by, "permit", permit.Id);
@@ -328,6 +332,8 @@ public sealed class PermitsController(SafePermitDbContext db, AccessContext acce
         if (denied is not null) return denied;
         if (request.Version is not null && request.Version != permit.Version) return Stale();
         if (permit.Status != PermitStatus.Active) return Conflict(new ErrorResponse("NOT_ACTIVE", "Only an active permit can be closed."));
+        var closureBlocker = await safety.ClosureBlockerAsync(permit, cancel);
+        if (closureBlocker is not null) return Conflict(new ErrorResponse("CLOSURE_BLOCKED", closureBlocker));
         var note = (request.Note ?? "").Trim();
         if (note.Length < 10) return Bad("CLOSURE_NOTE_REQUIRED", "Write a closure note (10 characters or more).");
         var withoutReport = false;
@@ -454,9 +460,20 @@ public sealed class PermitsController(SafePermitDbContext db, AccessContext acce
                                join u in db.Users on a.DecidedById equals u.Id into who from u in who.DefaultIfEmpty()
                                select new ApprovalRecord(a.ReviewCycle, a.StepOrder, a.StepName, a.Decision, u == null ? null : u.FullName, a.DecidedAt, a.Comments)).ToListAsync(cancel);
         var confirmed = await service.ChecklistCompleteAsync(p.Id, cancel);
+        string? previousBeforeStop = null, caseId = null; ResumeInfo? resume = null;
+        if (p.Status == PermitStatus.Stopped)
+        {
+            var suspension = await db.PermitSuspensions.AsNoTracking().Where(x => x.PermitId == p.Id && x.ResumedAt == null).OrderByDescending(x => x.SuspendedAt).FirstOrDefaultAsync(cancel);
+            previousBeforeStop = suspension?.PreviousStatus;
+            caseId = suspension is null ? null : await db.StopWorkCases.AsNoTracking().Where(c => c.SuspensionId == suspension.Id).Select(c => c.Id).FirstOrDefaultAsync(cancel);
+        }
+        var latestResume = await (from r in db.PermitResumeRequests.AsNoTracking() where r.PermitId == p.Id orderby r.RequestedAt descending
+                                  join u in db.Users on r.DecidedById equals u.Id into d from u in d.DefaultIfEmpty()
+                                  select new ResumeInfo(r.Id, r.Reason, r.Status, r.RequestedAt, u == null ? null : u.FullName, r.DecidedAt, r.DecisionEvidence)).FirstOrDefaultAsync(cancel);
+        if (latestResume is not null && (p.Status == PermitStatus.Stopped || latestResume.Status != SafetyStatus.ResumePending)) resume = latestResume;
         return new PermitView(p.Id, p.PermitNumber, p.Status, p.RevisionNumber, p.Version, p.ReviewCycle, p.Title, p.Description, p.TaskId, p.PermitTypeId, type, p.SiteId, site, p.WorkAreaId, area,
             p.PlannedStartAt, p.PlannedEndAt, p.RequestedById, requester, p.SupervisorId, supervisor, p.WorkConditions, p.PlannedWorkerCount, p.ToolsAndEquipment, p.RequiredPpe, p.EmergencyInstructions,
-            hazards, checklist, confirmed, approvals, p.CreatedAt, p.SubmittedAt, p.ApprovedAt, p.ActualStartAt, p.ExpiredAt, p.ClosedAt, p.ClosureNotes, p.ClosedWithoutReport, p.CancellationReason);
+            hazards, checklist, confirmed, approvals, p.CreatedAt, p.SubmittedAt, p.ApprovedAt, p.ActualStartAt, p.ExpiredAt, p.ClosedAt, p.ClosureNotes, p.ClosedWithoutReport, p.CancellationReason, new PermitSafetyInfo(previousBeforeStop, caseId, resume));
     }
 
     private ObjectResult Bad(string code, string message) => StatusCode(StatusCodes.Status400BadRequest, new ErrorResponse(code, message));

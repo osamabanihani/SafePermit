@@ -158,4 +158,17 @@ async function decideResume(permitId,decision,reviewer,notes){
  await repo.savePermit(updated);return clone(updated);
 }
 root.SafePermitWorkflow=Object.freeze({simopsCandidates,scanAndStore,getReview,recordStopWork,requestResume,decideResume,timeOverlap});
+// Server mode: the blockers, stop-work and controlled resume are decided by the server (/api/safety); these functions only ask it.
+// Local-only records (risks, SIMOPS conflicts, passports) are not consulted here until their own server slice.
+if(/(?:^|;\s*)safepermit_mode=server/.test((root.document&&root.document.cookie)||"")){
+ const call=(...args)=>root.SafePermitServerApi.call(...args);
+ const refresh=async()=>{await root.SafePermitData.repository.listKnownPermits();root.dispatchEvent(new CustomEvent("safepermit:permits-updated"));};
+ root.SafePermitWorkflow=Object.freeze({...root.SafePermitWorkflow,
+  async getReview(permitId){const r=await call("GET","safety/review/"+encodeURIComponent(permitId));
+   return {permitId:r.permitNumber,eligibleForDemoApproval:r.eligible,blockers:r.blockers,counts:{gates:r.unverifiedGates,stopworks:r.openStopWork,isolations:r.isolationsToVerify,missingIsolation:r.isolationMissing?1:0}};},
+  async recordStopWork(input){const saved=await call("POST","safety/stop-work",{permit:input.permitId,title:input.title,unsafeCondition:input.controls||input.reason||input.title,location:input.area||null});await refresh();return {id:saved.id,permitId:saved.permitNumber,status:"Stopped"};},
+  async requestResume(permitId,reason){await call("POST","safety/resume/request",{permit:permitId,reason});await refresh();return {permitId,reason,status:"Pending HSE Review"};},
+  async decideResume(permitId,decision,reviewer,notes){await call("POST","safety/resume/decide",{permit:permitId,decision,evidence:notes});await refresh();return root.SafePermitData.repository.getPermit(permitId);}
+ });
+}
 })(typeof window!=='undefined'?window:globalThis);

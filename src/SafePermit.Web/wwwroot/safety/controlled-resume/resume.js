@@ -9,6 +9,8 @@
   if (query) $('permit').value = query;
   function node(tag, text) { const el = document.createElement(tag); if (text !== undefined) el.textContent = text; return el; }
   function feedback(en, ar, error = false) {
+    // In server mode the record is stored by the server, not in this browser.
+    if (window.SafePermitData && window.SafePermitData.mode === 'server') { en = String(en).replace(' saved locally.', ' saved.'); ar = String(ar).replace(' محليًا', ''); }
     lastFeedback = [en, ar];
     $('result').dataset.state = error ? 'error' : 'success';
     $('result').textContent = pick(en, ar);

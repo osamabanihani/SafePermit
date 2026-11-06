@@ -16,7 +16,10 @@ public sealed record PermitView(string Id, string PermitNumber, string Status, i
     string RequestedById, string RequestedByName, string? SupervisorId, string? SupervisorName,
     string? WorkDetails, int PlannedWorkerCount, string? ToolsAndEquipment, string RequiredPpe, string? EmergencyInstructions,
     IReadOnlyList<HazardRecord> Hazards, IReadOnlyList<ChecklistAnswer> Checklist, bool ChecklistConfirmed, IReadOnlyList<ApprovalRecord> Approvals,
-    DateTime CreatedAt, DateTime? SubmittedAt, DateTime? ApprovedAt, DateTime? ActivatedAt, DateTime? ExpiredAt, DateTime? ClosedAt, string? ClosureNotes, bool ClosedWithoutReport, string? CancellationReason);
+    DateTime CreatedAt, DateTime? SubmittedAt, DateTime? ApprovedAt, DateTime? ActivatedAt, DateTime? ExpiredAt, DateTime? ClosedAt, string? ClosureNotes, bool ClosedWithoutReport, string? CancellationReason,
+    PermitSafetyInfo Safety);
+public sealed record ResumeInfo(string Id, string Reason, string Status, DateTime RequestedAt, string? DecidedByName, DateTime? DecidedAt, string? Evidence);
+public sealed record PermitSafetyInfo(string? PreviousStatusBeforeStop, string? StopWorkCaseId, ResumeInfo? ResumeRequest);
 
 /// <summary>The rules every permit write goes through. Nothing the browser sends can skip them.</summary>
 public sealed class PermitService(SafePermitDbContext db, PermitConfiguration configuration, AuditWriterForPermits audit)

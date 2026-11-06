@@ -517,6 +517,16 @@
           entry[FIELD[a.step]] = decision;
         }
       }
+      const safetyInfo = view.safety;
+      if (safetyInfo) {
+        if (safetyInfo.previousStatusBeforeStop) record.previousStatusBeforeStop = STATUS[safetyInfo.previousStatusBeforeStop];
+        if (safetyInfo.stopWorkCaseId) record.stopWorkCaseId = safetyInfo.stopWorkCaseId;
+        const resume = safetyInfo.resumeRequest;
+        if (resume) {
+          record.resumeRequest = {id:resume.id, reason:resume.reason, status:{PENDING:'Pending HSE Review', APPROVED:'Approved', REJECTED:'Rejected'}[resume.status] || resume.status, createdAt:utc(resume.requestedAt)};
+          if (resume.status !== 'PENDING') record.resumeReview = {action:resume.status === 'APPROVED' ? 'approve' : 'reject', reviewer:resume.decidedByName || '', notes:resume.evidence || '', at:utc(resume.decidedAt)};
+        }
+      }
       return record;
     }
     function adopt(views) {
@@ -541,6 +551,7 @@
       if (!response.ok) { const error = Error((data && data.message) || 'The request could not be completed.'); error.code = data && data.code; error.status = response.status; throw error; }
       return data;
     }
+    root.SafePermitServerApi = Object.freeze({call});
     async function refresh(announce) {
       try { adopt(await call('GET', 'permits')); } catch (_) { /* keep the last copy; the next call retries */ }
       if (announce) root.dispatchEvent && root.dispatchEvent(new CustomEvent('safepermit:permits-updated'));

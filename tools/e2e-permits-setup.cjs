@@ -67,6 +67,17 @@ process.on('SIGTERM', () => { cleanup(); process.exit(0); });
     });
     await calls.safety('POST', `/api/tasks/${task.id}/recommendation`, { hazards: task.hazards.map(h => ({ hazard: h.hazard, controls: h.controls, initialLikelihood: h.initialLikelihood, initialSeverity: h.initialSeverity, residualLikelihood: h.residualLikelihood, residualSeverity: h.residualSeverity })) });
     await calls.supervisor('POST', `/api/tasks/${task.id}/release`);
+    // E2E_PERMIT=1 also prepares a submitted permit whose checklist answers LOTO "yes", already approved by the supervisor, so the Safety Officer stage can be tried at once
+    if (process.env.E2E_PERMIT) {
+      const permit = await calls.worker('POST', '/api/permits', { taskId: task.id });
+      const codes = ['ppe', 'isolation', 'loto', 'barricade', 'tools', 'access', 'lighting', 'emergency', 'housekeeping', 'toolbox'];
+      await calls.worker('PUT', `/api/permits/${permit.id}/details`, { plannedWorkerCount: 1 });
+      await calls.worker('PUT', `/api/permits/${permit.id}/risk`, { hazards: [] });
+      await calls.worker('PUT', `/api/permits/${permit.id}/checklist`, { answers: codes.map(item => ({ item, answer: 'yes', comment: null })) });
+      await calls.worker('POST', `/api/permits/${permit.id}/submit`);
+      await calls.supervisor('POST', `/api/permits/${permit.id}/decision`, { decision: 'approve', comment: 'Operationally reviewed.' });
+      console.log('permit ' + permit.permitNumber + ' is waiting for the Safety Officer (LOTO yes)');
+    }
     const admins = { email: 'admin@e2e.test', password: 'E2e-Admin-Pass-1' };
     console.log(JSON.stringify({ ready: true, origin, database, taskId: task.id, admin: admins, ...people }, null, 1));
     setInterval(() => {}, 1 << 30);
