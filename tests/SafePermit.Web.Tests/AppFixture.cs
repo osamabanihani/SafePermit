@@ -47,6 +47,7 @@ public class AppFixture : WebApplicationFactory<Program>, IAsyncLifetime
             foreach (var d in services.Where(d => d.ServiceType == typeof(SafePermit.Web.Controllers.IMeetingGateway)).ToList()) services.Remove(d);
             services.AddSingleton<SafePermit.Web.Controllers.IMeetingGateway, FakeMeetingGateway>();
         });
+        builder.UseSetting("Payments:ReconcileIntervalSeconds", "0"); // tests call reconciliation directly
         builder.UseSetting("Permits:ExpiryCheckSeconds", "1"); // the background expiry job runs within a second so its effect can be observed
     }
 
@@ -198,13 +199,34 @@ public sealed class FakePaymentGateway : SafePermit.Web.Commercial.IPaymentGatew
 {
     public bool Configured => true;
     public static readonly System.Collections.Concurrent.ConcurrentBag<SafePermit.Web.Commercial.CheckoutRequest> Requests = [];
+    /// <summary>MOCK: what the "provider" currently says about each session, so tests can make a session paid, expired, failing or slow without a webhook.</summary>
+    public static readonly System.Collections.Concurrent.ConcurrentDictionary<string, SafePermit.Web.Commercial.ProviderSession> Sessions = new();
+    public static readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> Failures = new(); // sessionId -> "error" | "timeout"
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, SafePermit.Web.Commercial.CheckoutSessionResult> ByKey = new(); // provider-side idempotency
 
     public Task<SafePermit.Web.Commercial.CheckoutSessionResult> CreateCheckoutAsync(SafePermit.Web.Commercial.CheckoutRequest request, CancellationToken cancel)
     {
         Requests.Add(request);
-        var id = "cs_test_" + Guid.NewGuid().ToString("N");
-        return Task.FromResult(new SafePermit.Web.Commercial.CheckoutSessionResult(id, "https://checkout.stripe.test/pay/" + id));
+        var result = ByKey.GetOrAdd(request.IdempotencyKey, _ =>
+        {
+            var id = "cs_test_" + Guid.NewGuid().ToString("N");
+            Sessions[id] = new SafePermit.Web.Commercial.ProviderSession(id, "open", "unpaid", request.AmountMinor, request.Currency.ToLowerInvariant(), request.InvoiceId, null);
+            return new SafePermit.Web.Commercial.CheckoutSessionResult(id, "https://checkout.stripe.test/pay/" + id);
+        });
+        return Task.FromResult(result);
     }
+
+    public Task<SafePermit.Web.Commercial.ProviderSession> GetCheckoutAsync(string sessionId, CancellationToken cancel)
+    {
+        if (Failures.TryGetValue(sessionId, out var failure))
+            throw failure == "timeout" ? new SafePermit.Web.Commercial.CommercialException("PAYMENT_PROVIDER_TIMEOUT", 504) : new SafePermit.Web.Commercial.CommercialException("PAYMENT_PROVIDER_ERROR", 502);
+        return Sessions.TryGetValue(sessionId, out var s) ? Task.FromResult(s) : throw new SafePermit.Web.Commercial.CommercialException("PAYMENT_PROVIDER_ERROR", 502);
+    }
+
+    public static void MarkPaid(string sessionId, string paymentIntent, long? amount = null, string? currency = null) =>
+        Sessions[sessionId] = Sessions[sessionId] with { Status = "complete", PaymentStatus = "paid", PaymentIntent = paymentIntent, AmountTotal = amount ?? Sessions[sessionId].AmountTotal, Currency = currency ?? Sessions[sessionId].Currency };
+
+    public static void MarkExpired(string sessionId) => Sessions[sessionId] = Sessions[sessionId] with { Status = "expired" };
 }
 
 /// <summary>A stand-in for Zoom: hands out join links and remembers which meetings were deleted.</summary>

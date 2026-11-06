@@ -21,7 +21,8 @@
    getBilling(){return call('GET','billing');},
    saveBillingProfile(input){return call('PUT','billing/profile',{legalName:String(input.legalName||'').trim(),billingEmail:String(input.billingEmail||'').trim(),address:String(input.address||'').trim()});},
    requestInvoice(input,key){return call('POST','billing/requests',{kind:input.kind},cleanToken(key));},
-   startCheckout(invoiceId){return call('POST','billing/invoices/'+encodeURIComponent(invoiceId)+'/checkout');}
+   startCheckout(invoiceId){return call('POST','billing/invoices/'+encodeURIComponent(invoiceId)+'/checkout');},
+   refreshInvoice(invoiceId){return call('POST','billing/invoices/'+encodeURIComponent(invoiceId)+'/refresh');}
   });
   return;
  }

@@ -33,7 +33,7 @@ function fakeZoom(port) {
 
 test('server-mode task meetings through the browser', { timeout: 600000 }, async t => {
   const zoom = await fakeZoom(5393);
-  const host = await startHost({ port: 5314, env: { Zoom__AccountId: 'acct-1', Zoom__ClientId: 'client-id', Zoom__ClientSecret: 'client-secret', Zoom__ApiBase: 'http://127.0.0.1:5393/v2', Zoom__OAuthBase: 'http://127.0.0.1:5393' } });
+  const host = await startHost({ port: 5314, env: { Zoom__AccountId: 'acct-1', Zoom__ClientId: 'client-id', Zoom__ClientSecret: 'client-secret', Zoom__AllowedJoinHosts: 'zoom.test', Zoom__ApiBase: 'http://127.0.0.1:5393/v2', Zoom__OAuthBase: 'http://127.0.0.1:5393' } });
   const world = await host.company();
   const b = await host.browser();
   const task = await host.task(world, { title: 'Weld pump bracket' });

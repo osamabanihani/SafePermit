@@ -75,10 +75,11 @@ public static class AuthSetup
         services.AddScoped<SafePermit.Web.Permits.PermitService>();
         services.AddScoped<SafePermit.Web.Permits.SafetyService>();
         services.AddSingleton<SafePermit.Web.Permits.PermitQrService>();
-        services.AddHttpClient<SafePermit.Web.Controllers.IMeetingGateway, SafePermit.Web.Controllers.ZoomGateway>();
+        services.AddHttpClient<SafePermit.Web.Controllers.IMeetingGateway, SafePermit.Web.Controllers.ZoomGateway>(c => c.Timeout = TimeSpan.FromSeconds(configuration.GetValue("Zoom:TimeoutSeconds", 20)));
         services.AddScoped<SafePermit.Web.Commercial.CommercialService>();
         services.AddScoped<SafePermit.Web.Commercial.PaymentService>();
-        services.AddHttpClient<SafePermit.Web.Commercial.IPaymentGateway, SafePermit.Web.Commercial.StripeGateway>();
+        services.AddHttpClient<SafePermit.Web.Commercial.IPaymentGateway, SafePermit.Web.Commercial.StripeGateway>(c => c.Timeout = TimeSpan.FromSeconds(configuration.GetValue("Payments:Stripe:TimeoutSeconds", 20)));
+        services.AddHostedService<SafePermit.Web.Commercial.PaymentReconciliationService>();
         services.AddHostedService<SafePermit.Web.Permits.PermitExpiryService>();
         services.AddScoped<OrganizationProvider>();
         services.AddAuthorizationBuilder()

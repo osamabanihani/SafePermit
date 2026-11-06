@@ -92,6 +92,11 @@ public sealed class OwnerController(CommercialService commercial, UserManager<Us
 
     private Task<IActionResult> Command(Func<Task<JsonElement>> work) => RunAsync(async () => (object)await work());
 
+    /// <summary>Asks the payment provider about open checkout sessions and settles the ones it reports paid (for a missed or delayed webhook). Safe to repeat.</summary>
+    [HttpPost("payments/reconcile")]
+    public Task<IActionResult> Reconcile([FromServices] PaymentService payments, CancellationToken cancel) =>
+        RunAsync(async () => await payments.ReconcileAsync(null, TimeSpan.Zero, cancel));
+
     [HttpPost("lead-events")] public Task<IActionResult> Lead([FromBody] LeadUpdateInput input, CancellationToken cancel) => Command(() => commercial.UpdateLeadAsync(input, Key, cancel));
     [HttpPost("companies")] public Task<IActionResult> Company([FromBody] CompanyInput input, CancellationToken cancel) => Command(() => commercial.CreateCompanyAsync(input, Key, cancel));
     [HttpPost("company-billing-links")] public Task<IActionResult> Link([FromBody] BillingLinkInput input, CancellationToken cancel) => Command(() => commercial.LinkBillingAsync(input, Key, cancel));
@@ -132,6 +137,11 @@ public sealed class BillingController(CommercialService commercial, PaymentServi
         var baseUrl = (configuration["PublicBaseUrl"] ?? $"{Request.Scheme}://{Request.Host}").TrimEnd('/');
         return await payments.StartCheckoutAsync(CommercialService.BillingKeyOf(UserId), id, baseUrl, "account:" + UserId, cancel);
     });
+
+    /// <summary>Checks the provider for this invoice's open checkout sessions (used when the Admin returns from the payment page before the webhook arrived).</summary>
+    [HttpPost("api/billing/invoices/{id}/refresh")]
+    [Authorize(Policy = Policies.Admin)]
+    public Task<IActionResult> Refresh(string id, CancellationToken cancel) => RunAsync(() => payments.RefreshInvoiceAsync(CommercialService.BillingKeyOf(UserId), id, cancel));
 
     /// <summary>
     /// Stripe calls this. No cookie or antiforgery token (the signature is the proof): the raw body is verified against the webhook secret and a time window,

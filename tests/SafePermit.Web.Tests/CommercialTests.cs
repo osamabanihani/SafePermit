@@ -14,7 +14,7 @@ namespace SafePermit.Web.Tests;
 
 /// <summary>The platform owner commercial workspace on the server, the company Admin billing page, and online payment through signed webhooks.</summary>
 [Collection("app")]
-public sealed class CommercialTests(AppFixture app)
+public sealed partial class CommercialTests(AppFixture app)
 {
     private static string Id() => Guid.NewGuid().ToString("N") + "-key";
     private static string Day(int offset) => DateTime.UtcNow.AddDays(offset).ToString("yyyy-MM-dd");

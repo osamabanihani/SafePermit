@@ -15,7 +15,8 @@ Every setting can be an environment variable: replace `:` with `__` (for example
 | `Auth:LoginRateLimitPerMinute` (10), `Auth:ContactRateLimitPerMinute` (5), `Auth:VerifyRateLimitPerMinute` (60), `Auth:MaxFailedAccessAttempts` (5), `Auth:LockoutMinutes` (15) | no | per-address limits and account lockout |
 | `Qr:SigningKey` | for QR | random, at least 32 characters; unset = QR off; shorter = error |
 | `Payments:Stripe:SecretKey`, `Payments:Stripe:WebhookSecret` | for online payment | both or neither. `sk_live_…` refused unless `Payments:AllowLiveKeys=true`. Optional: `Payments:Stripe:ToleranceSeconds` (300), `Payments:OnlineCurrencies` (`USD`) |
-| `Zoom:AccountId`, `Zoom:ClientId`, `Zoom:ClientSecret` | for meetings | all or none. Optional `Zoom:UserId` (`me`) |
+| `Payments:ReconcileIntervalSeconds` (300; 0 = off), `Payments:ReconcileAfterMinutes` (10), `Payments:Stripe:TimeoutSeconds` (20) | no | payment reconciliation timer for missed or delayed webhooks, and the provider call timeout |
+| `Zoom:AccountId`, `Zoom:ClientId`, `Zoom:ClientSecret` | for meetings | all or none. Optional `Zoom:UserId` (`me`), `Zoom:AllowedJoinHosts` (`zoom.us,zoomgov.com`), `Zoom:TimeoutSeconds` (20) |
 | `Permits:ExpiryCheckSeconds` (60) | no | how often overdue permits are expired |
 | `SAFEPERMIT_FIRST_ADMIN_PASSWORD`, `SAFEPERMIT_PLATFORM_OWNER_PASSWORD` | installer only | read by the installer commands only; unset them afterwards |
 | `SAFEPERMIT_CONNECTION` | migration tooling only | connection string for `dotnet ef`; never set on the running service |

@@ -27,8 +27,10 @@ Legend: **[x]** done and verified in this repository · **[ ]** pending, needs y
 - [ ] Scheduled backups copied off-server; restore-verify run on a real backup (date: ____)
 - [ ] Monitoring and alerts on `/healthz`, `/healthz/db`, 5xx rate, error log lines, expiry-job failures
 - [ ] Log shipping and retention decided
-- [ ] Stripe test-mode account: keys, webhook endpoint, one real test payment, a missed-webhook drill
-- [ ] Zoom app and one real meeting
+- [x] Payment reconciliation, idempotency and state guards (mocked tests, phase 10 stage A)
+- [ ] Stripe test-mode account: keys, webhook endpoint, scenarios S1-S9 in docs/deployment/INTEGRATION-TESTING.md (script: tools/integration/verify-stripe-testmode.cjs, prepared, not run)
+- [x] Zoom token handling, join-host allow-list, no host link (mocked tests, phase 10 stage A)
+- [ ] Zoom app and scenarios Z1-Z6 (script: tools/integration/verify-zoom.cjs, prepared, not run)
 - [ ] Email provider (password reset, invoices) — not built yet
 
 ## Not ready for real money or many companies

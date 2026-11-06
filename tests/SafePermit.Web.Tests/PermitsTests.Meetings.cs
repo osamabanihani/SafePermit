@@ -41,6 +41,23 @@ public sealed partial class PermitsApiTests
     }
 
     [Fact]
+    public async Task The_meeting_API_exposes_exactly_four_fields_to_every_participant_and_never_a_host_link()
+    {
+        var f = await ReleasedTaskAsync();
+        Assert.Equal(HttpStatusCode.Created, (await f.Supervisor.PostJsonAsync($"/api/tasks/{f.TaskId}/meeting", MeetingBody())).StatusCode);
+        foreach (var client in new[] { f.Supervisor, f.Worker })
+        {
+            var json = await client.GetFromJsonAsync<JsonElement>($"/api/tasks/{f.TaskId}/meeting");
+            Assert.Equal(["durationMinutes", "joinUrl", "startAt", "topic"], json.EnumerateObject().Select(p => p.Name).Order().ToArray());
+            Assert.DoesNotContain("zak=", json.GetRawText()); Assert.DoesNotContain("/s/", json.GetProperty("joinUrl").GetString());
+        }
+        using var scope = app.Services.CreateScope();
+        var row = await scope.ServiceProvider.GetRequiredService<SafePermitDbContext>().TaskMeetings.AsNoTracking().SingleAsync(m => m.TaskId == f.TaskId);
+        Assert.DoesNotContain(typeof(Data.Entities.TaskMeeting).GetProperties(), p => p.Name.Contains("Start", StringComparison.OrdinalIgnoreCase) && p.Name.Contains("Url", StringComparison.OrdinalIgnoreCase));
+        Assert.StartsWith("https://", row.JoinUrl);
+    }
+
+    [Fact]
     public async Task Meeting_input_is_validated_and_the_supervisor_can_remove_the_meeting()
     {
         var f = await ReleasedTaskAsync();

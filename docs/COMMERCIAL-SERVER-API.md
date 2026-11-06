@@ -18,6 +18,11 @@ Transitions, dates and money (exact minor units, JOD 3 decimals, USD 2) are vali
 - `POST /api/payments/stripe/webhook` (anonymous; the signature is the proof): verifies `Stripe-Signature` (`t=…,v1=HMAC-SHA256(secret, t.body)`, 5-minute window), stores the event id (a redelivery changes nothing), and for `checkout.session.completed` marks the invoice paid and the agreement `paid-awaiting-setup` only if session, invoice reference, amount, currency and status all match. Mismatches are stored as `REJECTED` and audited; the return page proves nothing.
 - A bank transfer recorded for an invoice that was also paid online (or the reverse) is refused or rejected and needs a manual refund review.
 
+## Reconciliation and reliability (phase 10, stage A)
+- A missed or delayed webhook is healed by asking the provider: `POST /api/owner/payments/reconcile` (platform owner), `POST /api/billing/invoices/{id}/refresh` (the invoice owner; the billing page calls it when the customer returns from the payment page) and a timer (`PaymentReconciliationService`). All use the same settlement rules as the webhook; see docs/deployment/INTEGRATION-TESTING.md for the design and the checks.
+- Provider failures: 502 `PAYMENT_PROVIDER_ERROR`, 504 `PAYMENT_PROVIDER_TIMEOUT` (Zoom: `MEETING_PROVIDER_ERROR`, `MEETING_PROVIDER_TIMEOUT`); a concurrent conflicting change answers 409 `CONCURRENT_UPDATE`. Nothing is saved on these.
+- Tested with mocks only (stage A); not yet against real Stripe test mode or Zoom (stage B).
+
 ## Not done
 Tax invoices, refund policy, email delivery, JOD online payment, real Stripe keys and a live end-to-end test against Stripe.
 

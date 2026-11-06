@@ -119,7 +119,7 @@ public sealed class CommercialService(SafePermitDbContext db)
             // The same key arrived twice at the same moment: the other request saved first.
             db.ChangeTracker.Clear();
             var saved = await db.CommercialOperations.AsNoTracking().SingleOrDefaultAsync(o => o.Id == id, cancel);
-            if (saved is null) throw;
+            if (saved is null) throw new CommercialException("CONCURRENT_UPDATE"); // another request changed the same records first: nothing was saved, retry
             return Replay(saved, kind, payloadHash);
         }
     }
