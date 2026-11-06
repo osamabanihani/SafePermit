@@ -139,22 +139,29 @@ test('server-mode lists, review dialogs, notifications and references', { timeou
       await b.signOut();
     });
 
-    await t.test('a permit reference stays explicitly unverified: dialog without an invented image, and the reference page for known and unknown permits', async () => {
+    await t.test('a permit QR is a real signed code and its scan shows the live standing from the server', async () => {
       await b.signIn(people.worker);
       await b.goto('/worker/permits/?q=' + number(active).toLowerCase());
       await b.until(() => !!document.querySelector('#permitTableBody tr:not(.is-hidden) .sp-qr-entry'), 'QR entry on the worker list');
       await b.eval(() => document.querySelector('#permitTableBody tr:not(.is-hidden) .sp-qr-entry').click());
       await b.until(() => !!document.querySelector('.sp-qr-panel'), 'QR dialog');
       assert.equal(await b.eval(() => document.querySelector('.sp-qr-panel bdi').textContent), number(active));
-      assert.equal(await b.eval(() => document.querySelector('.sp-qr-panel img')), null, 'no QR image is invented');
-      assert.match(await b.eval(() => document.querySelector('.sp-qr-panel').textContent), /No QR image is available yet/);
-      assert.match(await b.eval(() => document.querySelector('.sp-qr-warning').textContent), /UNVERIFIED/);
+      await b.until(() => !!document.querySelector('.sp-qr-panel img'), 'the signed QR image');
+      assert.match(await b.eval(() => document.querySelector('.sp-qr-panel img').src), /^data:image\/svg\+xml/);
+      assert.equal(await b.eval(() => /DEMO|UNVERIFIED/.test(document.querySelector('.sp-qr-panel').textContent)), false, 'no demo wording');
+      const href = await b.eval(() => [...document.querySelectorAll('.sp-qr-panel a')].find(a => !a.hidden).href);
+      assert.match(href, /\/permit-verify\/\?t=/);
       await b.key('Escape');
+      await b.goto(new URL(href).pathname + new URL(href).search);
+      await b.until(() => /AUTHORIZED/.test(document.body.innerText), 'server verification');
+      const text = await b.eval(() => document.body.innerText);
+      assert.match(text, new RegExp(number(active)));
+      assert.doesNotMatch(text, /DEMO|UNVERIFIED/);
+      assert.equal(text.includes(people.worker.name), false, 'a scan shows no personal data');
+      await b.goto('/permit-verify/?t=' + new URL(href).searchParams.get('t').replace(/.$/, c => c === 'A' ? 'B' : 'A'));
+      await b.until(() => /Not verified/.test(document.body.innerText), 'a forged code is not verified');
       await b.goto('/permit-verify/?id=' + number(active));
-      assert.match(await b.eval(() => document.body.innerText), /UNVERIFIED/);
-      assert.match(await b.eval(() => document.body.innerText), /Active/);
-      await b.goto('/permit-verify/?id=PTW-NOT-RECORDED');
-      assert.match(await b.eval(() => document.body.innerText), /No permit record is available/);
+      await b.until(() => /Not verified/.test(document.body.innerText), 'the old id link verifies nothing');
       await b.goto('/worker/dashboard/');
       await b.signOut();
     });

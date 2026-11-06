@@ -23,3 +23,8 @@ Tax invoices, refund policy, email delivery, JOD online payment, real Stripe key
 
 ## Tests
 xUnit `CommercialTests` (14) and `Configuration=Release node --test tests/server/commercial-payments.test.cjs`.
+
+# Permit QR codes (phase 8)
+- `GET /api/permits/{id}/qr` (anyone who may see the permit) returns the QR as SVG plus its link `/permit-verify/?t=<permit id>.<signature>`. The signature is HMAC-SHA256 with the server key `Qr:SigningKey` (32+ characters, server configuration only); without it the feature answers `503 QR_NOT_CONFIGURED`.
+- `GET /api/verify/permit?t=` is public and rate limited (`Auth:VerifyRateLimitPerMinute`, 60): it answers the live standing (status, window, work type, site, area, `authorized` only when Active inside its window) and no personal data or free text. A forged, altered or unknown code is `404 NOT_VERIFIED`. Tests: `PermitQrTests` (xUnit) and the QR test in `tests/server/lists-reviews-notifications.test.cjs`.
+- Zoom integration is not started (needs a decision on its purpose and Zoom app credentials).

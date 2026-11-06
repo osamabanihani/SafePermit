@@ -36,6 +36,7 @@ public class AppFixture : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Auth:LoginRateLimitPerMinute", "100000");
         builder.UseSetting("Auth:Mode", "server");
         builder.UseSetting("Auth:ContactRateLimitPerMinute", "100000"); // many tests post public forms from the same address
+        builder.UseSetting("Qr:SigningKey", "fixture-qr-signing-key-0123456789abcdef");
         builder.UseSetting("Payments:Stripe:SecretKey", "sk_test_fixture");
         builder.UseSetting("Payments:Stripe:WebhookSecret", WebhookSecret);
         builder.ConfigureTestServices(services =>

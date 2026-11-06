@@ -1,6 +1,31 @@
 (function () {
   'use strict';
   const params = new URLSearchParams(location.search);
+  // Server mode: the scan is checked by the server (signature and live status); the page shows only what the server answers.
+  if (/(?:^|;\s*)safepermit_mode=server/.test(document.cookie || '')) {
+    const idEl = document.getElementById('id'), box = document.getElementById('demo-details');
+    const token = params.get('t') || '';
+    idEl.textContent = '…';
+    const warn = document.querySelector('.warn'); if (warn) warn.remove();
+    [...document.querySelectorAll('main > p')].filter(p => /production QR verification endpoint/.test(p.textContent)).forEach(p => p.remove());
+    const say = (tag, text, cls) => { const n = document.createElement(tag); n.textContent = text; if (cls) n.className = cls; return n; };
+    (async () => {
+      try {
+        const response = await fetch(new URL('../api/verify/permit?t=' + encodeURIComponent(token), location.href), { credentials: 'omit', cache: 'no-store', headers: { Accept: 'application/json' } });
+        if (response.status === 404 || !token) { idEl.textContent = 'Not verified'; box.replaceChildren(say('p', 'This code is not a genuine SafePermit permit code, or the permit no longer exists. Do not rely on it.')); return; }
+        if (!response.ok) throw new Error(String(response.status));
+        const v = await response.json();
+        idEl.textContent = v.permitNumber;
+        const when = s => new Date(s).toLocaleString();
+        const rows = [['Result', v.authorized ? 'AUTHORIZED — the permit is Active within its time window' : 'NOT AUTHORIZED — permit status is ' + v.status + (v.status === 'ACTIVE' ? ' but outside its time window' : '')],
+          ['Status', v.status], ['Valid from', when(v.validFrom)], ['Valid until', when(v.validUntil)], ['Work type', v.workType], ['Location', v.site + ' · ' + v.area], ['Checked at', when(v.checkedAt)]];
+        box.replaceChildren(say('h2', v.authorized ? 'Verified by the server' : 'Verified by the server — not authorized'));
+        for (const [k, val] of rows) { const p = document.createElement('p'); p.append(say('b', k + ': '), document.createTextNode(String(val))); box.append(p); }
+        box.append(say('p', 'This is the permit standing at the time shown. Check that it matches the permit and the work in front of you.'));
+      } catch (_) { idEl.textContent = 'Unavailable'; box.replaceChildren(say('p', 'The permit could not be checked. Do not start or continue work on the strength of this page.')); }
+    })();
+    return;
+  }
   const id = String(params.get('id') || '').trim().toUpperCase();
   const idEl = document.getElementById('id');
   const details = document.getElementById('demo-details');

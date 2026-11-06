@@ -15,6 +15,7 @@ public static class AuthSetup
 {
     public const string LoginRateLimit = "login";
     public const string ContactRateLimit = "contact";
+    public const string VerifyRateLimit = "verify";
 
     public static IServiceCollection AddSafePermitAuth(this IServiceCollection services, IConfiguration configuration, IHostEnvironment environment)
     {
@@ -73,6 +74,7 @@ public static class AuthSetup
         services.AddScoped<SafePermit.Web.Permits.AuditWriterForPermits>();
         services.AddScoped<SafePermit.Web.Permits.PermitService>();
         services.AddScoped<SafePermit.Web.Permits.SafetyService>();
+        services.AddSingleton<SafePermit.Web.Permits.PermitQrService>();
         services.AddScoped<SafePermit.Web.Commercial.CommercialService>();
         services.AddScoped<SafePermit.Web.Commercial.PaymentService>();
         services.AddHttpClient<SafePermit.Web.Commercial.IPaymentGateway, SafePermit.Web.Commercial.StripeGateway>();
@@ -102,6 +104,10 @@ public static class AuthSetup
             options.AddPolicy(ContactRateLimit, httpContext => RateLimitPartition.GetFixedWindowLimiter(
                 httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
                 _ => new FixedWindowRateLimiterOptions { PermitLimit = configuration.GetValue("Auth:ContactRateLimitPerMinute", 5), Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+            // Public QR scans: generous for a crew at a gate, still bounded per address.
+            options.AddPolicy(VerifyRateLimit, httpContext => RateLimitPartition.GetFixedWindowLimiter(
+                httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                _ => new FixedWindowRateLimiterOptions { PermitLimit = configuration.GetValue("Auth:VerifyRateLimitPerMinute", 60), Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
         });
         return services;
     }

@@ -78,6 +78,18 @@ public sealed class PermitsController(SafePermitDbContext db, AccessContext acce
         return Ok(await ViewAsync(permit, cancel));
     }
 
+    /// <summary>The signed QR code of a permit the caller may see: a link to the public verification page with the permit id and its signature.</summary>
+    [HttpGet("{id}/qr")]
+    public async Task<IActionResult> Qr(string id, [FromServices] PermitQrService qr, [FromServices] IConfiguration configuration, CancellationToken cancel)
+    {
+        var permit = await db.Permits.AsNoTracking().SingleOrDefaultAsync(p => p.Id == id, cancel);
+        if (permit is null || !await CanSeeAsync(permit, cancel)) return NotFound(new ErrorResponse("PERMIT_NOT_FOUND", "No such permit."));
+        if (!qr.Configured) return StatusCode(StatusCodes.Status503ServiceUnavailable, new ErrorResponse("QR_NOT_CONFIGURED", "Permit QR codes are not configured."));
+        var baseUrl = (configuration["PublicBaseUrl"] ?? $"{Request.Scheme}://{Request.Host}").TrimEnd('/');
+        var url = $"{baseUrl}/permit-verify/?t={qr.Token(permit.Id)}";
+        return Ok(new { permitNumber = permit.PermitNumber, url, svg = PermitQrService.Svg(url) });
+    }
+
     // ---------------------------------------------------------------- worker: prepare
 
     [HttpPost]

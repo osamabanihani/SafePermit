@@ -6,6 +6,7 @@
   const valid = id => /^PTW-[A-Z0-9-]{1,24}$/.test(id);
   const text = (en, ar) => document.documentElement.lang === "ar" ? ar : en;
   let dismiss = null, pending = false;
+  const server = /(?:^|;\s*)safepermit_mode=server/.test(document.cookie || "");
   function node(tag, value, cls) {
     const element = document.createElement(tag);
     if (value) element.textContent = value;
@@ -31,16 +32,43 @@
     heading.tabIndex = -1;
     const reference = node("bdi", id);
     reference.dir = "ltr";
-    const warning = node("p", text(
+    const warning = node("p", server ? text(
+      "Scan this code to see the live status held by the server. A QR code alone never authorizes work: the result must say Authorized and match the permit in your hands.",
+      "امسح الرمز لعرض الحالة الحية لدى الخادم. لا يمنح رمز QR وحده تفويضًا للعمل: يجب أن تكون النتيجة «مفوّض» وأن تطابق التصريح بين يديك.") : text(
       "DEMO · UNVERIFIED. QR does not authorize work or prove permit validity. Do not begin or resume work based on this reference. Verify live status through an authenticated backend before site use.",
       "تجريبي · غير موثّق. لا يمنح رمز QR تفويضًا للعمل ولا يثبت صلاحية التصريح. لا تبدأ العمل أو تستأنفه بناءً على هذا المرجع. تحقّق من الحالة الحالية عبر خادم موثوق قبل الاستخدام في الموقع."), "sp-qr-warning");
     warning.id = "sp-qr-warning";
     panel.append(heading, reference, warning);
-    panel.append(node("p", text(
+    const figure = node("p", server ? text("Loading the signed QR code…", "جارٍ تحميل رمز QR الموقّع…") : text(
       "No QR image is available yet. Use the reference link; QR codes are issued and verified by the server.",
-      "لا تتوفر صورة QR بعد. استخدم الرابط المرجعي؛ تُصدر الخوادم رموز QR وتتحقق منها.")));
-    const link = node("a", text("Open unverified reference (new tab)", "فتح المرجع غير الموثّق (علامة تبويب جديدة)"));
+      "لا تتوفر صورة QR بعد. استخدم الرابط المرجعي؛ تُصدر الخوادم رموز QR وتتحقق منها."));
+    figure.setAttribute("role", "status");
+    panel.append(figure);
+    const link = node("a", server ? text("Open verification page (new tab)", "فتح صفحة التحقق (علامة تبويب جديدة)") : text("Open unverified reference (new tab)", "فتح المرجع غير الموثّق (علامة تبويب جديدة)"));
     link.href = new URL("permit-verify/?id=" + encodeURIComponent(id), base).href;
+    if (server) {
+      link.hidden = true;
+      const record = root.SafePermitData && root.SafePermitData.getPermit ? root.SafePermitData.getPermit(id) : null;
+      const serverId = record && record.serverId;
+      (async () => {
+        try {
+          if (!serverId) throw new Error("unknown");
+          const response = await fetch(new URL("api/permits/" + encodeURIComponent(serverId) + "/qr", base), { credentials: "same-origin", headers: { Accept: "application/json" } });
+          if (!response.ok) throw new Error(String(response.status));
+          const data = await response.json();
+          if (!dismiss || typeof data.svg !== "string" || !/^<svg/.test(data.svg) || typeof data.url !== "string" || !/^https?:\/\//.test(data.url)) throw new Error("bad");
+          const image = document.createElement("img");
+          image.alt = text("QR code for permit ", "رمز QR للتصريح ") + id;
+          image.width = 220; image.height = 220;
+          image.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(data.svg);
+          image.style.background = "#fff"; image.style.padding = "8px"; image.style.borderRadius = "8px";
+          figure.replaceChildren(image);
+          link.href = data.url; link.hidden = false;
+        } catch (_) {
+          figure.textContent = text("The QR code could not be loaded. Nothing was issued. Try again.", "تعذّر تحميل رمز QR. لم يُصدر أي رمز. حاول مجددًا.");
+        }
+      })();
+    }
     link.target = "_blank";
     link.rel = "noopener noreferrer";
     const close = node("button", text("Close", "إغلاق"), "sp-btn sp-btn--secondary");

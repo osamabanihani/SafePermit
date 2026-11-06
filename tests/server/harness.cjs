@@ -42,7 +42,7 @@ async function startHost({ port = 5301, env: extraEnv = {} } = {}) {
   if (r.status) throw Error('build failed\n' + r.stdout);
   r = run('dotnet', ['tool', 'run', 'dotnet-ef', 'database', 'update', '--project', 'src/SafePermit.Data', '--no-build'], { env: { ...process.env, SAFEPERMIT_CONNECTION: connection } });
   if (r.status) throw Error('migrate failed\n' + r.stdout + r.stderr);
-  const env = { ...process.env, ConnectionStrings__SafePermit: connection, ASPNETCORE_ENVIRONMENT: 'Development', ASPNETCORE_URLS: origin, Auth__LoginRateLimitPerMinute: '1000', Auth__ContactRateLimitPerMinute: '1000', SAFEPERMIT_FIRST_ADMIN_PASSWORD: ADMIN.password, ...extraEnv };
+  const env = { ...process.env, ConnectionStrings__SafePermit: connection, ASPNETCORE_ENVIRONMENT: 'Development', ASPNETCORE_URLS: origin, Qr__SigningKey: 'harness-qr-signing-key-0123456789abcdef', Auth__LoginRateLimitPerMinute: '1000', Auth__ContactRateLimitPerMinute: '1000', SAFEPERMIT_FIRST_ADMIN_PASSWORD: ADMIN.password, ...extraEnv };
   r = run('dotnet', ['run', '--no-build', '--no-launch-profile', '--project', 'src/SafePermit.Web', '--', '--create-first-admin'], { env, input: ADMIN.email + '\nT Admin\n' });
   if (r.status) throw Error('installer failed\n' + r.stdout + r.stderr);
   host = spawn('dotnet', ['run', '--no-build', '--no-launch-profile', '--project', 'src/SafePermit.Web'], { cwd: repo, env, shell: process.platform === 'win32', stdio: 'ignore' });
