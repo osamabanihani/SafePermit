@@ -2,7 +2,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),path=requir
 const {launch}=require('./helpers/browser.cjs');
 const {basicInfo}=require('./qa-evidence-fixtures.cjs');
 test('Controlled resume lists stopped permits with the next step; command center headings follow the sidebar',{timeout:75000},async()=>{
- const b=await launch(path.resolve(__dirname,'..'));
+ const b=await launch(path.resolve(__dirname,'../src/SafePermit.Web/wwwroot'));
  async function until(fn){for(let i=0;i<100;i++){try{if(await b.eval(fn))return}catch{}await b.delay(50)}throw Error('Timed out '+fn)}
  try{
   await b.goto('/auth/login/');

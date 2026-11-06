@@ -4,8 +4,8 @@ const fs=require('node:fs');
 const path=require('node:path');
 const {launch,executable}=require('./helpers/browser.cjs');
 const {decision,safety}=require('./qa-evidence-fixtures.cjs');
-const root=path.resolve(__dirname,'..');
-const manifest=JSON.parse(fs.readFileSync(path.join(root,'docs/qa/phase4/source-inventory.json'),'utf8'));
+const root=path.resolve(__dirname,'../src/SafePermit.Web/wwwroot');
+const manifest=JSON.parse(fs.readFileSync(path.join(root,'../../../docs/qa/phase4/source-inventory.json'),'utf8'));
 const read=file=>fs.readFileSync(path.join(root,file),'utf8');
 function ratio(a,b){const light=c=>c.map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4;}).reduce((s,v,i)=>s+v*[.2126,.7152,.0722][i],0);const [lo,hi]=[light(a),light(b)].sort((a,b)=>a-b);return (hi+.05)/(lo+.05);}
 function rgb(s){if(s.startsWith('#'))return s.slice(1).match(/../g).map(v=>parseInt(v,16));return s.match(/[\d.]+/g).slice(0,3).map(Number);}

@@ -16,6 +16,8 @@ Original working copy: `SafePermit-v13.9-Worksite-Prototype/SafePermit-Cinematic
 
 ## Layout
 
+**Since phase 1 (2026-11-06) the whole site lives in `src/SafePermit.Web/wwwroot/`**, served by the ASP.NET Core host (`dotnet run --project src/SafePermit.Web`, health check `/healthz`). Paths below are relative to that folder, except `docs/`, `tests/` and `postman/`, which stay at the repository root and are never published.
+
 | Path | Contents |
 |---|---|
 | `index.html`, `landing/`, `about/`, `contact/`, `pricing/`, `request-demo/`, `errors/` | Public site |

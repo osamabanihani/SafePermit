@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
 const {launch}=require('./helpers/browser.cjs');
 (async()=>{const base=process.env.SAFE_PERMIT_EMAIL_API;if(!base)throw Error('Set SAFE_PERMIT_EMAIL_API to the running Postman /accounts/api/v1 URL.');
- const ctx={URL,AbortController,Date,setTimeout,clearTimeout,fetch,location:{href:'http://localhost/'}};ctx.window=ctx;vm.createContext(ctx);vm.runInContext(fs.readFileSync(path.resolve(__dirname,'../shared/js/account-settings.js'),'utf8'),ctx);
+ const ctx={URL,AbortController,Date,setTimeout,clearTimeout,fetch,location:{href:'http://localhost/'}};ctx.window=ctx;vm.createContext(ctx);vm.runInContext(fs.readFileSync(path.resolve(__dirname,'../src/SafePermit.Web/wwwroot/shared/js/account-settings.js'),'utf8'),ctx);
  const factory=ctx.SafePermitAccountSettings.createHttpAdapter,auth=()=> 'synthetic-test-token',api=factory({baseUrl:base,getAccessToken:auth}),key=n=>'qa-idempotency-key-'+n;
  const reset=()=>fetch(base.replace(/\/api\/v1\/?$/,'')+'/__qa/reset',{method:'POST'});
  await reset();assert.equal((await api.getAccount()).email,'worker@example.test');
@@ -20,7 +20,7 @@ const {launch}=require('./helpers/browser.cjs');
  await reset();const expired=await api.requestEmailChange({newEmail:'expired@example.test',currentPassword:'SyntheticPassword42'},{idempotencyKey:key('expired')});await assert.rejects(()=>api.confirmEmailChange({requestId:expired.requestId,token:'qa-new-email-token'}),e=>e.code==='TOKEN_EXPIRED');assert.equal((await api.getAccount()).email,'worker@example.test');
  await reset();await assert.rejects(()=>factory({baseUrl:base,getAccessToken:auth,timeoutMs:60}).requestEmailChange({newEmail:'slow@example.test',currentPassword:'SyntheticPassword42'},{idempotencyKey:key('slow')}),e=>e.code==='REQUEST_TIMEOUT');await new Promise(r=>setTimeout(r,350));const retried=await api.requestEmailChange({newEmail:'slow@example.test',currentPassword:'SyntheticPassword42'},{idempotencyKey:key('slow')});assert.equal(retried.status,'pending-verification');assert.equal((await api.getAccount()).email,'worker@example.test');
  console.log('Real HTTP transport against Postman: pending/confirm/replay/expiry/duplicate/password/401/429/503/malformed/timeout and retry PASS');
- await reset();const b=await launch(path.resolve(__dirname,'..'));async function until(fn){for(let i=0;i<100;i++){try{if(await b.eval(fn))return}catch{}await b.delay(30)}throw Error('Timed out '+fn)}
+ await reset();const b=await launch(path.resolve(__dirname,'../src/SafePermit.Web/wwwroot'));async function until(fn){for(let i=0;i<100;i++){try{if(await b.eval(fn))return}catch{}await b.delay(30)}throw Error('Timed out '+fn)}
  try{
   await b.goto('/auth/login/');await b.eval(async()=>{const credential=await SafePermitAccounts.createCredential('SyntheticPassword42');localStorage.setItem('safePermitAdminUsers',JSON.stringify([{id:'QA-HTTP',name:'QA Worker',email:'worker@example.test',role:'Worker',status:'Active',createdAt:'2026-10-28T00:00:00Z',mustChangePassword:false,passwordCredential:credential}]));await SafePermitAccounts.signIn('worker@example.test','SyntheticPassword42')});await b.goto('/worker/profile/');await until(()=>!!document.getElementById('changeEmailForm'));
   const before=await b.eval(()=>localStorage.getItem('safePermitAdminUsers'));

@@ -1,6 +1,6 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {launch,executable}=require('./helpers/browser.cjs'),{decision,safety}=require('./qa-evidence-fixtures.cjs');
-const root=path.resolve(__dirname,'..'),out=path.join(root,'docs/qa/phase5');
+const root=path.resolve(__dirname,'../src/SafePermit.Web/wwwroot'),out=path.join(root,'../../../docs/qa/phase5');
 const values={permitType:'electrical',workTitle:'QA independent scope',description:'Inspect isolated panel with verified controls',site:'factory-a',area:'electrical-room',startDate:'2099-10-20',startTime:'08:00',endDate:'2099-10-20',endTime:'12:00',supervisor:'sup-001',workerCount:'2'};
 test('Phase 5 independent browser defect regressions',{timeout:240000},async t=>{
  if(!executable()){t.skip('Installed Chromium required');return;}const b=await launch(root),observations=[];
@@ -51,4 +51,4 @@ test('Phase 5 independent browser defect regressions',{timeout:240000},async t=>
  });
  }finally{fs.mkdirSync(out,{recursive:true});fs.writeFileSync(path.join(out,'browser-observations.json'),JSON.stringify(observations,null,2));await b.close();}
 });
-test('F08 consolidated documentation identifies current QA and preserves historical provenance',()=>{for(const file of ['README.md','AGENTS.md']){const text=fs.readFileSync(path.join(root,file),'utf8');assert.match(text,/SafePermit v13\.9/);assert.ok(text.includes('67ef1b5'));assert.ok(text.includes('405'));assert.ok(text.includes('10a8de5'));assert.ok(text.includes('SafePermit-v13.9-Historical-QA.zip'));assert.match(text,/historical/i);}});
+test('F08 consolidated documentation identifies current QA and preserves historical provenance',()=>{for(const file of ['README.md','AGENTS.md']){const text=fs.readFileSync(path.join(root,'../../..',file),'utf8');assert.match(text,/SafePermit v13\.9/);assert.ok(text.includes('67ef1b5'));assert.ok(text.includes('405'));assert.ok(text.includes('10a8de5'));assert.ok(text.includes('SafePermit-v13.9-Historical-QA.zip'));assert.match(text,/historical/i);}});

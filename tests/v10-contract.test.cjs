@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
-const root=path.resolve(__dirname,'..');
-const contract=JSON.parse(fs.readFileSync(path.join(root,'docs/API-CONTRACT-v10.json'),'utf8'));
+const root=path.resolve(__dirname,'../src/SafePermit.Web/wwwroot');
+const contract=JSON.parse(fs.readFileSync(path.join(root,'../../../docs/API-CONTRACT-v10.json'),'utf8'));
 assert.equal(contract.openapi,'3.0.3');
 for(const p of ['/permits','/permits/{permitId}','/permits/{permitId}/decisions','/permits/{permitId}/safety-review','/risks','/incidents','/corrective-actions'])assert.ok(contract.paths[p],p);
 for(const role of ['supervisor','safety','admin']){

@@ -2,7 +2,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),path=requir
 const {launch}=require('./helpers/browser.cjs');
 const {basicInfo}=require('./qa-evidence-fixtures.cjs');
 test('Activation waits for the start time; closing needs a note and released isolation; the worker can request and withdraw closure',{timeout:120000},async()=>{
- const b=await launch(path.resolve(__dirname,'..'));
+ const b=await launch(path.resolve(__dirname,'../src/SafePermit.Web/wwwroot'));
  async function until(fn,arg){for(let i=0;i<100;i++){try{if(await b.eval(fn,arg))return}catch{}await b.delay(50)}throw Error('Timed out '+fn)}
  async function login(email){
   await b.goto('/auth/login/');

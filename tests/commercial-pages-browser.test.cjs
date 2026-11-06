@@ -4,7 +4,7 @@ const path=require('node:path');
 const fs=require('node:fs');
 const {launch}=require('./helpers/browser.cjs');
 test('Commercial preview: honest requests, billing isolation, failure retention, translations and responsive pages',async()=>{
- const b=await launch(path.resolve(__dirname,'..'));
+ const b=await launch(path.resolve(__dirname,'../src/SafePermit.Web/wwwroot'));
  const shots=path.resolve(__dirname,'../docs/qa/commercial');fs.mkdirSync(shots,{recursive:true});
  const shot=async n=>{const r=await b.command('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});fs.writeFileSync(path.join(shots,n+'.png'),Buffer.from(r.data,'base64'));};
  try{

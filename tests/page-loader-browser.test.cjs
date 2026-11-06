@@ -1,7 +1,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),path=require('node:path'),fs=require('node:fs');
 const {launch}=require('./helpers/browser.cjs');
 test('Page loader: real readiness, exact logo, escapes, preferences and no-JS access',{timeout:90000},async t=>{
- const b=await launch(path.resolve(__dirname,'..')),out=path.resolve(__dirname,'../docs/qa/page-loader');fs.mkdirSync(out,{recursive:true});let pausedId=null;
+ const b=await launch(path.resolve(__dirname,'../src/SafePermit.Web/wwwroot')),out=path.resolve(__dirname,'../docs/qa/page-loader');fs.mkdirSync(out,{recursive:true});let pausedId=null;
  async function until(fn){for(let i=0;i<150;i++){try{if(await b.eval(fn))return}catch{}await b.delay(40)}throw Error('Timed out '+fn)}
  async function shot(name){const r=await b.command('Page.captureScreenshot',{format:'png'});fs.writeFileSync(path.join(out,name+'.png'),Buffer.from(r.data,'base64'))}
  let off=b.on('Fetch.requestPaused',event=>{pausedId=event.params.requestId});
@@ -38,6 +38,6 @@ test('Page loader: real readiness, exact logo, escapes, preferences and no-JS ac
  }finally{await release().catch(()=>{});off();await b.command('Emulation.setScriptExecutionDisabled',{value:false}).catch(()=>{});await b.close()}
 });
 test('Loader bootstrap precedes other scripts on every active page and keeps relative assets valid',()=>{
- const root=path.resolve(__dirname,'..');let count=0;
+ const root=path.resolve(__dirname,'../src/SafePermit.Web/wwwroot');let count=0;
  function walk(dir){for(const e of fs.readdirSync(dir,{withFileTypes:true})){if(['archive','docs','.git','node_modules','tests'].includes(e.name))continue;const f=path.join(dir,e.name);if(e.isDirectory())walk(f);else if(e.name.endsWith('.html')){const s=fs.readFileSync(f,'utf8');if(!/<main(?:\s|>)/i.test(s)||path.relative(root,f).replaceAll('\\','/')==='permit-verify/index.html')continue;assert.ok(s.includes('data-sp-loader-style'),f+' requires the loader bootstrap');count++;const a=s.match(/href="([^"?]+page-loader\.css)(?:\?[^"]*)?"/),b=s.match(/src="([^"?]+page-loader\.js)(?:\?[^"]*)?"/);assert.ok(fs.existsSync(path.resolve(path.dirname(f),a[1].split('?')[0])));assert.ok(fs.existsSync(path.resolve(path.dirname(f),b[1].split('?')[0])));assert.ok(s.indexOf('page-loader.js')<s.indexOf('</head>'));}}}walk(root);assert.ok(count>=50,'all current application pages are checked, including newly added routes');
 });

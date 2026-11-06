@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict'),fs=require('fs'),vm=require('vm'),path=require('path');
 const map=new Map();const root={localStorage:{getItem:k=>map.get(k)||null,setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)},dispatchEvent(){},CustomEvent:class{constructor(type,options){this.type=type;this.detail=options.detail}},console};root.window=root;root.globalThis=root;vm.createContext(root);
-const load=f=>vm.runInContext(fs.readFileSync(path.join(__dirname,'../shared/js',f),'utf8'),root);load('data-adapter.js');load('safety-suite-store.js');load('safety-workflow.js');
+const load=f=>vm.runInContext(fs.readFileSync(path.join(__dirname,'../src/SafePermit.Web/wwwroot/shared/js',f),'utf8'),root);load('data-adapter.js');load('safety-suite-store.js');load('safety-workflow.js');
 const {basicInfo,safety}=require('./qa-evidence-fixtures.cjs');
 (async()=>{
 const a=root.SafePermitData.repository,w=root.SafePermitWorkflow;
@@ -16,7 +16,7 @@ await a.savePermit({id:'STOP2',status:'Stopped',previousStatusBeforeStop:'Active
 await a.savePermit({id:'LIVE2',status:'Active',basicInfo:basicInfo(),area:'Plant B',startTime:'2099-10-15T10:00:00',endTime:'2099-10-15T12:00:00'});
 assert.equal((await w.getReview('LIVE2')).counts.simops,0);
 // Source-level guards for the page-level fixes.
-const read=f=>fs.readFileSync(path.join(__dirname,'..',f),'utf8');
+const read=f=>fs.readFileSync(path.join(__dirname,'../src/SafePermit.Web/wwwroot',f),'utf8');
 assert.match(read('safety/risk-overview/risk-overview.js'),/hasCompleteChecklist\(permit\)/,'high-risk page must not show a missing checklist as Ready');
 assert.match(read('safety/controlled-resume/resume.js'),/stoppedList/);
 assert.doesNotMatch(read('safety/review-queue/index.html')+read('safety/history/index.html')+read('safety/risk-overview/index.html'),/Back to Dashboard/);

@@ -3,7 +3,7 @@ const {launch}=require('./helpers/browser.cjs');
 const {assignedFixture}=require('./helpers/assignment-fixture.cjs');
 const {basicInfo}=require('./qa-evidence-fixtures.cjs');
 test('Worker sidebar keeps every destination once, prioritizes the cycle and preserves other role navigation',{timeout:100000},async()=>{
- const root=path.resolve(__dirname,'..'),b=await launch(root),out=path.join(root,'docs/qa/worker-sidebar-clarity');fs.mkdirSync(out,{recursive:true});
+ const root=path.resolve(__dirname,'../src/SafePermit.Web/wwwroot'),b=await launch(root),out=path.join(root,'../../../docs/qa/worker-sidebar-clarity');fs.mkdirSync(out,{recursive:true});
  async function shot(name){const r=await b.command('Page.captureScreenshot',{format:'png'});fs.writeFileSync(path.join(out,name+'.png'),Buffer.from(r.data,'base64'));}
  try{
   await b.command('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});await b.command('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});await b.goto('/auth/login/');

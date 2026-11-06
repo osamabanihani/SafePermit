@@ -1,7 +1,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),path=require('node:path');
 const {launch}=require('./helpers/browser.cjs');
 test('created account identity replaces sample names and keeps profile preferences isolated across all roles',{timeout:120000},async t=>{
- const b=await launch(path.resolve(__dirname,'..'));
+ const b=await launch(path.resolve(__dirname,'../src/SafePermit.Web/wwwroot'));
  async function until(fn,arg){for(let i=0;i<100;i++){try{if(await b.eval(fn,arg))return;}catch{}await b.delay(30);}throw Error('Timed out '+fn);}
  async function login(email){await b.goto('/auth/login/');await b.eval(email=>{document.getElementById('email').value=email;document.getElementById('password').value='IdentityDemo42';document.getElementById('loginForm').requestSubmit()},email);await until(()=>/\/(worker|supervisor|safety|admin)\/dashboard\//.test(location.pathname)&&!!document.querySelector('.sp-session-account'));}
  try{

@@ -1,5 +1,5 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
-const root=path.resolve(__dirname,'..'),KEY='safePermitAdminUsers',SESSION='safePermitAccountSession:v1';
+const root=path.resolve(__dirname,'../src/SafePermit.Web/wwwroot'),KEY='safePermitAdminUsers',SESSION='safePermitAccountSession:v1';
 const INITIAL='InitialDemo42',NEW='UpdatedDemo42',NEXT='ProfileDemo42',clone=x=>JSON.parse(JSON.stringify(x));
 function account(id,role='Worker'){return {id,name:'QA User '+id,email:id.toLowerCase()+'@example.test',role,status:'Active',createdByAdmin:true,mustChangePassword:true,customMetadata:'preserve'};}
 function load(users){const local=new Map([[KEY,JSON.stringify(users)]]),session=new Map(),storage=m=>({getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,String(v)),removeItem:k=>m.delete(k)});

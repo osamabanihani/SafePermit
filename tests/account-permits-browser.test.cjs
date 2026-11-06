@@ -2,7 +2,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),path=requir
 const {launch}=require('./helpers/browser.cjs');const {assignedFixture}=require('./helpers/assignment-fixture.cjs');
 const {safety,basicInfo}=require('./qa-evidence-fixtures.cjs');
 test('Account permits: fresh state, ownership, drafts, links, counts, review visibility and preserved browser records',{timeout:100000},async()=>{
- const b=await launch(path.resolve(__dirname,'..'));
+ const b=await launch(path.resolve(__dirname,'../src/SafePermit.Web/wwwroot'));
  async function login(email){await b.goto('/auth/login/');const result=await b.eval(async email=>SafePermitAccounts.signIn(email,'AccountScope42'),email);assert.equal(result.ok,true);await b.goto('/worker/permits/');}
  async function summary(){return b.eval(()=>[...document.querySelectorAll('[data-status-filter] strong')].map(n=>Number(n.textContent)));}
  try{

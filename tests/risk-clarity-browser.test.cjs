@@ -1,7 +1,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),path=require('node:path'),fs=require('node:fs');
 const {launch}=require('./helpers/browser.cjs');
 test('Risk guidance connects each cloned field to its label/help and keeps scores, drafts and continuation rules unchanged',{timeout:85000},async()=>{
- const b=await launch(path.resolve(__dirname,'..')),out=path.resolve(__dirname,'../docs/qa/risk-clarity');fs.mkdirSync(out,{recursive:true});
+ const b=await launch(path.resolve(__dirname,'../src/SafePermit.Web/wwwroot')),out=path.resolve(__dirname,'../docs/qa/risk-clarity');fs.mkdirSync(out,{recursive:true});
  async function until(fn){for(let i=0;i<100;i++){try{if(await b.eval(fn))return}catch{}await b.delay(30)}throw Error('Timed out '+fn)}
  async function values(){await b.eval(()=>{for(const card of document.querySelectorAll('.hazard-card'))for(const[selector,value]of Object.entries({'.hazard-name':'QA pinch-point hazard','.control-measures':'QA documented control, responsible technician and verification before review.','.initial-likelihood':'3','.initial-severity':'4','.residual-likelihood':'1','.residual-severity':'4'})){const input=card.querySelector(selector);input.value=value;input.dispatchEvent(new Event('input',{bubbles:true}));input.dispatchEvent(new Event('change',{bubbles:true}))}})}
  try{

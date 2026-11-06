@@ -1,7 +1,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),path=require('node:path'),fs=require('node:fs');
 const {launch}=require('./helpers/browser.cjs');
 test('Named team assignment: separate worker permits, scoped reviews, complete evidence and worker stop',{timeout:150000},async()=>{
- const root=path.resolve(__dirname,'..'),b=await launch(root),out=path.join(root,'docs/qa/work-assignments');fs.mkdirSync(out,{recursive:true});
+ const root=path.resolve(__dirname,'../src/SafePermit.Web/wwwroot'),b=await launch(root),out=path.join(root,'../../../docs/qa/work-assignments');fs.mkdirSync(out,{recursive:true});
  async function until(fn){for(let i=0;i<160;i++){try{if(await b.eval(fn))return;}catch{}await b.delay(50);}throw Error('Timed out: '+fn);}
  async function login(id){await b.goto('/auth/login/');assert.equal(await b.eval(async id=>(await SafePermitAccounts.signIn(id+'@qa.invalid','AssignmentScope42')).ok,id),true);}
  async function shot(name){const r=await b.command('Page.captureScreenshot',{format:'png'});fs.writeFileSync(path.join(out,name+'.png'),Buffer.from(r.data,'base64'));}

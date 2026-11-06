@@ -1,8 +1,8 @@
 const test=require('node:test'),assert=require('node:assert/strict'),path=require('node:path'),fs=require('node:fs');
 const {launch}=require('./helpers/browser.cjs');
-const read=f=>fs.readFileSync(path.join(__dirname,'..',f),'utf8');
+const read=f=>fs.readFileSync(path.join(__dirname,'../src/SafePermit.Web/wwwroot',f),'utf8');
 test('Task scope can be corrected until a permit is in review; rejected hazards can be reused; resume decisions need a safety officer',{timeout:120000},async()=>{
- const b=await launch(path.resolve(__dirname,'..'));
+ const b=await launch(path.resolve(__dirname,'../src/SafePermit.Web/wwwroot'));
  async function until(fn,arg){for(let i=0;i<100;i++){try{if(await b.eval(fn,arg))return}catch{}await b.delay(50)}throw Error('Timed out '+fn)}
  async function login(email){
   await b.goto('/auth/login/');

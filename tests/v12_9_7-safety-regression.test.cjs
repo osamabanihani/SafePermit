@@ -4,7 +4,7 @@ const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
 const {decision,safety}=require('./qa-evidence-fixtures.cjs');
-const root=path.resolve(__dirname,'..');
+const root=path.resolve(__dirname,'../src/SafePermit.Web/wwwroot');
 const read=name=>fs.readFileSync(path.join(root,name),'utf8');
 const activeSource=read('admin/active-permits/active-permits.js');
 const qrSource=read('permit-verify/permit-verify.js');

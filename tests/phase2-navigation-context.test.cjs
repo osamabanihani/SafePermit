@@ -11,7 +11,7 @@ test('Phase 2 return paths reject external, cross-role and invented tool destina
     const ctx={URL,URLSearchParams,Set,Object,Array,document:{readyState:'loading',addEventListener(){}},
       location:{pathname:base.pathname+role+'/dashboard/'},SafePermitPaths:{projectRoot:base}};
     ctx.window=ctx;vm.createContext(ctx);
-    vm.runInContext(fs.readFileSync(path.join(__dirname,'../shared/js/permit-context.js'),'utf8'),ctx);
+    vm.runInContext(fs.readFileSync(path.join(__dirname,'../src/SafePermit.Web/wwwroot/shared/js/permit-context.js'),'utf8'),ctx);
     const safe=ctx.SafePermitContext.safeReturn;
     for(const bad of ['https://evil.test/','//evil.test/','javascript:alert(1)','../outside/',
       'https://example.test/safepermit/'+role+'/made-up/','https://user:pass@example.test/safepermit/'+role+'/dashboard/'])assert.equal(safe(bad),'',role+' '+bad);
@@ -24,7 +24,7 @@ test('Phase 2 return paths reject external, cross-role and invented tool destina
 
 test('Phase 2: contextual QR, role navigation, filters and safety-preserving deep links',{timeout:180000},async t=>{
   if(typeof WebSocket==='undefined'||!executable()){t.skip('Requires Node 22+ and Chrome/Edge or CHROME_PATH.');return;}
-  const b=await launch(path.resolve(__dirname,'..'));
+  const b=await launch(path.resolve(__dirname,'../src/SafePermit.Web/wwwroot'));
   async function ready(){for(let i=0;i<60;i++){if(await b.eval(()=>!!window.SafePermitContext&&!!window.SafePermitPermitQR)) {await b.delay(80);return;}await b.delay(30);}throw Error('Workspace utilities unavailable');}
   async function goto(route){await b.goto(route);await ready();assert.deepEqual(b.errors,[]);}
   async function setControl(id,value){await b.eval(([id,value])=>{const e=document.getElementById(id);e.value=value;e.dispatchEvent(new Event(e.tagName==='SELECT'?'change':'input',{bubbles:true}));},[id,value]);await b.delay(100);}

@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),fs=require('fs'),vm=require('vm'),path=require('path');
-const shared=file=>fs.readFileSync(path.join(__dirname,'../shared/js',file),'utf8');
+const shared=file=>fs.readFileSync(path.join(__dirname,'../src/SafePermit.Web/wwwroot/shared/js',file),'utf8');
 const future={startDate:'2030-01-01',startTime:'08:00',endDate:'2030-01-01',endTime:'16:00'};
 const past={startDate:'2020-01-01',startTime:'08:00',endDate:'2020-01-01',endTime:'16:00'};
 const basic=(dates,extra)=>({permitType:'hot-work',workTitle:'Pipe repair',description:'Controlled repair',site:'Plant B',area:'utility-area',supervisor:'s1',workerCount:'1',...dates,...extra});
@@ -113,7 +113,7 @@ function reassignAfterRelease(){
 
 // Fix 2 + 4: Admin cancel with a reason, and a closure gate with a recorded closer.
 async function adminCancelAndClose(){
-  const code=fs.readFileSync(path.join(__dirname,'../admin/active-permits/active-permits.js'),'utf8');
+  const code=fs.readFileSync(path.join(__dirname,'../src/SafePermit.Web/wwwroot/admin/active-permits/active-permits.js'),'utf8');
   const nodes=new Map();
   const node=id=>{if(!nodes.has(id))nodes.set(id,{value:'',textContent:'',innerHTML:'',dataset:{},listeners:{},addEventListener(type,cb){this.listeners[type]=cb},
     setAttribute(){},focus(){},classList:{add(){},remove(){}}});return nodes.get(id)};
@@ -213,7 +213,7 @@ async function workerSeesCancelled(){
     updatedAt:new Date().toISOString(),basicInfo:basic(future)});
   const rows=root.SafePermitWorkerUpdates.list().filter(row=>/PTW-9300/.test(row.body));
   assert.equal(rows.length,1);assert.equal(rows[0].title,'Permit cancelled');assert.match(rows[0].body,/Work package withdrawn/);
-  const source=fs.readFileSync(path.join(__dirname,'../worker/permits/permits.js'),'utf8');
+  const source=fs.readFileSync(path.join(__dirname,'../src/SafePermit.Web/wwwroot/worker/permits/permits.js'),'utf8');
   const statusGroup=vm.runInNewContext('('+/function statusGroup\(status\)\{[^\n]*\}/.exec(source)[0].replace('function statusGroup','function')+')');
   assert.equal(statusGroup('Cancelled'),'cancelled');
   assert.equal(statusGroup('Rejected'),'rejected');assert.equal(statusGroup('Pending Safety Review'),'pending');

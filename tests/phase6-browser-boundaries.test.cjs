@@ -2,7 +2,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),path=requir
 const {launch}=require('./helpers/browser.cjs'),{decision,safety}=require('./qa-evidence-fixtures.cjs');
 const values={permitType:'electrical',workTitle:'QA panel',description:'Inspect isolated panel',site:'factory-a',area:'electrical-room',startDate:'2020-01-01',startTime:'08:00',endDate:'2099-10-20',endTime:'12:00',supervisor:'sup-001',workerCount:'51'};
 test('Phase 6 browser mutation boundaries and localized save feedback',{timeout:180000},async t=>{
- const b=await launch(path.resolve(__dirname,'..'));
+ const b=await launch(path.resolve(__dirname,'../src/SafePermit.Web/wwwroot'));
  b.on('Page.javascriptDialogOpening',()=>{b.command('Page.handleJavaScriptDialog',{accept:true}).catch(()=>{});});
  async function seed(data={}) {await b.goto('/auth/login/');await b.eval(data=>{localStorage.clear();for(const[k,v]of Object.entries(data))localStorage.setItem(k,typeof v==='string'?v:JSON.stringify(v));},data);}
  try {

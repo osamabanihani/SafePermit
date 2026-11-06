@@ -4,7 +4,7 @@ function env(){
  const store=new Map(),ctx={console,Date,Promise,Map,Set,JSON,CustomEvent:class{},dispatchEvent(){},document:{documentElement:{lang:'en'}},
   localStorage:{getItem:k=>store.has(k)?store.get(k):null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)}};
  ctx.window=ctx;vm.createContext(ctx);
- for(const file of ['data-adapter','safety-suite-store','safety-workflow','incident-workflow'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../shared/js',file+'.js'),'utf8'),ctx);
+ for(const file of ['data-adapter','safety-suite-store','safety-workflow','incident-workflow'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../src/SafePermit.Web/wwwroot/shared/js',file+'.js'),'utf8'),ctx);
  return{ctx,store,data:ctx.SafePermitData,repo:ctx.SafePermitData.repository,api:ctx.SafePermitSafety,flow:ctx.SafePermitWorkflow,incidents:ctx.SafePermitIncidents};
 }
 const permit=(extra={})=>({id:'PTW-8808',status:'Pending Supervisor Review',basicInfo:basicInfo(),...safety('PTW-8808'),...extra});

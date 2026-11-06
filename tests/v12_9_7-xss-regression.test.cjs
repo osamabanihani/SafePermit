@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
-const root=path.resolve(__dirname,'..');
+const root=path.resolve(__dirname,'../src/SafePermit.Web/wwwroot');
 const read=f=>fs.readFileSync(path.join(root,f),'utf8');
 function pick(source,begin,end){const a=source.indexOf(begin),b=source.indexOf(end,a+begin.length);assert.ok(a>=0&&b>a);return source.slice(a,b);}
 function fakeElement(){return {dataset:{},classList:{add(){},remove(){}},innerHTML:'',children:[],appendChild(x){this.children.push(x)},querySelector(){return {addEventListener(){}}},addEventListener(){}};}

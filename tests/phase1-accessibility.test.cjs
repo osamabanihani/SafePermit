@@ -11,7 +11,7 @@ function contrast(a,b) {const [dark,light]=[luminance(a),luminance(b)].sort((a,b
 
 test('Phase 1: real-browser accessibility and safety-preservation regressions', {timeout:180000}, async t=>{
   if(typeof WebSocket==='undefined'||!executable()) {t.skip('Requires Node 22+ and installed Chrome/Edge (or CHROME_PATH).');return;}
-  const b=await launch(path.resolve(__dirname,'..'));
+  const b=await launch(path.resolve(__dirname,'../src/SafePermit.Web/wwwroot'));
   try {
     await b.goto('/auth/login/');
     async function preferences(lang='en',theme='light',width=1440) {

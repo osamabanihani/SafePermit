@@ -2,7 +2,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),path=requir
 const {launch}=require('./helpers/browser.cjs');const {assignedFixture}=require('./helpers/assignment-fixture.cjs');const {basicInfo,safety}=require('./qa-evidence-fixtures.cjs');
 
 test('Created-account workflow: return by every reviewer, correction cycles, approvals, activation and closure',{timeout:100000},async()=>{
- const b=await launch(path.resolve(__dirname,'..'));
+ const b=await launch(path.resolve(__dirname,'../src/SafePermit.Web/wwwroot'));
  async function until(fn){for(let i=0;i<140;i++){try{if(await b.eval(fn))return}catch{}await b.delay(40)}throw Error('Timed out: '+fn)}
  async function login(role){
   await b.goto('/auth/login/');assert.equal(await b.eval(async role=>(await SafePermitAccounts.signIn(role+'@example.test','WorkflowSecret42')).ok,role),true);

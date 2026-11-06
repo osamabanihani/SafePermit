@@ -1,9 +1,9 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {launch}=require('./helpers/browser.cjs');
-const root=path.resolve(__dirname,'..');
+const root=path.resolve(__dirname,'../src/SafePermit.Web/wwwroot');
 function representatives(){const types=new Map();function walk(d){for(const e of fs.readdirSync(d,{withFileTypes:true})){const file=path.join(d,e.name);if(e.isDirectory())walk(file);else if(e.name==='index.html'){const m=fs.readFileSync(file,'utf8').match(/<button[^>]*class="([^"]+)"[^>]*id="sidebarOpen"[^>]*>/);if(m&&!types.has(m[1]))types.set(m[1],'/'+path.relative(root,file).replaceAll('\\','/').replace(/index.html$/,''));}}}for(const role of ['worker','supervisor','safety','admin'])walk(path.join(root,role));return [...types];}
 test('Every mobile navigation style keeps 3:1 icon contrast in both themes; real touch opens each role drawer',{timeout:120000},async()=>{
- const b=await launch(root),results=[],out=path.join(root,'docs/qa/site-audit-2026-11-01');fs.mkdirSync(out,{recursive:true});
+ const b=await launch(root),results=[],out=path.join(root,'../../../docs/qa/site-audit-2026-11-01');fs.mkdirSync(out,{recursive:true});
  try{
   await b.command('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});await b.command('Emulation.setDeviceMetricsOverride',{width:320,height:900,deviceScaleFactor:1,mobile:true});await b.command('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:1});await b.goto('/auth/login/');
   for(const theme of ['light','dark']){await b.eval(theme=>{localStorage.setItem('safePermitTheme',theme);localStorage.setItem('safePermitLanguage','en');},theme);

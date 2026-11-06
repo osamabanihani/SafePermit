@@ -18,10 +18,17 @@ async function launch(root) {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'safepermit-a11y-'));
   const mime = {'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css',
     '.json':'application/json','.svg':'image/svg+xml','.woff2':'font/woff2','.webp':'image/webp'};
+  // The site is served from src/SafePermit.Web/wwwroot, as the ASP.NET Core host does. Tests pass either the repository root or
+  // that wwwroot folder. Documentation under /docs is test-only (never published) and is read from the repository root.
+  const wwwroot = path.join(root,'src/SafePermit.Web/wwwroot');
+  const site = fs.existsSync(wwwroot) ? wwwroot : root;
+  const repo = fs.existsSync(wwwroot) ? root : (path.basename(root) === 'wwwroot' ? path.resolve(root,'../../..') : root);
   const server = http.createServer((req,res) => {
     try {
-      let file = path.resolve(root, '.' + decodeURIComponent(new URL(req.url, 'http://local').pathname));
-      if (file !== root && !file.startsWith(root + path.sep)) { res.writeHead(403); res.end(); return; }
+      const pathname = decodeURIComponent(new URL(req.url, 'http://local').pathname);
+      const base = /^\/docs(\/|$)/.test(pathname) ? repo : site;
+      let file = path.resolve(base, '.' + pathname);
+      if (file !== base && !file.startsWith(base + path.sep)) { res.writeHead(403); res.end(); return; }
       if(fs.statSync(file).isDirectory()) file=path.join(file,'index.html');
       res.writeHead(200, {'content-type':mime[path.extname(file)] || 'application/octet-stream'});
       fs.createReadStream(file).pipe(res);

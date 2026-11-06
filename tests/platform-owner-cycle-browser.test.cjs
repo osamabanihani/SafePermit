@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const path=require('node:path'),fs=require('node:fs');
 const {launch}=require('./helpers/browser.cjs');
 test('Owner commercial cycle is separate from company Admin and never mutates operational records',{timeout:120000},async()=>{
- const b=await launch(path.resolve(__dirname,'..'));const out=path.resolve(__dirname,'../docs/qa/platform-owner');fs.mkdirSync(out,{recursive:true});
+ const b=await launch(path.resolve(__dirname,'../src/SafePermit.Web/wwwroot'));const out=path.resolve(__dirname,'../docs/qa/platform-owner');fs.mkdirSync(out,{recursive:true});
  const shot=async n=>{const r=await b.command('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});fs.writeFileSync(path.join(out,n+'.png'),Buffer.from(r.data,'base64'));};
  async function until(fn){for(let i=0;i<120;i++){try{if(await b.eval(fn))return;}catch(_){}await b.delay(50);}throw Error('Timed out: '+fn);}
  async function go(view,id){await b.goto('/platform-owner/'+view+'/'+(id?'?id='+encodeURIComponent(id):''));await until(()=>document.getElementById('ownerContent')&&!document.getElementById('ownerContent').hidden);assert.equal(await b.eval(()=>{const ids=[...document.querySelectorAll('[id]')].map(n=>n.id);return new Set(ids).size===ids.length;}),true);}

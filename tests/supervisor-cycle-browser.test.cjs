@@ -3,7 +3,7 @@ const {launch}=require('./helpers/browser.cjs');
 
 // Synthetic accounts and permits only, in a disposable browser profile.
 test('Supervisor cycle: assignment scope, honest figures, no markup injection and accurate history',{timeout:180000},async()=>{
- const root=path.resolve(__dirname,'..'),b=await launch(root);
+ const root=path.resolve(__dirname,'../src/SafePermit.Web/wwwroot'),b=await launch(root);
  async function until(fn,arg){for(let i=0;i<200;i++){try{if(await b.eval(fn,arg))return;}catch{}await b.delay(50);}throw Error('Timed out: '+fn);}
  const rawStatus=id=>b.eval(id=>JSON.parse(localStorage.getItem('safePermitSubmittedPermits')).find(p=>p.id===id)?.status,id);
  try{

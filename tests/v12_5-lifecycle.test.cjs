@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
-const code=fs.readFileSync(require('node:path').join(__dirname,'../admin/active-permits/active-permits.js'),'utf8');
+const code=fs.readFileSync(require('node:path').join(__dirname,'../src/SafePermit.Web/wwwroot/admin/active-permits/active-permits.js'),'utf8');
 const nodes=new Map();
 function node(id){if(!nodes.has(id))nodes.set(id,{value:'',textContent:'',innerHTML:'',dataset:{},listeners:{},addEventListener(type,cb){this.listeners[type]=cb;},classList:{add(){},remove(){}}});return nodes.get(id)}
 const storage={safePermitAdminLifecycle:JSON.stringify({'PTW-1038':{status:'Pending Admin Approval'}})};

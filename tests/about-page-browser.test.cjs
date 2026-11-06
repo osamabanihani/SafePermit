@@ -1,7 +1,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),path=require('node:path'),fs=require('node:fs');
 const {launch}=require('./helpers/browser.cjs');
 test('About page: complete content, local assets, responsive themes, scroll words, fallback and no-JS',{timeout:110000},async t=>{
- const b=await launch(path.resolve(__dirname,'..')),out=path.resolve(__dirname,'../docs/qa/about');fs.mkdirSync(out,{recursive:true});
+ const b=await launch(path.resolve(__dirname,'../src/SafePermit.Web/wwwroot')),out=path.resolve(__dirname,'../docs/qa/about');fs.mkdirSync(out,{recursive:true});
  async function until(fn){for(let i=0;i<100;i++){if(await b.eval(fn))return;await b.delay(40)}throw Error('Timed out '+fn)}
  async function shot(name){const s=await b.command('Page.captureScreenshot',{format:'png'});fs.writeFileSync(path.join(out,name+'.png'),Buffer.from(s.data,'base64'))}
  async function prefs(width,height,lang,theme,motion){await b.command('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});await b.command('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:motion}]});await b.goto('/about/');await b.eval(async({lang,theme})=>{await SafePermitI18n.setLanguage(lang);SafePermitTheme.setTheme(theme);await document.fonts.ready},{lang,theme});await b.delay(150)}

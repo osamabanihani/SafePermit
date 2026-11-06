@@ -1,7 +1,7 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),path=require('node:path');
 const {launch}=require('./helpers/browser.cjs');
 test('Owner dashboard motion is interruptible, exact when settled, focus-safe and instant under reduced motion',{timeout:65000},async()=>{
- const b=await launch(path.resolve(__dirname,'..'));
+ const b=await launch(path.resolve(__dirname,'../src/SafePermit.Web/wwwroot'));
  const today=new Date().toISOString().slice(0,10),at=today+'T00:00:00Z',end=(Number(today.slice(0,4))+1)+'-12-01';
  const data={requests:[],companies:[{id:'c1',requestId:'r1',name:'QA',email:'qa@example.test',billingKey:null,createdAt:at}],quotes:[],subscriptions:[],invoices:[],payments:[],leadEvents:[],audit:[]};
  data.requests.push({id:'r1',owner:'public',kind:'demo',createdAt:at,payload:{company:'QA',name:'T',email:'qa@example.test',phone:'',needs:'QA',sites:1,people:2,consent:true}});

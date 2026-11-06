@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict'),fs=require('fs'),vm=require('vm'),path=require('path');
 const map=new Map(),root={localStorage:{getItem:k=>map.get(k)||null,setItem:(k,v)=>map.set(k,v)},dispatchEvent(){},CustomEvent:class{constructor(t,o){this.type=t;this.detail=o.detail}},console};root.window=root;root.globalThis=root;vm.createContext(root);
-for(const f of ['data-adapter.js','safety-suite-store.js','safety-workflow.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../shared/js',f),'utf8'),root);
+for(const f of ['data-adapter.js','safety-suite-store.js','safety-workflow.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../src/SafePermit.Web/wwwroot/shared/js',f),'utf8'),root);
 (async()=>{
  const repo=root.SafePermitData.repository,s=root.SafePermitSafety,w=root.SafePermitWorkflow;
  await repo.savePermit({id:'LOTO-7',status:'Pending Supervisor Review',requiresLOTO:true,requiresCompetencyCheck:true});

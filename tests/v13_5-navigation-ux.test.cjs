@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const root = path.resolve(__dirname, '..');
+const root = path.resolve(__dirname,'../src/SafePermit.Web/wwwroot');
 const read = f => fs.readFileSync(path.join(root, f), 'utf8');
 const roles = ['worker','supervisor','safety','admin'];
 const js = read('shared/js/session-sidebar.js');

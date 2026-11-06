@@ -1,7 +1,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),path=require('node:path'),fs=require('node:fs');
 const {launch}=require('./helpers/browser.cjs');
 test('Contact desk: responsive preferences, real local saving, associated validation and safe failures',{timeout:90000},async t=>{
- const b=await launch(path.resolve(__dirname,'..')),out=path.resolve(__dirname,'../docs/qa/contact');fs.mkdirSync(out,{recursive:true});
+ const b=await launch(path.resolve(__dirname,'../src/SafePermit.Web/wwwroot')),out=path.resolve(__dirname,'../docs/qa/contact');fs.mkdirSync(out,{recursive:true});
  async function prefs(w=1440,h=1000,lang='en',theme='light',motion='reduce'){await b.command('Emulation.setDeviceMetricsOverride',{width:w,height:h,deviceScaleFactor:1,mobile:false});await b.command('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:motion}]});await b.goto('/contact/');await b.eval(async({lang,theme})=>{await SafePermitI18n.setLanguage(lang);SafePermitTheme.setTheme(theme);await document.fonts.ready},{lang,theme});await b.delay(100)}
  async function settled(){for(let i=0;i<100;i++){if(await b.eval(()=>document.getElementById('contactForm').dataset.state!=='sending'))return;await b.delay(20);}throw Error('Contact send did not settle');}
  async function shot(name){const r=await b.command('Page.captureScreenshot',{format:'png'});fs.writeFileSync(path.join(out,name+'.png'),Buffer.from(r.data,'base64'))}

@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict'),fs=require('fs'),vm=require('vm'),path=require('path');
 const mem=new Map();const root={localStorage:{getItem:k=>mem.get(k)||null,setItem:(k,v)=>mem.set(k,v),removeItem:k=>mem.delete(k)},dispatchEvent(){},CustomEvent:class{constructor(type,options){this.type=type;this.detail=options.detail}},console};root.window=root;root.globalThis=root;vm.createContext(root);
-for(const file of ['data-adapter.js','safety-suite-store.js','safety-workflow.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../shared/js',file),'utf8'),root);
+for(const file of ['data-adapter.js','safety-suite-store.js','safety-workflow.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../src/SafePermit.Web/wwwroot/shared/js',file),'utf8'),root);
 (async()=>{
  const workflow=root.SafePermitWorkflow,repo=root.SafePermitData.repository;
  assert.equal(await repo.getPermit('PTW-1038'),null);

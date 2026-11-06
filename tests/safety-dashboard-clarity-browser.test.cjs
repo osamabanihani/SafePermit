@@ -2,7 +2,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),path=requir
 const {launch}=require('./helpers/browser.cjs');
 const {basicInfo}=require('./qa-evidence-fixtures.cjs');
 test('Safety dashboard explains hazard counts and compares before/after without overlapping arrows or changing records',{timeout:75000},async()=>{
- const b=await launch(path.resolve(__dirname,'..')),out=path.resolve(__dirname,'../docs/qa/safety-dashboard-clarity');fs.mkdirSync(out,{recursive:true});
+ const b=await launch(path.resolve(__dirname,'../src/SafePermit.Web/wwwroot')),out=path.resolve(__dirname,'../docs/qa/safety-dashboard-clarity');fs.mkdirSync(out,{recursive:true});
  async function until(fn){for(let i=0;i<100;i++){try{if(await b.eval(fn))return}catch{}await b.delay(50)}throw Error('Timed out '+fn)}
  async function shot(name){const s=await b.command('Page.captureScreenshot',{format:'png'});fs.writeFileSync(path.join(out,name+'.png'),Buffer.from(s.data,'base64'))}
  try{

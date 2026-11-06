@@ -2,7 +2,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),path=requir
 const {launch}=require('./helpers/browser.cjs');
 
 test('Animated SafePermit theme: real transitions, accessibility and resilient fallbacks',{timeout:90000},async t=>{
- const b=await launch(path.resolve(__dirname,'..'));
+ const b=await launch(path.resolve(__dirname,'../src/SafePermit.Web/wwwroot'));
  async function seed(lang='en',motion='reduce'){
   await b.goto('/auth/login/');await b.eval(lang=>{localStorage.setItem('safePermitTheme','light');localStorage.setItem('safePermitLanguage',lang)},lang);
   await b.command('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:motion}]});

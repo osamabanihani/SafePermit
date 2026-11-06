@@ -1,7 +1,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),path=require('node:path'),fs=require('node:fs');
 const {launch}=require('./helpers/browser.cjs');
 test('Guidance remains in the worker workspace; public information pages retain every role session and a correct way back',{timeout:130000},async()=>{
- const b=await launch(path.resolve(__dirname,'..'));const out=path.resolve(__dirname,'../docs/qa/workspace-navigation');fs.mkdirSync(out,{recursive:true});
+ const b=await launch(path.resolve(__dirname,'../src/SafePermit.Web/wwwroot'));const out=path.resolve(__dirname,'../docs/qa/workspace-navigation');fs.mkdirSync(out,{recursive:true});
  async function until(fn,arg){for(let i=0;i<100;i++){try{if(await b.eval(fn,arg))return}catch{}await b.delay(30)}throw Error('Timed out '+fn)}
  async function enter(email,role){await b.goto('/auth/login/');assert.equal((await b.eval(async email=>SafePermitAccounts.signIn(email,'NavigationDemo42'),email)).ok,true);await b.goto('/'+role+'/dashboard/');await until(()=>!!document.querySelector('.sp-session-account'));}
  async function publicReady(role){await until(role=>!!SafePermitWorkspaceNavigation.destination()&&[...document.querySelectorAll('[data-sp-login-link]')].length>=2&&[...document.querySelectorAll('[data-sp-login-link]')].every(a=>a.href.endsWith('/'+role+'/dashboard/')),role)}

@@ -6,7 +6,7 @@ const basic={permitType:'electrical',workTitle:'Isolated inspection',description
 function env() {
   const store=new Map(),ctx={console,Date,Promise,Map,Set,JSON,CustomEvent:class{},dispatchEvent(){},document:{documentElement:{lang:'en'}},
     localStorage:{getItem:k=>store.has(k)?store.get(k):null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)}};
-  ctx.window=ctx;vm.createContext(ctx);vm.runInContext(fs.readFileSync(path.join(__dirname,'../shared/js/data-adapter.js'),'utf8'),ctx);
+  ctx.window=ctx;vm.createContext(ctx);vm.runInContext(fs.readFileSync(path.join(__dirname,'../src/SafePermit.Web/wwwroot/shared/js/data-adapter.js'),'utf8'),ctx);
   ctx.SafePermitWorkflow={getReview:async()=>({eligibleForDemoApproval:true,blockers:[]})};
   return {store,ctx,data:ctx.SafePermitData,repo:ctx.SafePermitData.repository};
 }

@@ -2,7 +2,7 @@ const assert=require('node:assert/strict');
 const vm=require('node:vm');
 const fs=require('node:fs');
 const path=require('node:path');
-const source=fs.readFileSync(path.join(__dirname,'../shared/js/data-adapter.js'),'utf8');
+const source=fs.readFileSync(path.join(__dirname,'../src/SafePermit.Web/wwwroot/shared/js/data-adapter.js'),'utf8');
 const db=new Map([['safePermitSubmittedPermits',JSON.stringify([{id:'PTW-1038',status:'Stopped',previousStatusBeforeStop:'Pending Admin Approval',stopWorkCaseId:'S-1'}])]]);
 const localStorage={getItem:k=>db.get(k)??null,setItem:(k,v)=>db.set(k,v),removeItem:k=>db.delete(k)};
 const window={localStorage,dispatchEvent(){},CustomEvent:function(){}};
