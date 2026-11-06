@@ -23,6 +23,8 @@ public static class WorkspacePages
         var first = path.Value?.Split('/', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
         if (first is null || !Roots.Contains(first, StringComparer.Ordinal)) return null;
         // The owner sign-in page itself stays public (it has to be reachable to sign in).
+        // The owner pages share their scripts and styles with the sign-in page, so only the pages are guarded; the data behind them is guarded by the API.
+        if (first == "platform-owner" && Path.HasExtension(path.Value!) && !path.Value!.EndsWith(".html", StringComparison.OrdinalIgnoreCase)) return null;
         if (first == "platform-owner" && path.Value!.Split('/', StringSplitOptions.RemoveEmptyEntries).ElementAtOrDefault(1) == "login") return null;
         return first;
     }

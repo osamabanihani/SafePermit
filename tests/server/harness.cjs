@@ -17,23 +17,23 @@ function session(origin) {
   const jar = new Map();
   const keep = response => { for (const c of response.headers.getSetCookie()) { const [pair] = c.split(';'); const [k, ...v] = pair.split('='); if (/expires=Thu, 01 Jan 1970/i.test(c)) jar.delete(k); else jar.set(k, v.join('=')); } };
   const cookie = () => [...jar].map(([k, v]) => k + '=' + v).join('; ');
-  async function raw(method, url, body) {
+  async function raw(method, url, body, headers = {}) {
     const csrfResponse = await fetch(origin + '/api/auth/csrf', { headers: { cookie: cookie() } }); keep(csrfResponse);
     const token = (await csrfResponse.json()).token;
-    const response = await fetch(origin + url, { method, headers: { cookie: cookie(), 'Content-Type': 'application/json', 'X-CSRF-TOKEN': token }, body: body === undefined ? undefined : JSON.stringify(body) });
+    const response = await fetch(origin + url, { method, headers: { cookie: cookie(), 'Content-Type': 'application/json', 'X-CSRF-TOKEN': token, ...headers }, body: body === undefined ? undefined : JSON.stringify(body) });
     keep(response);
     let data = null; try { data = await response.json(); } catch (_) { /* no body */ }
     return { status: response.status, data };
   }
-  async function call(method, url, body) {
-    const result = await raw(method, url, body);
+  async function call(method, url, body, headers) {
+    const result = await raw(method, url, body, headers);
     if (result.status >= 400) throw Error(method + ' ' + url + ' -> ' + result.status + ' ' + JSON.stringify(result.data));
     return result.data;
   }
   return { call, raw, get: url => call('GET', url) };
 }
 
-async function startHost({ port = 5301 } = {}) {
+async function startHost({ port = 5301, env: extraEnv = {} } = {}) {
   const database = 'SafePermit_T_' + crypto.randomBytes(4).toString('hex');
   const connection = `Server=${process.env.SAFEPERMIT_TEST_SERVER || 'localhost'};Database=${database};Integrated Security=True;TrustServerCertificate=True`;
   const origin = `http://127.0.0.1:${port}`;
@@ -42,13 +42,20 @@ async function startHost({ port = 5301 } = {}) {
   if (r.status) throw Error('build failed\n' + r.stdout);
   r = run('dotnet', ['tool', 'run', 'dotnet-ef', 'database', 'update', '--project', 'src/SafePermit.Data', '--no-build'], { env: { ...process.env, SAFEPERMIT_CONNECTION: connection } });
   if (r.status) throw Error('migrate failed\n' + r.stdout + r.stderr);
-  const env = { ...process.env, ConnectionStrings__SafePermit: connection, ASPNETCORE_ENVIRONMENT: 'Development', ASPNETCORE_URLS: origin, Auth__LoginRateLimitPerMinute: '1000', Auth__ContactRateLimitPerMinute: '1000', SAFEPERMIT_FIRST_ADMIN_PASSWORD: ADMIN.password };
+  const env = { ...process.env, ConnectionStrings__SafePermit: connection, ASPNETCORE_ENVIRONMENT: 'Development', ASPNETCORE_URLS: origin, Auth__LoginRateLimitPerMinute: '1000', Auth__ContactRateLimitPerMinute: '1000', SAFEPERMIT_FIRST_ADMIN_PASSWORD: ADMIN.password, ...extraEnv };
   r = run('dotnet', ['run', '--no-build', '--no-launch-profile', '--project', 'src/SafePermit.Web', '--', '--create-first-admin'], { env, input: ADMIN.email + '\nT Admin\n' });
   if (r.status) throw Error('installer failed\n' + r.stdout + r.stderr);
   host = spawn('dotnet', ['run', '--no-build', '--no-launch-profile', '--project', 'src/SafePermit.Web'], { cwd: repo, env, shell: process.platform === 'win32', stdio: 'ignore' });
   for (let i = 0; i < 80; i++) { try { if ((await fetch(origin + '/healthz')).ok) break; } catch (_) { /* starting */ } await delay(500); }
 
   const host_ = { origin, database, repo, session: () => session(origin) };
+
+  /** The platform owner (commercial workspace) through the real installer command. */
+  host_.createOwner = ({ email = 'owner@t.test', password = 'Owner-Pass-1', name = 'Pat Owner' } = {}) => {
+    const done = run('dotnet', ['run', '--no-build', '--no-launch-profile', '--project', 'src/SafePermit.Web', '--', '--create-platform-owner'], { env: { ...env, SAFEPERMIT_PLATFORM_OWNER_PASSWORD: password }, input: email + '\n' + name + '\n' });
+    if (done.status) throw Error('owner installer failed\n' + done.stdout + done.stderr);
+    return { email, password, name };
+  };
 
   /** A company: one site with two areas, two work types, and one account per role (the first admin plus one of each other role and a second worker). */
   host_.company = async () => {
