@@ -69,13 +69,35 @@ Pages in server mode: `supervisor/assignments/` (form with work types and worker
 
 Verified by `TasksApiTests` (integration; 42 tests in total) and `tools/e2e-tasks.cjs` (13 real-browser checks across four roles: assign with hazards, a bad residual score refused, recommend, release, the named worker sees it, another worker does not).
 
-Not on the server yet and therefore empty or inactive in server mode: the worker permit wizard that starts from a task (4e), per-worker permit status on the supervisor card (the API already returns permits by task, empty until 4e), and the notification badge counts.
+Not on the server yet and therefore empty or inactive in server mode: the permit pages themselves (the permit API exists, see slice 4e), and the notification badge counts.
+
+### Slice 4e: Permits (2026-11-06) - API and rules; the permit pages still use the browser module
+
+| Method and path | Who | Purpose |
+|---|---|---|
+| `GET /api/permits[?status=]`, `GET /api/permits/{id}` | worker (own), assigned supervisor, Safety Officer (their sites, never other people's drafts), Admin | Role-filtered list and detail: details, hazards (BASELINE copied from the task and WORKER added), checklist answers, approval steps of every cycle. Anyone else gets 404. |
+| `POST /api/permits` `{ taskId }` | worker named on a released task | Creates a DRAFT. The server issues the number (`PTW-` + next value of `permit_number_sequences`, starting at 1201), copies the task's planned hazards as baseline risk rows and links the checklist template. 409 `PERMIT_EXISTS` while the worker has a live permit for the task (rejected, cancelled and expired permits free it); 404 if the task is not released or the worker is not named; 400 `SCHEDULE_PASSED`. |
+| `PUT /api/permits/{id}/details` | the permit's worker, DRAFT or RETURNED | Work details (10+ chars), worker count 1-50, required PPE, emergency instructions, tools. |
+| `PUT /api/permits/{id}/risk` `{ hazards }` | same | Replaces the worker-added hazards (0-20) with the same scoring rules as planned hazards (ratings 1-5, residual below 10 and below the starting score). The server computes scores and levels from the default 5x5 matrix. |
+| `PUT /api/permits/{id}/checklist` `{ answers }` | same | Exactly the ten items; Yes / No / Not applicable; a mandatory item cannot be No; No needs a comment. |
+| `POST /api/permits/{id}/submit` | same | Re-validates everything (details, acceptable risk, complete checklist, task still released, work type active), starts review cycle N (snapshot of the submission and of the configuration), creates the three approval steps, status `PENDING_SUPERVISOR_REVIEW`. A resubmission after a return raises the revision and writes a `permit_revisions` row. |
+| `POST /api/permits/{id}/decision` `{ decision: approve/return/reject, comment, version? }` | the reviewer of the open stage | Supervisor (assigned to the permit), then Safety Officer (their sites), then company-wide Admin; nobody skips a stage, nobody reviews their own permit, one person cannot decide two steps of one cycle. Return and reject need a reason of 5+ characters; approve needs acceptable risk, a complete checklist and an end time that has not passed. The final approval sets `APPROVED` (approval is not activation). |
+| `POST /api/permits/{id}/activate` | Admin (`permit.activate`) | Only APPROVED, start time reached, end not passed, all three approvals recorded, risk and checklist still valid. |
+| `POST /api/permits/{id}/close` `{ note, withoutReport }` | Admin (`permit.close`) | Only ACTIVE; note 10+ chars; a task permit needs an acknowledged completion report or the explicit `withoutReport` exception (stored as `closed_without_report`). |
+| `POST /api/permits/{id}/cancel` `{ reason }` | Admin | Only APPROVED or STOPPED; reason 3+ chars. |
+
+Every state change is a version-checked update in one transaction, so two simultaneous decisions leave one winner (the other gets 409 `CONCURRENT_UPDATE`); a client may also send the `version` it read. A background service (`PermitExpiryService`, every minute) turns APPROVED, ACTIVE and STOPPED permits past their scheduled end into EXPIRED with a system audit entry (no actor). Every action is audited.
+
+Server rules that are new and need confirmation from the owner (the browser module had no equivalent): details minimums (work details 10 chars, PPE and emergency instructions 3 chars), one live permit per worker per task, cancel and close restricted to the company-wide Admin.
+
+Verified by `PermitsApiTests` (17 integration tests, 59 in total): the full journey, numbering, visibility, every validation code, role and order of reviews, return and resubmission with history, rejection, simultaneous decisions, schedule rules, activation, cancel, close with and without a report, and system expiry.
+
+Not done yet for permits: the permit pages in server mode (worker wizard, review pages, active permits) still read the browser module; stop-work, resume, LOTO and safety blockers (4f) and completion reports and notifications (4g) are not on the server, so close uses the explicit exception until 4g.
 
 ## Not done yet (in the order they depend on each other)
 
 | Slice | What moves to the server | Why this order |
 |---|---|---|
-| 4e | **Permits**: create-only with server-issued ids, Basic Info / Risk / Checklist validation, ordered reviews, returns and resubmission (revisions, review cycles), activation, expiry job, close, cancel | The core. Today these rules live in `shared/js/data-adapter.js` and the review pages and must be re-implemented in transactions with optimistic concurrency. |
 | 4f | **Safety records**: gates, isolations (LOTO), passports, SIMOPS, stop-work cases, resume requests, incidents, corrective actions, risk register | Blockers feed activation (4e). |
 | 4g | **Final work report** and its review; **notifications**, **reports/audit**, **contact messages** | Depend on permits and tasks. |
 

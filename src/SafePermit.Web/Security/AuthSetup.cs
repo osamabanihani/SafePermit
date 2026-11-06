@@ -68,6 +68,10 @@ public static class AuthSetup
         services.AddScoped<IAuthorizationHandler, AccessHandler>();
         services.AddScoped<ReferenceDataSeeder>();
         services.AddScoped<AuditWriter>();
+        services.AddScoped<SafePermit.Web.Permits.PermitConfiguration>();
+        services.AddScoped<SafePermit.Web.Permits.AuditWriterForPermits>();
+        services.AddScoped<SafePermit.Web.Permits.PermitService>();
+        services.AddHostedService<SafePermit.Web.Permits.PermitExpiryService>();
         services.AddScoped<OrganizationProvider>();
         services.AddAuthorizationBuilder()
             .AddPolicy(Policies.SignedIn, p => p.AddRequirements(new AccessRequirement([], allowPasswordChangePending: true)))
