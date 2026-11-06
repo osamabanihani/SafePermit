@@ -56,6 +56,30 @@ function run(cmd, args, options = {}) { return spawnSync(cmd, args, { cwd: repo,
     check('admin cannot open the worker workspace (sent to own dashboard)', await (async () => { await go('/worker/dashboard/'); return /\/admin\/dashboard\//.test(await where()); })(), await where());
     check('server identity cookie shows the signed-in name', await b.eval(() => SafePermitAccounts.sessionAccount()?.name === 'E2E Admin' && SafePermitAccounts.sessionAccount()?.workspaceRole === 'admin'), '');
 
+    // Sites & Areas page backed by the database
+    await go('/admin/sites-areas/');
+    await until(() => document.getElementById('sitesEmpty') && !document.getElementById('sitesEmpty').hidden, 'empty sites list');
+    check('Sites & Areas starts empty in server mode (no sample sites)', await b.eval(() => document.getElementById('totalSites').textContent.trim() === '0' && !/Factory A|Plant B/.test(document.body.textContent)), '');
+    const submitSite = (name, code) => b.eval(({ name, code }) => { document.getElementById('addSiteButton').click(); document.getElementById('siteName').value = name; document.getElementById('siteCode').value = code; document.getElementById('siteStatus').value = 'Active'; document.getElementById('siteDescription').value = 'E2E'; document.getElementById('siteForm').requestSubmit(); }, { name, code });
+    await submitSite('Factory E2E', 'fac-e2e');
+    await until(() => /Factory E2E/.test(document.getElementById('sitesList').textContent) && document.getElementById('siteModal').hidden, 'site saved');
+    check('a site added in the page is stored by the server', await b.eval(async () => (await (await fetch('/api/sites?includeInactive=true')).json()).some(s => s.code === 'FAC-E2E')), '');
+    await submitSite('Duplicate', 'FAC-E2E');
+    await until(() => /already exists/i.test(document.getElementById('siteCodeError').textContent), 'duplicate message');
+    check('a duplicate site code is refused by the server and the form stays open', await b.eval(() => !document.getElementById('siteModal').hidden), '');
+    await b.eval(() => document.querySelector('[data-close-site-modal]').click());
+    const siteId = await b.eval(async () => (await (await fetch('/api/sites?includeInactive=true')).json()).find(s => s.code === 'FAC-E2E').id);
+    await b.eval(({ siteId }) => { document.querySelector('.admin-add-area-button').click(); document.getElementById('areaSite').value = siteId; document.getElementById('areaName').value = 'Electrical Room'; document.getElementById('areaCode').value = 'elec-e2e'; document.getElementById('areaStatus').value = 'Active'; document.getElementById('areaForm').requestSubmit(); }, { siteId });
+    await until(() => /Electrical Room/.test(document.getElementById('sitesList').textContent) && document.getElementById('areaModal').hidden, 'area saved');
+    check('an area added in the page is stored by the server', await b.eval(async () => (await (await fetch('/api/sites?includeInactive=true')).json()).some(s => s.areas.some(a => a.code === 'ELEC-E2E'))), '');
+    await b.eval(() => document.querySelector('[data-toggle-site]').click());
+    await until(() => document.getElementById('activeSites').textContent.trim() === '0', 'site deactivated');
+    check('deactivating a site is stored by the server', await b.eval(async () => (await (await fetch('/api/sites?includeInactive=true')).json()).find(s => s.code === 'FAC-E2E').status === 'INACTIVE'), '');
+    await go('/admin/sites-areas/');
+    await until(() => /Factory E2E/.test(document.getElementById('sitesList').textContent), 'persisted after reload');
+    check('the locations survive a page reload (no browser copy needed)', await b.eval(() => localStorage.getItem('safePermitAdminSitesAreas') === null), 'a browser copy was written');
+    await shot('sites-areas-server-mode');
+
     // create a worker through the real API from the admin session
     const created = await b.eval(async () => {
       const t = (await (await fetch('/api/auth/csrf')).json()).token;

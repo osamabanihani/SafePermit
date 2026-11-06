@@ -68,6 +68,7 @@ public static class AuthSetup
         services.AddScoped<IAuthorizationHandler, AccessHandler>();
         services.AddScoped<ReferenceDataSeeder>();
         services.AddScoped<AuditWriter>();
+        services.AddScoped<OrganizationProvider>();
         services.AddAuthorizationBuilder()
             .AddPolicy(Policies.SignedIn, p => p.AddRequirements(new AccessRequirement([], allowPasswordChangePending: true)))
             .AddPolicy(Policies.Worker, p => p.AddRequirements(new AccessRequirement([RoleKeys.Worker])))
@@ -75,6 +76,9 @@ public static class AuthSetup
             .AddPolicy(Policies.SafetyOfficer, p => p.AddRequirements(new AccessRequirement([RoleKeys.SafetyOfficer])))
             // Admin is company-wide only: a grant limited to one site never makes someone an Admin.
             .AddPolicy(Policies.Admin, p => p.AddRequirements(new AccessRequirement([RoleKeys.Admin, RoleKeys.SystemAdmin], companyWideOnly: true)))
+            .AddPolicy(Policies.AnyRole, p => p.AddRequirements(new AccessRequirement([RoleKeys.Worker, RoleKeys.Supervisor, RoleKeys.SafetyOfficer, RoleKeys.Admin, RoleKeys.SystemAdmin])))
+            .AddPolicy(Policies.SiteAdmin, p => p.AddRequirements(new AccessRequirement([RoleKeys.Admin, RoleKeys.SystemAdmin], companyWideOnly: true, permission: PermissionKeys.SiteManage)))
+            .AddPolicy(Policies.SettingsAdmin, p => p.AddRequirements(new AccessRequirement([RoleKeys.Admin, RoleKeys.SystemAdmin], companyWideOnly: true, permission: PermissionKeys.SettingsManage)))
             .AddPolicy(Policies.UserAdmin, p => p.AddRequirements(new AccessRequirement([RoleKeys.Admin, RoleKeys.SystemAdmin], companyWideOnly: true, permission: PermissionKeys.UserManage)));
 
         services.AddRateLimiter(options =>

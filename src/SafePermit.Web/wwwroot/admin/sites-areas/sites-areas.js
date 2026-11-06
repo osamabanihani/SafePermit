@@ -42,6 +42,60 @@
 
   const storageKey = "safePermitAdminSitesAreas";
 
+  // ---- Server mode (cookie set by the ASP.NET host): the company's sites and areas live in the database and every change goes through
+  // /api/sites. The browser keeps no copy and decides nothing; rules (unique codes, statuses, who may change) are checked by the server.
+  const serverMode = /(?:^|;\s*)safepermit_mode=server/.test(document.cookie || "");
+  const apiBase = new URL("../../api/", document.currentScript ? document.currentScript.src : location.href).href;
+  const labelOf = status => (status === "ACTIVE" ? "Active" : "Inactive");
+  const wireOf = status => (status === "Active" ? "ACTIVE" : "INACTIVE");
+  async function serverCall(method, path, body) {
+    const csrf = method === "GET" ? null : (await (await fetch(apiBase + "auth/csrf", { credentials: "same-origin" })).json()).token;
+    const response = await fetch(apiBase + path, {
+      method, credentials: "same-origin",
+      headers: Object.assign({ Accept: "application/json" }, body === undefined ? {} : { "Content-Type": "application/json" }, csrf ? { "X-CSRF-TOKEN": csrf } : {}),
+      body: body === undefined ? undefined : JSON.stringify(body)
+    });
+    let data = null;
+    try { data = await response.json(); } catch (_) { /* no body */ }
+    if (!response.ok) { const error = new Error((data && data.message) || "The request could not be completed."); error.code = data && data.code; error.status = response.status; throw error; }
+    return data;
+  }
+  function showServerError(message) {
+    let banner = document.getElementById("serverError");
+    if (!banner) {
+      banner = document.createElement("p");
+      banner.id = "serverError";
+      banner.className = "admin-server-error";
+      banner.setAttribute("role", "alert");
+      sitesList.parentNode.insertBefore(banner, sitesList);
+    }
+    banner.textContent = message || "";
+    banner.hidden = !message;
+  }
+  async function reloadFromServer() {
+    try {
+      const rows = await serverCall("GET", "sites?includeInactive=true");
+      sites = rows.map(site => ({ id: site.id, name: site.name, code: site.code, status: labelOf(site.status), description: site.description || "", createdAt: site.createdAt,
+        areas: site.areas.map(area => ({ id: area.id, name: area.name, code: area.code, status: labelOf(area.status) })) }));
+      showServerError("");
+      window.dispatchEvent(new CustomEvent("safepermit:locations-updated"));
+    } catch (error) {
+      sites = [];
+      showServerError(error.status === 401 || error.status === 403 ? "You do not have access to company locations." : "Locations could not be loaded. Reload the page to try again.");
+    }
+    updateSummary();
+    applyFilters();
+  }
+  async function serverMutation(action, conflictField, conflictMessageById) {
+    try { await action(); showServerError(""); await reloadFromServer(); return true; }
+    catch (error) {
+      const known = conflictMessageById && conflictMessageById[error.code];
+      if (known && conflictField) setError(conflictField.field, conflictField.errorId, known);
+      else showServerError(error.message);
+      return false;
+    }
+  }
+
   const defaultSites = [
     {
       id: "site-factory-a",
@@ -259,6 +313,7 @@
     });
 
     item.querySelector("[data-toggle-area]").addEventListener("click", function () {
+      if (serverMode) { serverMutation(function () { return serverCall("PUT", "areas/" + encodeURIComponent(area.id) + "/status", { status: wireOf(area.status === "Active" ? "Inactive" : "Active") }); }); return; }
       area.status = area.status === "Active" ? "Inactive" : "Active";
       saveSites();
       updateSummary();
@@ -332,6 +387,7 @@
     });
 
     header.querySelector("[data-toggle-site]").addEventListener("click", function () {
+      if (serverMode) { serverMutation(function () { return serverCall("PUT", "sites/" + encodeURIComponent(site.id) + "/status", { status: wireOf(site.status === "Active" ? "Inactive" : "Active") }); }); return; }
       site.status = site.status === "Active" ? "Inactive" : "Active";
       saveSites();
       updateSummary();
@@ -647,6 +703,13 @@
 
     if (!validateSiteForm()) return;
 
+    if (serverMode) {
+      const body = { name: siteName.value.trim(), code: siteCode.value.trim(), status: wireOf(siteStatus.value), description: siteDescription.value.trim() };
+      serverMutation(function () {
+        return editingSiteId.value ? serverCall("PUT", "sites/" + encodeURIComponent(editingSiteId.value), body) : serverCall("POST", "sites", body);
+      }, { field: siteCode, errorId: "siteCodeError" }, { SITE_CODE_IN_USE: "This Site Code already exists." }).then(function (ok) { if (ok) closeSiteModal(); });
+      return;
+    }
     saveSiteFromForm();
     closeSiteModal();
   });
@@ -656,6 +719,13 @@
 
     if (!validateAreaForm()) return;
 
+    if (serverMode) {
+      const body = { name: areaName.value.trim(), code: areaCode.value.trim(), status: wireOf(areaStatus.value), siteId: areaSite.value };
+      serverMutation(function () {
+        return editingAreaId.value ? serverCall("PUT", "areas/" + encodeURIComponent(editingAreaId.value), body) : serverCall("POST", "sites/" + encodeURIComponent(areaSite.value) + "/areas", body);
+      }, { field: areaCode, errorId: "areaCodeError" }, { AREA_CODE_IN_USE: "This Area Code already exists." }).then(function (ok) { if (ok) closeAreaModal(); });
+      return;
+    }
     saveAreaFromForm();
     closeAreaModal();
   });
@@ -671,7 +741,12 @@
     if (!areaModal.hidden) closeAreaModal();
   });
 
-  loadSites();
-  updateSummary();
-  applyFilters();
+  if (serverMode) {
+    sites = [];
+    reloadFromServer();
+  } else {
+    loadSites();
+    updateSummary();
+    applyFilters();
+  }
 })();

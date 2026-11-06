@@ -39,3 +39,6 @@
 @media(max-width:680px){
   .admin-sites-header,.admin-site-card__header{align-items:stretch;flex-direction:column}.admin-sites-header .sp-btn{width:100%}.admin-sites-summary{grid-template-columns:1fr}.admin-sites-filters{display:grid;grid-template-columns:1fr}.admin-site-card__meta{justify-content:flex-start}.admin-site-card__actions{width:100%}.admin-site-action{flex:1}.admin-areas-list{grid-template-columns:1fr}.admin-sites-panel__footer{align-items:flex-start;flex-direction:column;padding-block:12px}.admin-location-form-grid{grid-template-columns:1fr}.admin-location-modal__actions{flex-direction:column-reverse}.admin-location-modal__actions .sp-btn{width:100%}
 }
+
+.admin-server-error { margin: 0 0 14px; padding: 12px 14px; border: 1px solid var(--color-danger, #b3261e); border-radius: var(--radius-card, 8px); background: var(--color-danger-bg, rgba(179, 38, 30, .08)); color: var(--color-danger-text, #8c1d18); font-size: .92rem; }
+.admin-server-error[hidden] { display: none; }

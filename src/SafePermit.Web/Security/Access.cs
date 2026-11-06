@@ -17,6 +17,12 @@ public static class Policies
     public const string Admin = "Admin";
     /// <summary>Admin who also holds the user.manage permission (employee administration).</summary>
     public const string UserAdmin = "UserAdmin";
+    /// <summary>Admin who also holds site.manage (sites, areas).</summary>
+    public const string SiteAdmin = "SiteAdmin";
+    /// <summary>Admin who also holds settings.manage (permit types, company settings).</summary>
+    public const string SettingsAdmin = "SettingsAdmin";
+    /// <summary>Any active account with a live role grant of the four product roles (read-only company reference data).</summary>
+    public const string AnyRole = "AnyRole";
 
     public static string? ForWorkspace(string name) => name switch
     {
