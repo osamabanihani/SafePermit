@@ -290,6 +290,40 @@ function session() {
     await status2('PENDING_SAFETY_REVIEW');
     check('the authorized resume sends Active work back to Safety review (re-authorization), never straight to Active', (await permits()).find(p => p.permitNumber === number2).revision === 1, '');
     await shot('permits-resume-server-mode');
+
+    // ================= slice 4f part 2: risk register, passports, incidents and the SIMOPS scan through the command center =================
+    const blockersOf = n => b.eval(async n => { const p = (await (await fetch('/api/permits')).json()).find(x => x.permitNumber === n); return (await (await fetch('/api/safety/review/' + p.id)).json()).blockers; }, n);
+    const fillForm = fields => b.eval(fields => { const f = document.getElementById('suite-form'); for (const [k, v] of Object.entries(fields)) { const e = f.elements[k]; if (!e) throw Error('no field ' + k); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); } f.requestSubmit(); }, fields);
+    const openSection = async hash => { await go('/safety/risk-command-center/?id=' + number2 + '#' + hash); await until(h => !!document.getElementById('suite-new') && location.hash === '#' + h, 'command center ' + hash, hash); await delay(600); };
+
+    await openSection('risks');
+    await b.eval(() => document.getElementById('suite-new').click()); await delay(500);
+    await fillForm({ title: 'Hot surface near the pump', severity: '5', likelihood: '5', residualLikelihood: '3', controls: 'Insulated guarding and a fire watch', status: 'Open' });
+    await until(async () => (await (await fetch('/api/safety/records/risks')).json()).length === 1, 'risk stored');
+    check('a risk with a high residual score is recorded against the permit and shown as a blocker by the server', (await blockersOf(number2)).includes('High residual risk requires HSE review'), JSON.stringify(await blockersOf(number2)));
+    await b.eval(() => [...document.querySelectorAll('#suite-list button')].find(x => /Edit/.test(x.textContent)).click()); await delay(500);
+    await fillForm({ residualLikelihood: '1', controls: 'Insulated guarding, fire watch and a barrier', status: 'Controlled' });
+    await until(async () => (await (await fetch('/api/safety/records/risks')).json())[0].status === 'Controlled', 'risk controlled');
+    check('lowering the residual risk clears the blocker', !(await blockersOf(number2)).includes('High residual risk requires HSE review'), '');
+
+    await openSection('passports');
+    await b.eval(() => document.getElementById('suite-new').click()); await delay(500);
+    const due = new Date(Date.now() + 90 * 86400000).toISOString().slice(0, 10);
+    await fillForm({ title: 'Wael Worker', owner: people.worker.email, due, controls: 'Hot work course certificate', status: 'Verified', permitId: number2 });
+    await until(async () => (await (await fetch('/api/safety/records/passports')).json()).length === 1, 'passport stored');
+    check('a verified, in-date safety passport is linked to the permit by the Safety Officer (the server records who verified it)', (await b.eval(async () => (await (await fetch('/api/safety/records/passports')).json())[0])).verifiedBy === 'Sara Safety', '');
+
+    await openSection('incidents');
+    await b.eval(() => document.getElementById('suite-new').click()); await delay(500);
+    await fillForm({ title: 'Near miss at the pump', area: 'Pump house', controls: 'A tool fell from the platform', status: 'Open', permitId: number2 });
+    await until(async () => (await (await fetch('/api/safety/records/incidents')).json()).length === 1, 'incident stored');
+    check('an incident is recorded on the server and linked to the permit', (await b.eval(async () => (await (await fetch('/api/safety/records/incidents')).json())[0])).permitId === number2, '');
+
+    await openSection('conflicts');
+    await b.eval(() => document.getElementById('workflow-scan').click());
+    await until(() => /Detected \d+ potential conflict/.test(document.getElementById('workflow-result').innerText), 'SIMOPS scan result');
+    check('the SIMOPS scan runs on the server', true);
+    await shot('safety-records-server-mode');
     check('no page errors', b.errors.length === 0, JSON.stringify(b.errors.slice(0, 3)));
   } catch (error) {
     check('script completed', false, error.stack || String(error));

@@ -164,6 +164,7 @@ if(/(?:^|;\s*)safepermit_mode=server/.test((root.document&&root.document.cookie)
  const call=(...args)=>root.SafePermitServerApi.call(...args);
  const refresh=async()=>{await root.SafePermitData.repository.listKnownPermits();root.dispatchEvent(new CustomEvent("safepermit:permits-updated"));};
  root.SafePermitWorkflow=Object.freeze({...root.SafePermitWorkflow,
+  async scanAndStore(){return call("POST","safety/records/conflicts/scan");},
   async getReview(permitId){const r=await call("GET","safety/review/"+encodeURIComponent(permitId));
    return {permitId:r.permitNumber,eligibleForDemoApproval:r.eligible,blockers:r.blockers,counts:{gates:r.unverifiedGates,stopworks:r.openStopWork,isolations:r.isolationsToVerify,missingIsolation:r.isolationMissing?1:0}};},
   async recordStopWork(input){const saved=await call("POST","safety/stop-work",{permit:input.permitId,title:input.title,unsafeCondition:input.controls||input.reason||input.title,location:input.area||null});await refresh();return {id:saved.id,permitId:saved.permitNumber,status:"Stopped"};},

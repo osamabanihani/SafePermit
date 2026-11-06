@@ -22,6 +22,22 @@ public sealed record SafetyReview(string PermitId, string PermitNumber, bool Eli
 public sealed class SafetyService(SafePermitDbContext db)
 {
     public const string Stopped = "Permit stopped — authorized resume required";
+    /// <summary>Permits that count as live work for SIMOPS: under review, approved or active (a stopped, returned or finished permit does not).</summary>
+    public static readonly string[] LiveStatuses = [PermitStatus.PendingSupervisor, PermitStatus.PendingSafety, PermitStatus.PendingAdmin, PermitStatus.Approved, PermitStatus.Active];
+    private static readonly string[] FinishedConflict = ["RESOLVED", "CLOSED", "VERIFIED", "CANCELLED", "CONTROLLED"];
+
+    /// <summary>Pairs of live permits in the same work area with overlapping schedules; the worker permits of one task are one coordinated job, not a conflict. A is the smaller id.</summary>
+    public static IEnumerable<(Permit A, Permit B)> OverlappingPairs(IReadOnlyList<Permit> permits)
+    {
+        for (var i = 0; i < permits.Count; i++)
+            for (var j = i + 1; j < permits.Count; j++)
+            {
+                var x = permits[i]; var y = permits[j];
+                if (x.WorkAreaId != y.WorkAreaId || (x.TaskId is not null && x.TaskId == y.TaskId)) continue;
+                if (!(x.PlannedStartAt < y.PlannedEndAt && y.PlannedStartAt < x.PlannedEndAt)) continue;
+                yield return string.CompareOrdinal(x.Id, y.Id) < 0 ? (x, y) : (y, x);
+            }
+    }
     public const string ResumePendingBlocker = "Pending resumption authorization";
 
     public async Task<SafetyReview> ReviewAsync(Permit permit, CancellationToken cancel)
@@ -39,12 +55,27 @@ public sealed class SafetyService(SafePermitDbContext db)
         var unverifiedGates = gates.Count(s => s != SafetyStatus.Verified);
         var toVerify = isolations.Count(s => s is not (SafetyStatus.Verified or SafetyStatus.Released));
         var missing = lotoRequired && isolations.Count == 0;
+        // High residual risk recorded against the permit, safety-passport competency, and SIMOPS conflicts (recorded or just detected).
+        var highRisk = await db.RiskRegisterEntries.AsNoTracking().AnyAsync(r => r.PermitId == permit.Id && r.Severity * r.ResidualLikelihood >= 10, cancel);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var passports = await (from l in db.PermitPassports.AsNoTracking() join p in db.SafetyPassports on l.PassportId equals p.Id where l.PermitId == permit.Id select new { p.Status, p.ValidUntil }).ToListAsync(cancel);
+        var competency = passports.Any(p => p.Status != SafetyStatus.Verified || p.ValidUntil < today) || (permit.RequiresCompetencyCheck == true && passports.Count == 0);
+        var conflict = await db.SimopsConflicts.AsNoTracking().AnyAsync(c => (c.PermitAId == permit.Id || c.PermitBId == permit.Id) && !FinishedConflict.Contains(c.Status), cancel);
+        if (!conflict && LiveStatuses.Contains(permit.Status))
+        {
+            var others = await db.Permits.AsNoTracking().Where(o => o.Id != permit.Id && o.WorkAreaId == permit.WorkAreaId && LiveStatuses.Contains(o.Status)).ToListAsync(cancel);
+            foreach (var (a, b) in OverlappingPairs([permit, .. others]).Where(p => p.A.Id == permit.Id || p.B.Id == permit.Id))
+                if (!await db.SimopsConflicts.AnyAsync(c => c.PermitAId == a.Id && c.PermitBId == b.Id, cancel)) { conflict = true; break; }
+        }
         var blockers = new List<string>();
         if (pendingResume) blockers.Add(ResumePendingBlocker);
         if (permit.Status == PermitStatus.Stopped) blockers.Add(Stopped);
         if (openCases > 0) blockers.Add("Active stop-work case");
         if (unverifiedGates > 0) blockers.Add("Unverified safety gates");
         if (toVerify > 0 || missing) blockers.Add("LOTO isolation verification required");
+        if (competency) blockers.Add("Safety Passport competency verification required");
+        if (highRisk) blockers.Add("High residual risk requires HSE review");
+        if (conflict) blockers.Add("SIMOPS conflict review required");
         return new SafetyReview(permit.Id, permit.PermitNumber, blockers.Count == 0, blockers, unverifiedGates, openCases, toVerify, missing);
     }
 

@@ -84,20 +84,34 @@ if(type==="incidents"&&item.status==="Closed"&&old?.status!=="Closed"){const lin
  permits(){return root.SafePermitData?.repository?.listKnownPermits?.()||Promise.resolve([]);},
  async summary(){const entries=await Promise.all(TYPES.map(t=>adapter.list(t)));return Object.fromEntries(TYPES.map((t,i)=>[t,entries[i].length]));}
 });
-// ---- Server mode: gates, isolations (LOTO) and stop-work cases are stored by the server (/api/safety), which also decides who may record or verify them.
-// The other collections (risks, zones, conflicts, indicators, passports, incidents, actions) are still kept in this browser until their own server slice.
+// ---- Server mode: every collection is stored by the server (/api/safety and /api/safety/records), which also decides who may record, verify or close what.
 const serverMode=/(?:^|;\s*)safepermit_mode=server/.test((root.document&&root.document.cookie)||"");
 const KINDS=Object.freeze({gates:"gates",isolations:"isolations",stopworks:"stop-work"});
+const RECORDS=Object.freeze(["risks","zones","indicators","conflicts","passports","incidents","actions"]);
 const LABEL=Object.freeze({PENDING:"Pending",VERIFIED:"Verified",CLOSED:"Closed",OPEN:"Stopped"});
 const utc=iso=>iso?(/[zZ]|[+-]\d\d:?\d\d$/.test(iso)?iso:iso+"Z"):undefined;
 const fromServer=r=>({id:r.id,title:r.title,permitId:r.permitNumber,owner:r.decidedByName||r.reportedByName||"",area:r.location||"",controls:r.details||"",status:LABEL[r.status]||r.status,
  verificationEvidence:r.evidence||"",evidence:"",createdAt:utc(r.createdAt),updatedAt:utc(r.updatedAt),version:r.version});
+const fromRecord=r=>({id:r.id,title:r.title,permitId:r.permitId||"",otherPermitId:r.otherPermitId||"",site:r.site||"",area:r.area||"",owner:r.owner||"",controls:r.controls||"",status:r.status,
+ severity:r.severity==null?undefined:r.severity,likelihood:r.likelihood==null?undefined:r.likelihood,residualLikelihood:r.residualLikelihood==null?undefined:r.residualLikelihood,due:r.due||undefined,
+ incidentId:r.incidentId||undefined,priority:r.priority||undefined,mandatory:r.mandatory==null?undefined:r.mandatory,verificationEvidence:r.evidence||"",closureEvidence:r.evidence||"",
+ verifiedBy:r.verifiedBy||"",verifiedAt:utc(r.verifiedAt),closureReviewer:r.verifiedBy||"",createdAt:utc(r.createdAt),updatedAt:utc(r.updatedAt),version:r.version});
 const call=(...args)=>root.SafePermitServerApi.call(...args);
 function announce(type){root.dispatchEvent(new CustomEvent("safepermit:safety-updated",{detail:{type}}));root.dispatchEvent(new CustomEvent("safepermit:permits-updated"));}
+const RECORD_FIELDS=["title","permitId","otherPermitId","site","area","owner","controls","status","severity","likelihood","residualLikelihood","due","incidentId","priority","mandatory"];
 const server=Object.freeze({...adapter,serverMode:true,
- async list(type){if(!KINDS[type])return adapter.list(type);return (await call("GET","safety/"+KINDS[type])).map(fromServer);},
- async get(type,id){if(!KINDS[type])return adapter.get(type,id);return (await server.list(type)).find(x=>x.id===id)||null;},
+ async list(type){
+  if(KINDS[type])return (await call("GET","safety/"+KINDS[type])).map(fromServer);
+  if(RECORDS.includes(type))return (await call("GET","safety/records/"+type)).map(fromRecord);
+  return adapter.list(type);
+ },
+ async get(type,id){if(!KINDS[type]&&!RECORDS.includes(type))return adapter.get(type,id);return (await server.list(type)).find(x=>x.id===id)||null;},
  async upsert(type,payload){
+  if(RECORDS.includes(type)){
+   const body=Object.fromEntries(RECORD_FIELDS.filter(k=>payload[k]!==undefined&&payload[k]!==""&&payload[k]!==null).map(k=>[k,payload[k]]));
+   const result=payload.id?await call("PUT","safety/records/"+type+"/"+payload.id,body):await call("POST","safety/records/"+type,body);
+   announce(type);return fromRecord(result);
+  }
   if(!KINDS[type])return adapter.upsert(type,payload);
   const evidence=String(payload.evidence||"").trim(),wanted=payload.status;
   let result;
@@ -118,7 +132,10 @@ const server=Object.freeze({...adapter,serverMode:true,
   }
   announce(type);return fromServer(result);
  },
- async remove(type,id,options){if(!KINDS[type])return adapter.remove(type,id,options);throw Error("Safety records are retained for audit and cannot be deleted.");},
+ async verifyIncidentAction(id,details){const r=await call("POST","safety/records/actions/"+id+"/verify",{evidence:details&&details.evidence});announce("actions");return fromRecord(r);},
+ async verifyCompliance(id,details){const r=await call("POST","safety/records/actions/"+id+"/verify",{evidence:details&&details.evidence});announce("actions");return fromRecord(r);},
+ async closeIncident(id,review){const r=await call("POST","safety/records/incidents/"+id+"/close",{evidence:review&&review.evidence});announce("incidents");return fromRecord(r);},
+ async remove(type,id,options){if(!KINDS[type]&&!RECORDS.includes(type))return adapter.remove(type,id,options);throw Error("Safety records are retained for audit and cannot be deleted.");},
  async summary(){const entries=await Promise.all(TYPES.map(t=>server.list(t)));return Object.fromEntries(TYPES.map((t,i)=>[t,entries[i].length]));}
 });
 root.SafePermitSafety=serverMode?server:adapter;

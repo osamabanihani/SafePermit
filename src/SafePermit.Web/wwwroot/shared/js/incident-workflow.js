@@ -26,6 +26,7 @@ async function closeIncident(incidentId,review){
  if(!actions.length)throw Error("At least one verified corrective action is required before closure");
  if(actions.some(a=>a.mandatory!==false&&active(a.status)))throw Error("All mandatory corrective actions must be verified before closure");
  if(!String(review.reviewer||"").trim()||!String(review.evidence||"").trim())throw Error("HSE reviewer and closure evidence are required");
+ if(api.closeIncident)return api.closeIncident(incidentId,{evidence:String(review.evidence).trim()});
  return api.upsert("incidents",{...incident,status:"Closed",closedAt:new Date().toISOString(),closureReviewer:String(review.reviewer).trim(),closureEvidence:String(review.evidence).trim()});
 }
 root.SafePermitIncidents=Object.freeze({actionsFor,addAction,verifyAction,closeIncident});

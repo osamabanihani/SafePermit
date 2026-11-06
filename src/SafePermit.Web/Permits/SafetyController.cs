@@ -214,7 +214,7 @@ public sealed class SafetyController(SafePermitDbContext db, AccessContext acces
         {
             if (!SafetyStatus.Resumable.Contains(previous)) return Conflict(new ErrorResponse("UNSAFE_PREVIOUS_STATE", "The previous workflow state is unknown or unsafe to resume."));
             if (p.PlannedEndAt <= now) return Conflict(new ErrorResponse("SCHEDULE_PASSED", "The permit end time has passed. Cancel the permit instead."));
-            var probe = new Permit { Id = p.Id, PermitNumber = p.PermitNumber, Status = previous };
+            var probe = new Permit { Id = p.Id, PermitNumber = p.PermitNumber, Status = previous, WorkAreaId = p.WorkAreaId, TaskId = p.TaskId, PlannedStartAt = p.PlannedStartAt, PlannedEndAt = p.PlannedEndAt, RequiresCompetencyCheck = p.RequiresCompetencyCheck };
             var review = await safety.ReviewAsync(probe, cancel);
             var other = review.Blockers.Where(b => b is not (SafetyService.Stopped or SafetyService.ResumePendingBlocker)).ToList();
             if (other.Count > 0) return Conflict(new ErrorResponse("BLOCKED", "Cannot resume: " + string.Join("; ", other)));

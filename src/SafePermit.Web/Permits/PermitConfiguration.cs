@@ -57,6 +57,19 @@ public sealed class PermitConfiguration(SafePermitDbContext db)
 
     public sealed record Ready(RiskMatrix Matrix, IReadOnlyList<RiskMatrixBand> Bands, ChecklistTemplate Template, IReadOnlyList<ChecklistTemplateItem> Items);
 
+    /// <summary>The company's default 5x5 matrix (created with its four bands on first use).</summary>
+    public async Task<RiskMatrix> EnsureMatrixAsync(string organizationId, CancellationToken cancel = default)
+    {
+        var matrix = await db.RiskMatrices.FirstOrDefaultAsync(m => m.OrganizationId == organizationId && m.IsDefault, cancel);
+        if (matrix is not null) return matrix;
+        matrix = new RiskMatrix { OrganizationId = organizationId, Name = "Default 5x5", IsDefault = true, LikelihoodLevels = 5, SeverityLevels = 5, MaxAcceptableResidual = 9 };
+        db.RiskMatrices.Add(matrix);
+        foreach (var (level, min, max) in new[] { ("LOW", 1, 4), ("MEDIUM", 5, 9), ("HIGH", 10, 16), ("CRITICAL", 17, 25) })
+            db.RiskMatrixBands.Add(new RiskMatrixBand { MatrixId = matrix.Id, Level = level, MinScore = min, MaxScore = max });
+        await db.SaveChangesAsync(cancel);
+        return matrix;
+    }
+
     public async Task<Ready> EnsureAsync(string organizationId, string permitTypeId, CancellationToken cancel = default)
     {
         var matrix = await db.RiskMatrices.FirstOrDefaultAsync(m => m.OrganizationId == organizationId && m.IsDefault, cancel);
