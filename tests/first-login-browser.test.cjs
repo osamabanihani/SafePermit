@@ -1,5 +1,5 @@
 const test=require('node:test'),assert=require('node:assert/strict'),path=require('node:path'),fs=require('node:fs');
-const {launch}=require('./helpers/browser.cjs');const root=path.resolve(__dirname,'../src/SafePermit.Web/wwwroot'),out=root+'/docs/qa/first-login';
+const {launch}=require('./helpers/browser.cjs');const root=path.resolve(__dirname,'../src/SafePermit.Web/wwwroot'),out=root+'/../../../docs/qa/first-login';
 test('Admin create → first sign-in → required password setup → subsequent direct sign-in for every role',{timeout:180000},async t=>{
  const b=await launch(root);fs.mkdirSync(out,{recursive:true});
  async function until(fn){for(let i=0;i<120;i++){try{if(await b.eval(fn))return;}catch{}await b.delay(40);}throw Error('Timed out '+fn);}
