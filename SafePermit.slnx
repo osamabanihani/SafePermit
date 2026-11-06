@@ -1,5 +1,6 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/SafePermit.Data/SafePermit.Data.csproj" />
     <Project Path="src/SafePermit.Web/SafePermit.Web.csproj" />
   </Folder>
 </Solution>
