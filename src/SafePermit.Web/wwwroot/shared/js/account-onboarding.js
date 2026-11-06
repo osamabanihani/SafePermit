@@ -11,6 +11,61 @@
   const normalize = value => String(value || "").trim().toLowerCase();
   const validateEmail = value => typeof value === "string" && value.trim().length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
   const clone = value => JSON.parse(JSON.stringify(value));
+
+  // ---- Server mode (cookie "safepermit_mode=server", set by the ASP.NET host): the server is the authority. Sign-in, sign-out and password
+  // changes go to /api/auth/*; this file only keeps a DISPLAY copy of the identity (readable cookie safepermit_identity). Nothing here grants access:
+  // the HttpOnly session cookie and the live database do.
+  const serverMode = /(?:^|;\s*)safepermit_mode=server/.test(root.document.cookie || "");
+  if (serverMode) root.document.documentElement.classList.add("sp-server-auth");
+  const apiUrl = path => new URL("api/auth/" + path, base).href;
+  async function csrfToken() {
+    const response = await root.fetch(apiUrl("csrf"), { credentials: "same-origin" });
+    if (!response.ok) throw Error("Sign-in is unavailable right now. Please try again.");
+    return (await response.json()).token;
+  }
+  async function serverPost(path, body) {
+    const token = await csrfToken();
+    return root.fetch(apiUrl(path), { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", "X-CSRF-TOKEN": token }, body: JSON.stringify(body || {}) });
+  }
+  function readIdentityCookie() {
+    const match = /(?:^|;\s*)safepermit_identity=([^;]+)/.exec(root.document.cookie);
+    if (!match) return null;
+    try {
+      const b64 = match[1].replace(/-/g, "+").replace(/_/g, "/");
+      const bytes = Uint8Array.from(root.atob(b64 + "=".repeat((4 - b64.length % 4) % 4)), char => char.charCodeAt(0));
+      return JSON.parse(new TextDecoder().decode(bytes));
+    } catch (_) { return null; }
+  }
+  function serverAccount() {
+    const identity = readIdentityCookie();
+    if (!identity || !identity.id) return null;
+    const workspace = (identity.workspaces || [])[0] || "";
+    const role = Object.keys(roles).find(key => roles[key] === workspace) || "";
+    return { id: identity.id, name: identity.fullName, email: identity.email, role, workspaceRole: workspace, status: "Active", createdAt: "server",
+      mustChangePassword: identity.mustChangePassword === true, site: "", phone: "" };
+  }
+  async function errorFrom(response, fallback) {
+    let body = null;
+    try { body = await response.json(); } catch (_) { /* no JSON body */ }
+    return passwordError((body && body.message) || fallback, (body && body.code) || "ERROR");
+  }
+  async function serverSignIn(email, password) {
+    let response;
+    try { response = await serverPost("login", { email, password, rememberMe: false }); } catch (_) { return { ok: false, reason: "error" }; }
+    if (response.status === 401) return { ok: false, reason: "invalid-credentials" };
+    if (response.status === 429) return { ok: false, reason: "rate-limited" };
+    if (!response.ok) return { ok: false, reason: "error" };
+    const me = await response.json();
+    const workspace = (me.workspaces || [])[0];
+    if (!workspace) return { ok: false, reason: "no-workspace" };
+    return { ok: true, role: workspace, requiresPasswordChange: me.mustChangePassword === true,
+      route: me.mustChangePassword === true ? url("auth/reset-password/?mode=first-login") : url(workspace + "/dashboard/") };
+  }
+  async function serverSignOut() {
+    try { await serverPost("logout"); } catch (_) { /* the server session may already be gone */ }
+    try { root.localStorage.removeItem("safePermitCurrentRole"); } catch (_) { /* optional */ }
+    root.location.href = url("auth/login/");
+  }
   const ITERATIONS = 210000;
   function passwordError(message, code) { const error = Error(message); error.code = code; return error; }
   function validatePassword(password) {
@@ -46,6 +101,7 @@
   }
 
   function listUsers() {
+    if (serverMode) return []; // the directory belongs to the server (/api/admin/users); browser-local accounts are not used in server mode
     const raw = root.localStorage.getItem(USERS);
     if (raw === null) return [];
     let users;
@@ -65,6 +121,7 @@
   }
 
   function sessionAccount() {
+    if (serverMode) return serverAccount();
     const raw = root.sessionStorage.getItem(SESSION);
     if (raw === null) return null;
     let session;
@@ -75,6 +132,7 @@
   }
 
   async function signIn(email, password) {
+    if (serverMode) return serverSignIn(email, password);
     const account = listUsers().find(user => normalize(user.email) === normalize(email));
     if (!account) {
       // A retired real-account address must not fall through to role-word sample sign-in.
@@ -123,16 +181,29 @@
   function writeAccount(action) {
     return root.navigator?.locks?.request ? root.navigator.locks.request('safepermit:account-writes', action) : Promise.resolve().then(action);
   }
+  async function serverSetInitialPassword(newPassword) {
+    const response = await serverPost("set-initial-password", { newPassword });
+    if (!response.ok) throw await errorFrom(response, "The password could not be saved. Please try again.");
+    const me = await response.json();
+    return url((me.workspaces || [])[0] + "/dashboard/");
+  }
   function completePasswordSetup(expectedId, newPassword) {
+    if (serverMode) return serverSetInitialPassword(newPassword);
     return writeAccount(() => updatePassword(expectedId, newPassword, null, true));
   }
+  async function serverChangePassword(currentPassword, newPassword) {
+    const response = await serverPost("change-password", { currentPassword, newPassword });
+    if (!response.ok) throw await errorFrom(response, "The password could not be changed. Please try again.");
+  }
   function changePassword(currentPassword, newPassword) {
+    if (serverMode) return serverChangePassword(currentPassword, newPassword);
     const account = sessionAccount();
     if (!account) return Promise.reject(Error("Your sign-in session is unavailable. Please sign in again."));
     return writeAccount(() => updatePassword(account.id, newPassword, currentPassword, false));
   }
 
   function changeEmail(newEmail, currentPassword) {
+    if (serverMode) return Promise.reject(passwordError('Changing the sign-in email is not available yet.', 'NOT_AVAILABLE'));
     return writeAccount(async () => {
       const account = sessionAccount();
       if (!account?.passwordCredential || account.mustChangePassword !== false) throw passwordError('Sign in to a created account to change its email.', 'ACCOUNT_SESSION');
@@ -169,10 +240,19 @@
   }
 
   function clearSession() {
+    if (serverMode) return; // the session cookie belongs to the server; signing out calls /api/auth/logout
     root.sessionStorage.removeItem(SESSION);
     root.sessionStorage.removeItem("safePermitDemoSession:v1");
   }
   function guardWorkspace(requestedRole) {
+    if (serverMode) {
+      // The server already refuses a page to the wrong role; this only keeps a stale tab from showing the wrong identity.
+      const known = serverAccount();
+      if (!known) return url("auth/login/?reason=sign-in-required");
+      if (known.mustChangePassword) return url("auth/reset-password/?mode=first-login");
+      if (requestedRole && requestedRole !== known.workspaceRole) return url(known.workspaceRole + "/dashboard/");
+      return "";
+    }
     try {
       const account = sessionAccount();
       if (account?.mustChangePassword === true) return url("auth/reset-password/?mode=first-login");
@@ -249,7 +329,10 @@
   }
   root.SafePermitAccounts = Object.freeze({ listUsers, signIn, sessionAccount, completePasswordSetup, changePassword, createCredential,
     generateInitialPassword, validatePassword, validateEmail, changeEmail, clearSession, guardWorkspace, profileKey, profileData, profileInitials, applyIdentity });
-  root.document.addEventListener("safepermit:signout", function () { try { clearSession(); } catch (_) {} });
+  root.document.addEventListener("safepermit:signout", function (event) {
+    if (serverMode) { event.preventDefault(); serverSignOut(); return; } // cancelling lets the call finish before leaving the page
+    try { clearSession(); } catch (_) {}
+  });
   function guardCurrentWorkspace() {
     const relative = root.location.pathname.slice(base.pathname.length);
     if (!/^(worker|supervisor|safety|admin)\//.test(relative)) return;

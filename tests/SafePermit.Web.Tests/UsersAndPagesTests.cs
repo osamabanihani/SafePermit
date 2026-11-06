@@ -260,3 +260,46 @@ public static class PutExtensions
         return await client.SendAsync(request);
     }
 }
+
+[Collection("app")]
+public sealed class FirstLoginAndIdentityCookieTests(AppFixture app)
+{
+    private static string Email(string tag) => $"{tag}-{Guid.NewGuid().ToString("N")[..8]}@example.test";
+
+    [Fact]
+    public async Task First_login_accepts_only_a_new_password_once_and_rejects_the_temporary_one()
+    {
+        var user = await app.CreateUserAsync(Email("initial"), RoleKeys.Worker, mustChangePassword: true);
+        var client = app.NewClient();
+        await client.LoginAsync(user.Email!);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostJsonAsync("/api/auth/set-initial-password", new { newPassword = "short" })).StatusCode);
+        Assert.Equal("PASSWORD_REUSED", await (await client.PostJsonAsync("/api/auth/set-initial-password", new { newPassword = AppFixture.StrongPassword })).ErrorCodeAsync());
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/api/auth/workspace/worker")).StatusCode);
+        var done = await client.PostJsonAsync("/api/auth/set-initial-password", new { newPassword = "Chosen-First-55" });
+        Assert.Equal(HttpStatusCode.OK, done.StatusCode);
+        Assert.False((await done.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("mustChangePassword").GetBoolean());
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/auth/workspace/worker")).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await client.PostJsonAsync("/api/auth/set-initial-password", new { newPassword = "Another-Pass-66" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await app.NewClient().LoginAsync(user.Email!)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await app.NewClient().LoginAsync(user.Email!, "Chosen-First-55")).StatusCode);
+    }
+
+    [Fact]
+    public async Task The_display_identity_cookie_is_readable_carries_no_secret_and_is_removed_on_logout()
+    {
+        var user = await app.CreateUserAsync(Email("cookie"), RoleKeys.Supervisor);
+        var client = app.NewClient();
+        var login = await client.LoginAsync(user.Email!);
+        var cookie = login.Headers.GetValues("Set-Cookie").Single(c => c.StartsWith("safepermit_identity="));
+        Assert.DoesNotContain("httponly", cookie, StringComparison.OrdinalIgnoreCase);
+        var value = cookie["safepermit_identity=".Length..].Split(';')[0].Replace('-', '+').Replace('_', '/');
+        value = value.PadRight(value.Length + (4 - value.Length % 4) % 4, '=');
+        var json = System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(value));
+        var identity = JsonSerializer.Deserialize<JsonElement>(json);
+        Assert.Equal(user.Email, identity.GetProperty("email").GetString());
+        Assert.Equal("supervisor", identity.GetProperty("workspaces")[0].GetString());
+        foreach (var secret in new[] { "hash", "stamp", "Test-Pass" }) Assert.DoesNotContain(secret, json, StringComparison.OrdinalIgnoreCase);
+        var logout = await client.PostJsonAsync("/api/auth/logout");
+        Assert.Contains(logout.Headers.GetValues("Set-Cookie"), c => c.StartsWith("safepermit_identity=") && c.Contains("expires=", StringComparison.OrdinalIgnoreCase));
+    }
+}

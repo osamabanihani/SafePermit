@@ -62,6 +62,9 @@
   // A workspace page opened without a sign-in sends the visitor here; say why instead of showing a bare form.
   let redirectedReason = "";
   try { redirectedReason = new URLSearchParams(window.location.search).get("reason") || ""; } catch (_) { /* no query string available */ }
+  if (!insecureReason(window) && redirectedReason === "account-inactive") {
+    showMessage("error", document.documentElement.lang === "ar" ? "هذا الحساب لا يمكنه تسجيل الدخول. تواصل مع المسؤول." : "This account cannot sign in. Contact your administrator.");
+  }
   if (!insecureReason(window) && redirectedReason === "sign-in-required") {
     showMessage("info", document.documentElement.lang === "ar" ? "سجّل الدخول لفتح هذه الصفحة." : "Sign in to open that page.");
   }
@@ -229,6 +232,10 @@
       showMessage("error", "Ask your administrator to set an initial password for this account.");
     } else if (reason === "account-disabled") {
       showMessage("error", "This account is inactive or blocked. Please contact your administrator.");
+    } else if (reason === "rate-limited") {
+      showMessage("error", "Too many sign-in attempts. Wait a minute and try again.");
+    } else if (reason === "no-workspace") {
+      showMessage("error", "This account has no workspace yet. Ask your administrator to assign a role.");
     } else if (reason === "no-demo-role") {
       showMessage("info", "Demo mode: no account is checked. Use an address containing worker, supervisor, safety or admin (for example worker@demo.com), or a quick role button below.");
     } else {

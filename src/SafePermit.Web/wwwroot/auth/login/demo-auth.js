@@ -16,6 +16,14 @@
   "use strict";
   if (root.SafePermitDemoAuth) return;
 
+  // Server mode (cookie set by the ASP.NET host): no demo identities. The server checks the credentials.
+  if (root.document && /(?:^|;\s*)safepermit_mode=server/.test(root.document.cookie || "")) {
+    root.SafePermitDemoAuth = Object.freeze({ isDemo: false,
+      signIn: function (email, password) { return root.SafePermitAccounts ? root.SafePermitAccounts.signIn(email, password) : Promise.resolve({ ok: false, reason: "error" }); },
+      quickRole: function () { return { ok: false, reason: "disabled" }; }, inferRole: function () { return ""; }, routes: {} });
+    return;
+  }
+
   // Unchanged from the previous login: dashboards per role (relative to auth/login/).
   const ROUTES = Object.freeze({
     worker: "../../worker/dashboard/",
