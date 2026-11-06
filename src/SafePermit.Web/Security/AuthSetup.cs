@@ -75,6 +75,7 @@ public static class AuthSetup
         services.AddScoped<SafePermit.Web.Permits.PermitService>();
         services.AddScoped<SafePermit.Web.Permits.SafetyService>();
         services.AddSingleton<SafePermit.Web.Permits.PermitQrService>();
+        services.AddHttpClient<SafePermit.Web.Controllers.IMeetingGateway, SafePermit.Web.Controllers.ZoomGateway>();
         services.AddScoped<SafePermit.Web.Commercial.CommercialService>();
         services.AddScoped<SafePermit.Web.Commercial.PaymentService>();
         services.AddHttpClient<SafePermit.Web.Commercial.IPaymentGateway, SafePermit.Web.Commercial.StripeGateway>();

@@ -1,5 +1,5 @@
 -- SafePermit — SQL Server (T-SQL) schema, generated from database-data.js
--- 77 tables, 858 columns, 205 foreign keys. Tables are ordered so each follows the ones it references.
+-- 78 tables, 868 columns, 207 foreign keys. Tables are ordered so each follows the ones it references.
 -- FOR REVIEW AND DOWNLOAD ONLY: this script has not been executed against any database.
 -- Each table is tagged [historical] (in the existing EF database) or [proposed] (added for the backend; the browser prototype already stores that data).
 -- Columns marked /* proposed */ would be ALTER TABLE additions on an existing table. Composite tenant-consistency keys of the historical schema are not repeated.
@@ -887,6 +887,26 @@ CREATE TABLE [permits] (
 CREATE INDEX [IX_permits_organization_id_permit_type_id_status] ON [permits] ([organization_id], [permit_type_id], [status]);
 CREATE INDEX [IX_permits_organization_id_planned_end_at] ON [permits] ([organization_id], [planned_end_at]);
 CREATE INDEX [IX_permits_organization_id_site_id_status] ON [permits] ([organization_id], [site_id], [status]);
+
+-- task_meetings [proposed]
+CREATE TABLE [task_meetings] (
+    [id] char(36) NOT NULL DEFAULT (CONVERT(char(36), NEWID())),
+    [task_id] char(36) NOT NULL,
+    [provider] nvarchar(20) NOT NULL DEFAULT N'ZOOM',
+    [provider_meeting_id] nvarchar(40) NOT NULL,
+    [topic] nvarchar(200) NOT NULL,
+    [starts_at] datetime2(3) NOT NULL,
+    [duration_minutes] int NOT NULL,
+    [join_url] nvarchar(500) NOT NULL,
+    [created_by_id] char(36) NOT NULL,
+    [created_at] datetime2(3) NOT NULL DEFAULT (SYSUTCDATETIME()),
+    CONSTRAINT [PK_task_meetings] PRIMARY KEY ([id]),
+    CONSTRAINT [UQ_task_meetings_task_id] UNIQUE ([task_id]),
+    CONSTRAINT [CK_task_meetings_provider] CHECK ([provider] IN (N'ZOOM')),
+    CONSTRAINT [CK_task_meetings_duration] CHECK ([duration_minutes] BETWEEN 15 AND 240),
+    CONSTRAINT [FK_task_meetings_task_id_tasks] FOREIGN KEY ([task_id]) REFERENCES [tasks] ([id]),
+    CONSTRAINT [FK_task_meetings_created_by_id_users] FOREIGN KEY ([created_by_id]) REFERENCES [users] ([id])
+);
 
 -- task_workers [proposed]
 CREATE TABLE [task_workers] (

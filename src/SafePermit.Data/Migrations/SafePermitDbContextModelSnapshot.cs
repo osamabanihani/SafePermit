@@ -4808,6 +4808,74 @@ namespace SafePermit.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SafePermit.Data.Entities.TaskMeeting", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasColumnType("char(36)")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("(CONVERT(char(36), NEWID()))");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2(3)")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("(SYSUTCDATETIME())");
+
+                    b.Property<string>("CreatedById")
+                        .IsRequired()
+                        .HasColumnType("char(36)")
+                        .HasColumnName("created_by_id");
+
+                    b.Property<int>("DurationMinutes")
+                        .HasColumnType("int")
+                        .HasColumnName("duration_minutes");
+
+                    b.Property<string>("JoinUrl")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("join_url");
+
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(20)")
+                        .HasColumnName("provider")
+                        .HasDefaultValueSql("N'ZOOM'");
+
+                    b.Property<string>("ProviderMeetingId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(40)")
+                        .HasColumnName("provider_meeting_id");
+
+                    b.Property<DateTime>("StartsAt")
+                        .HasColumnType("datetime2(3)")
+                        .HasColumnName("starts_at");
+
+                    b.Property<string>("TaskId")
+                        .IsRequired()
+                        .HasColumnType("char(36)")
+                        .HasColumnName("task_id");
+
+                    b.Property<string>("Topic")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("topic");
+
+                    b.HasKey("Id")
+                        .HasName("PK_task_meetings");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("TaskId")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_task_meetings_task_id");
+
+                    b.ToTable("task_meetings", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_task_meetings_duration", "[duration_minutes] BETWEEN 15 AND 240");
+
+                            t.HasCheckConstraint("CK_task_meetings_provider", "[provider] IN (N'ZOOM')");
+                        });
+                });
+
             modelBuilder.Entity("SafePermit.Data.Entities.TaskRecommendation", b =>
                 {
                     b.Property<string>("Id")
@@ -7132,6 +7200,27 @@ namespace SafePermit.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("FK_task_hazards_task_id_tasks");
+
+                    b.Navigation("Task");
+                });
+
+            modelBuilder.Entity("SafePermit.Data.Entities.TaskMeeting", b =>
+                {
+                    b.HasOne("SafePermit.Data.Entities.User", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_task_meetings_created_by_id_users");
+
+                    b.HasOne("SafePermit.Data.Entities.WorkTask", "Task")
+                        .WithOne()
+                        .HasForeignKey("SafePermit.Data.Entities.TaskMeeting", "TaskId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_task_meetings_task_id_tasks");
+
+                    b.Navigation("CreatedBy");
 
                     b.Navigation("Task");
                 });

@@ -27,4 +27,8 @@ xUnit `CommercialTests` (14) and `Configuration=Release node --test tests/server
 # Permit QR codes (phase 8)
 - `GET /api/permits/{id}/qr` (anyone who may see the permit) returns the QR as SVG plus its link `/permit-verify/?t=<permit id>.<signature>`. The signature is HMAC-SHA256 with the server key `Qr:SigningKey` (32+ characters, server configuration only); without it the feature answers `503 QR_NOT_CONFIGURED`.
 - `GET /api/verify/permit?t=` is public and rate limited (`Auth:VerifyRateLimitPerMinute`, 60): it answers the live standing (status, window, work type, site, area, `authorized` only when Active inside its window) and no personal data or free text. A forged, altered or unknown code is `404 NOT_VERIFIED`. Tests: `PermitQrTests` (xUnit) and the QR test in `tests/server/lists-reviews-notifications.test.cjs`.
-- Zoom integration is not started (needs a decision on its purpose and Zoom app credentials).
+
+# Task meetings (Zoom, phase 8)
+- One meeting per released task. `POST|GET|DELETE /api/tasks/{id}/meeting`: only the supervisor who owns the task creates or cancels it (topic optional, `startAt` between now and the task end, 15 to 240 minutes); the supervisor and the workers named on the released task read the join link. Only the join link is stored (table `task_meetings`); the host start link and every credential stay out of the database and the pages.
+- Zoom Server-to-Server OAuth, server configuration only: `Zoom:AccountId`, `Zoom:ClientId`, `Zoom:ClientSecret`, optional `Zoom:UserId` (default `me`), `Zoom:ApiBase`, `Zoom:OAuthBase`. Without them `503 MEETINGS_NOT_CONFIGURED`. A provider failure saves nothing (`502 MEETING_PROVIDER_ERROR`); a lost creation race deletes the extra meeting at Zoom.
+- Pages: Create / Join / Cancel on the supervisor assignments page and the worker tasks page. Tests: xUnit (3) and `tests/server/meetings.test.cjs`. Not tested against the real Zoom service.

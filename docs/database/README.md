@@ -1,6 +1,6 @@
 # SafePermit database design
 
-SQL Server (T-SQL) reference model: **77 tables, 858 columns, 205 relationships, 9 groups.**
+SQL Server (T-SQL) reference model: **78 tables, 868 columns, 207 relationships, 9 groups.**
 
 This file is generated from [`database-data.js`](database-data.js), the single source of truth. The interactive version (ER diagram, schema diagram, tables explorer, SQL, rules) is [`database.html`](database.html); open it through a local web server. The SQL is in [`database.sql`](database.sql).
 
@@ -21,7 +21,7 @@ This file is generated from [`database-data.js`](database-data.js), the single s
 |---|---|---|
 | Browser prototype + historical database | The prototype stores this data today and the historical database already has the table. | 32 |
 | Historical database only | In the historical dictionary; the browser prototype does not use it yet. | 26 |
-| Proposed table, stored by the browser prototype | Not in the historical database. The frontend keeps this data in the browser and a backend needs a table for it. | 19 |
+| Proposed table, stored by the browser prototype | Not in the historical database. The frontend keeps this data in the browser and a backend needs a table for it. | 20 |
 
 - **Baseline:** one company per installation, SQL Server, ASP.NET Core MVC with EF Core and ASP.NET Identity.
 - **Platform Owner:** the commercial tables (group *Platform Owner (commercial)*) are a separate boundary. No foreign key links them to company tables; where they are deployed is an open decision.
@@ -237,6 +237,8 @@ erDiagram
     agreements |o--|| quotations : "made from"
     invoices |o--|| agreements : "bills"
     payments |o--|| invoices : "settles"
+    task_meetings |o--|| tasks : "has"
+    task_meetings }o--|| users : "created by"
     payment_checkout_sessions }o--|| invoices : "pays through"
 ```
 
@@ -625,7 +627,7 @@ Every person who can sign in, with login security fields and profile details. *(
 | `user_name` | `nvarchar(256)` | yes |  |  |
 
 Points to: nothing  
-Referenced by: `AspNetUserClaims`, `AspNetUserLogins`, `AspNetUserTokens`, `attachments`, `audit_logs`, `contact_messages`, `contractors`, `corrective_action_verifications`, `corrective_actions`, `email_change_requests`, `idempotency_requests`, `incidents`, `inspections`, `membership_roles`, `notifications`, `organization_memberships`, `permit_approvals`, `permit_checklist_responses`, `permit_extensions`, `permit_isolations`, `permit_passports`, `permit_resume_requests`, `permit_review_cycles`, `permit_revisions`, `permit_safety_gates`, `permit_suspensions`, `permit_workers`, `permits`, `risk_assessments`, `risk_indicators`, `risk_register_entries`, `safety_passports`, `sessions`, `simops_conflicts`, `stop_work_cases`, `user_roles`, `zone_risk_observations`, `tasks`, `task_workers`, `task_recommendations`, `permit_completion_reports`
+Referenced by: `AspNetUserClaims`, `AspNetUserLogins`, `AspNetUserTokens`, `attachments`, `audit_logs`, `contact_messages`, `contractors`, `corrective_action_verifications`, `corrective_actions`, `email_change_requests`, `idempotency_requests`, `incidents`, `inspections`, `membership_roles`, `notifications`, `organization_memberships`, `permit_approvals`, `permit_checklist_responses`, `permit_extensions`, `permit_isolations`, `permit_passports`, `permit_resume_requests`, `permit_review_cycles`, `permit_revisions`, `permit_safety_gates`, `permit_suspensions`, `permit_workers`, `permits`, `risk_assessments`, `risk_indicators`, `risk_register_entries`, `safety_passports`, `sessions`, `simops_conflicts`, `stop_work_cases`, `user_roles`, `zone_risk_observations`, `tasks`, `task_workers`, `task_recommendations`, `permit_completion_reports`, `task_meetings`
 
 ### 3.2 Sites & contractors (8 tables)
 
@@ -2069,7 +2071,7 @@ Constraints: index (organization_id, created_at) · index (recipient_id, read_at
 Points to: `corrective_actions`, `incidents`, `organizations`, `permits`, `users`  
 Referenced by: nothing
 
-### 3.8 Tasks & final reports (7 tables)
+### 3.8 Tasks & final reports (8 tables)
 
 ```mermaid
 erDiagram
@@ -2080,6 +2082,11 @@ erDiagram
         char site_id FK
         char work_area_id FK
         char supervisor_id FK
+    }
+    task_meetings {
+        char id PK
+        char task_id FK, UK
+        char created_by_id FK
     }
     task_workers {
         char task_id PK, FK
@@ -2114,6 +2121,7 @@ erDiagram
     task_hazards }o--|| tasks : "plans hazard for"
     task_recommendations }o--|| tasks : "answers"
     permit_completion_report_hazards }o--|| permit_completion_reports : "part of"
+    task_meetings |o--|| tasks : "has"
 ```
 
 Keys only (PK, FK, UK). Relationships drawn are the ones inside this group; links to other groups are listed per table below.
@@ -2143,7 +2151,29 @@ A supervisor task: scope, place, schedule and its safety stage. Each named worke
 Constraints: check `CK_tasks_schedule`: `[planned_end_at] > [planned_start_at]` · check `CK_tasks_released`: `([stage] = N'RELEASED' AND [released_at] IS NOT NULL) OR ([stage] <> N'RELEASED' AND [released_at] IS NULL)` · index (organization_id, stage) · index (supervisor_id, stage)
 
 Points to: `organizations`, `permit_types`, `sites`, `work_areas`, `users`  
-Referenced by: `task_workers`, `task_hazards`, `task_recommendations`, `permits`
+Referenced by: `task_workers`, `task_hazards`, `task_recommendations`, `permits`, `task_meetings`
+
+#### `task_meetings`
+
+A Zoom meeting a supervisor created for one task (for example a toolbox talk). Only the join link is kept; the host start link and Zoom credentials are never stored. One meeting per task. *(Proposed (prototype stores it); 10 columns; key: id)*
+
+| Column | Type | Null | Keys | Default / allowed values |
+|---|---|---|---|---|
+| `id` | `char(36)` | no | PK | `CONVERT(char(36), NEWID())` |
+| `task_id` | `char(36)` | no | FK, UQ |  |
+| `provider` | `nvarchar(20)` | no |  | `N'ZOOM'`; one of: `ZOOM` |
+| `provider_meeting_id` | `nvarchar(40)` | no |  |  |
+| `topic` | `nvarchar(200)` | no |  |  |
+| `starts_at` | `datetime2(3)` | no |  |  |
+| `duration_minutes` | `int` | no |  |  |
+| `join_url` | `nvarchar(500)` | no |  |  |
+| `created_by_id` | `char(36)` | no | FK |  |
+| `created_at` | `datetime2(3)` | no |  | `SYSUTCDATETIME()` |
+
+Constraints: check `CK_task_meetings_duration`: `[duration_minutes] BETWEEN 15 AND 240`
+
+Points to: `tasks`, `users`  
+Referenced by: nothing
 
 #### `task_workers`
 
@@ -2641,14 +2671,15 @@ Referenced by: nothing
 | 67 | `sites` | Sites & contractors | Prototype + historical DB | 13 | id | Physical sites of the company, with code, address, coordinates and status. |
 | 68 | `stop_work_cases` | Safety controls | Prototype + historical DB | 17 | id | Stop-work reports against a permit, with the conditions needed to resume. |
 | 69 | `task_hazards` | Tasks & final reports | Proposed (prototype stores it) | 11 | id | Planned hazards and controls recorded when a task is created. Scores are derived by the backend (likelihood x severity), never taken from the browser. |
-| 70 | `task_recommendations` | Tasks & final reports | Proposed (prototype stores it) | 8 | id | Append-only history of the Safety Officer's answer on a task's planned hazards (recommend or return, with a reason when returned). |
-| 71 | `task_workers` | Tasks & final reports | Proposed (prototype stores it) | 3 | task_id + worker_id | The named workers of a task (1 to 50, counted by the backend). One row per worker; each worker prepares a separate permit. |
-| 72 | `tasks` | Tasks & final reports | Proposed (prototype stores it) | 15 | id | A supervisor task: scope, place, schedule and its safety stage. Each named worker later prepares a separate permit. Browser key safePermitWorkAssignments:v1. |
-| 73 | `user_roles` | Organization & access | Historical DB only | 4 | user_id + role_id | Company-wide roles granted to a user, and who granted them. |
-| 74 | `users` | Organization & access | Prototype + historical DB | 29 | id | Every person who can sign in, with login security fields and profile details. |
-| 75 | `work_areas` | Sites & contractors | Prototype + historical DB | 11 | id | Work areas where permits apply, optionally inside a zone. |
-| 76 | `zone_risk_observations` | Sites & contractors | Prototype + historical DB | 14 | id | Risk observations recorded for a zone. |
-| 77 | `zones` | Sites & contractors | Prototype + historical DB | 9 | id | Named zones inside a site. |
+| 70 | `task_meetings` | Tasks & final reports | Proposed (prototype stores it) | 10 | id | A Zoom meeting a supervisor created for one task (for example a toolbox talk). Only the join link is kept; the host start link and Zoom credentials are never stored. One meeting per task. |
+| 71 | `task_recommendations` | Tasks & final reports | Proposed (prototype stores it) | 8 | id | Append-only history of the Safety Officer's answer on a task's planned hazards (recommend or return, with a reason when returned). |
+| 72 | `task_workers` | Tasks & final reports | Proposed (prototype stores it) | 3 | task_id + worker_id | The named workers of a task (1 to 50, counted by the backend). One row per worker; each worker prepares a separate permit. |
+| 73 | `tasks` | Tasks & final reports | Proposed (prototype stores it) | 15 | id | A supervisor task: scope, place, schedule and its safety stage. Each named worker later prepares a separate permit. Browser key safePermitWorkAssignments:v1. |
+| 74 | `user_roles` | Organization & access | Historical DB only | 4 | user_id + role_id | Company-wide roles granted to a user, and who granted them. |
+| 75 | `users` | Organization & access | Prototype + historical DB | 29 | id | Every person who can sign in, with login security fields and profile details. |
+| 76 | `work_areas` | Sites & contractors | Prototype + historical DB | 11 | id | Work areas where permits apply, optionally inside a zone. |
+| 77 | `zone_risk_observations` | Sites & contractors | Prototype + historical DB | 14 | id | Risk observations recorded for a zone. |
+| 78 | `zones` | Sites & contractors | Prototype + historical DB | 9 | id | Named zones inside a site. |
 
 ## 5. Relations
 
@@ -2860,7 +2891,9 @@ Each row is one foreign key: the column on the child table that points to the pr
 | 202 | `agreements` | `quotation_id` | `quotations` | zero or one | exactly one | made from |
 | 203 | `invoices` | `agreement_id` | `agreements` | zero or one | exactly one | bills |
 | 204 | `payments` | `invoice_id` | `invoices` | zero or one | exactly one | settles |
-| 205 | `payment_checkout_sessions` | `invoice_id` | `invoices` | zero or more | exactly one | pays through |
+| 205 | `task_meetings` | `task_id` | `tasks` | zero or one | exactly one | has |
+| 206 | `task_meetings` | `created_by_id` | `users` | zero or more | exactly one | created by |
+| 207 | `payment_checkout_sessions` | `invoice_id` | `invoices` | zero or more | exactly one | pays through |
 
 Composite company/site consistency keys of the historical database are shown once, as the single logical link they protect.
 

@@ -44,6 +44,8 @@ public class AppFixture : WebApplicationFactory<Program>, IAsyncLifetime
             // Stripe itself is never called from tests: a fake gateway opens "checkout sessions" and the tests post webhooks signed with the fixture secret.
             foreach (var d in services.Where(d => d.ServiceType == typeof(SafePermit.Web.Commercial.IPaymentGateway)).ToList()) services.Remove(d);
             services.AddSingleton<SafePermit.Web.Commercial.IPaymentGateway, FakePaymentGateway>();
+            foreach (var d in services.Where(d => d.ServiceType == typeof(SafePermit.Web.Controllers.IMeetingGateway)).ToList()) services.Remove(d);
+            services.AddSingleton<SafePermit.Web.Controllers.IMeetingGateway, FakeMeetingGateway>();
         });
         builder.UseSetting("Permits:ExpiryCheckSeconds", "1"); // the background expiry job runs within a second so its effect can be observed
     }
@@ -203,4 +205,19 @@ public sealed class FakePaymentGateway : SafePermit.Web.Commercial.IPaymentGatew
         var id = "cs_test_" + Guid.NewGuid().ToString("N");
         return Task.FromResult(new SafePermit.Web.Commercial.CheckoutSessionResult(id, "https://checkout.stripe.test/pay/" + id));
     }
+}
+
+/// <summary>A stand-in for Zoom: hands out join links and remembers which meetings were deleted.</summary>
+public sealed class FakeMeetingGateway : SafePermit.Web.Controllers.IMeetingGateway
+{
+    public bool Configured => true;
+    public static readonly System.Collections.Concurrent.ConcurrentBag<string> Deleted = [];
+
+    public Task<SafePermit.Web.Controllers.MeetingResult> CreateAsync(string topic, DateTime startsAtUtc, int durationMinutes, CancellationToken cancel)
+    {
+        var id = "zm_" + Guid.NewGuid().ToString("N")[..12];
+        return Task.FromResult(new SafePermit.Web.Controllers.MeetingResult(id, "https://zoom.test/j/" + id));
+    }
+
+    public Task DeleteAsync(string meetingId, CancellationToken cancel) { Deleted.Add(meetingId); return Task.CompletedTask; }
 }

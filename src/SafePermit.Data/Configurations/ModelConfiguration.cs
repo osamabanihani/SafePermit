@@ -1461,6 +1461,29 @@ internal static class ModelConfiguration
             e.HasOne(x => x.Supervisor).WithMany().HasForeignKey(x => x.SupervisorId).HasPrincipalKey(x => x.Id).HasConstraintName("FK_tasks_supervisor_id_users").OnDelete(DeleteBehavior.Restrict);
         });
 
+        b.Entity<TaskMeeting>(e =>
+        {
+            e.ToTable("task_meetings", tb =>
+            {
+                tb.HasCheckConstraint("CK_task_meetings_provider", "[provider] IN (N'ZOOM')");
+                tb.HasCheckConstraint("CK_task_meetings_duration", "[duration_minutes] BETWEEN 15 AND 240");
+            });
+            e.HasKey(x => x.Id).HasName("PK_task_meetings");
+            e.Property(x => x.Id).HasColumnName("id").HasColumnType("char(36)").IsRequired().HasDefaultValueSql("(CONVERT(char(36), NEWID()))").ValueGeneratedNever();
+            e.Property(x => x.TaskId).HasColumnName("task_id").HasColumnType("char(36)").IsRequired();
+            e.Property(x => x.Provider).HasColumnName("provider").HasColumnType("nvarchar(20)").IsRequired().HasDefaultValueSql("N'ZOOM'").ValueGeneratedNever();
+            e.Property(x => x.ProviderMeetingId).HasColumnName("provider_meeting_id").HasColumnType("nvarchar(40)").IsRequired();
+            e.Property(x => x.Topic).HasColumnName("topic").HasColumnType("nvarchar(200)").IsRequired();
+            e.Property(x => x.StartsAt).HasColumnName("starts_at").HasColumnType("datetime2(3)");
+            e.Property(x => x.DurationMinutes).HasColumnName("duration_minutes").HasColumnType("int");
+            e.Property(x => x.JoinUrl).HasColumnName("join_url").HasColumnType("nvarchar(500)").IsRequired();
+            e.Property(x => x.CreatedById).HasColumnName("created_by_id").HasColumnType("char(36)").IsRequired();
+            e.Property(x => x.CreatedAt).HasColumnName("created_at").HasColumnType("datetime2(3)").HasDefaultValueSql("(SYSUTCDATETIME())").ValueGeneratedNever();
+            e.HasIndex(x => x.TaskId).IsUnique().HasDatabaseName("UQ_task_meetings_task_id");
+            e.HasOne(x => x.Task).WithOne().HasForeignKey<TaskMeeting>(x => x.TaskId).HasPrincipalKey<WorkTask>(x => x.Id).HasConstraintName("FK_task_meetings_task_id_tasks").OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(x => x.CreatedBy).WithMany().HasForeignKey(x => x.CreatedById).HasPrincipalKey(x => x.Id).HasConstraintName("FK_task_meetings_created_by_id_users").OnDelete(DeleteBehavior.Restrict);
+        });
+
         b.Entity<TaskWorker>(e =>
         {
             e.ToTable("task_workers", tb =>

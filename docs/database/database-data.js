@@ -856,6 +856,18 @@ window.DB_DATA = {
       {"name":"updated_at","type":"datetime2(3)","def":"SYSUTCDATETIME()"},
       {"name":"version","type":"int","def":"1"}
     ]},
+    {"name":"task_meetings","group":"work","source":"proposed-prototype","desc":"A Zoom meeting a supervisor created for one task (for example a toolbox talk). Only the join link is kept; the host start link and Zoom credentials are never stored. One meeting per task.","checks":[{"name":"CK_task_meetings_duration","expr":"[duration_minutes] BETWEEN 15 AND 240"}],"columns":[
+      {"name":"id","type":"char(36)","pk":true,"def":"CONVERT(char(36), NEWID())"},
+      {"name":"task_id","type":"char(36)","fk":true,"uq":true},
+      {"name":"provider","type":"nvarchar(20)","def":"N'ZOOM'","enum":["ZOOM"]},
+      {"name":"provider_meeting_id","type":"nvarchar(40)"},
+      {"name":"topic","type":"nvarchar(200)"},
+      {"name":"starts_at","type":"datetime2(3)"},
+      {"name":"duration_minutes","type":"int"},
+      {"name":"join_url","type":"nvarchar(500)"},
+      {"name":"created_by_id","type":"char(36)","fk":true},
+      {"name":"created_at","type":"datetime2(3)","def":"SYSUTCDATETIME()"}
+    ]},
     {"name":"task_workers","group":"work","source":"proposed-prototype","desc":"The named workers of a task (1 to 50, counted by the backend). One row per worker; each worker prepares a separate permit.","indexes":[["worker_id"]],"columns":[
       {"name":"task_id","type":"char(36)","fk":true,"pk":true},
       {"name":"worker_id","type":"char(36)","fk":true,"pk":true},
@@ -1246,9 +1258,11 @@ window.DB_DATA = {
     {"from":"agreements","col":"quotation_id","to":"quotations","fromCard":"zeroOne","toCard":"one","label":"made from"},
     {"from":"invoices","col":"agreement_id","to":"agreements","fromCard":"zeroOne","toCard":"one","label":"bills"},
     {"from":"payments","col":"invoice_id","to":"invoices","fromCard":"zeroOne","toCard":"one","label":"settles"},
+    {"from":"task_meetings","col":"task_id","to":"tasks","fromCard":"zeroOne","toCard":"one","label":"has"},
+    {"from":"task_meetings","col":"created_by_id","to":"users","fromCard":"zeroMany","toCard":"one","label":"created by"},
     {"from":"payment_checkout_sessions","col":"invoice_id","to":"invoices","fromCard":"zeroMany","toCard":"one","label":"pays through"}
   ],
-  layout: [["organizations","users","roles","permissions","role_permissions","user_roles","organization_memberships","membership_roles","sessions"],["AspNetUserClaims","AspNetUserLogins","AspNetUserTokens","email_change_requests","email_change_verifications","email_change_deliveries","idempotency_requests","audit_logs","notifications","contact_messages","attachments"],["sites","zones","work_areas","contractors","safety_passports","risk_indicators","risk_register_entries","zone_risk_observations"],["permit_types","permit_type_approval_steps","checklist_templates","checklist_template_items","hazard_categories","hazards","risk_matrices","risk_matrix_bands","permit_status_transitions","permit_number_sequences"],["permits","permit_workers","permit_review_cycles","permit_approvals","permit_revisions","permit_checklist_responses","permit_extensions","risk_assessments"],["permit_suspensions","permit_resume_requests","stop_work_cases","permit_safety_gates","permit_isolations","permit_passports","simops_conflicts"],["incidents","corrective_actions","corrective_action_verifications","inspections","inspection_findings"],["tasks","task_workers","task_hazards","task_recommendations","permit_completion_reports","permit_completion_report_hazards","organization_settings"],["commercial_requests","commercial_lead_events","commercial_customers","quotations","agreements","invoices","payments","commercial_billing_profiles","payment_checkout_sessions","payment_webhook_events","commercial_audit_events","commercial_operations"]],
+  layout: [["organizations","users","roles","permissions","role_permissions","user_roles","organization_memberships","membership_roles","sessions"],["AspNetUserClaims","AspNetUserLogins","AspNetUserTokens","email_change_requests","email_change_verifications","email_change_deliveries","idempotency_requests","audit_logs","notifications","contact_messages","attachments"],["sites","zones","work_areas","contractors","safety_passports","risk_indicators","risk_register_entries","zone_risk_observations"],["permit_types","permit_type_approval_steps","checklist_templates","checklist_template_items","hazard_categories","hazards","risk_matrices","risk_matrix_bands","permit_status_transitions","permit_number_sequences"],["permits","permit_workers","permit_review_cycles","permit_approvals","permit_revisions","permit_checklist_responses","permit_extensions","risk_assessments"],["permit_suspensions","permit_resume_requests","stop_work_cases","permit_safety_gates","permit_isolations","permit_passports","simops_conflicts"],["incidents","corrective_actions","corrective_action_verifications","inspections","inspection_findings"],["tasks","task_workers","task_meetings","task_hazards","task_recommendations","permit_completion_reports","permit_completion_report_hazards","organization_settings"],["commercial_requests","commercial_lead_events","commercial_customers","quotations","agreements","invoices","payments","commercial_billing_profiles","payment_checkout_sessions","payment_webhook_events","commercial_audit_events","commercial_operations"]],
   hubs: [{"table":"users","label":"Hide links to users"},{"table":"organizations","label":"Hide links to organizations"}],
   rules: [
     {"title":"One account per email","text":"No two users can share an email address, so a person can never have two accounts under the same address.","tables":["users"],"section":"schema","enforce":"DATABASE CONSTRAINT","origin":["Historical database"]},

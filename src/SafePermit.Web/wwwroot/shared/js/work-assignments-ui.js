@@ -99,7 +99,42 @@
       fresh.className='sp-btn sp-btn--primary';fresh.href='../create-permit/basic-info/?task='+encodeURIComponent(task.id);
       link.className='sp-btn sp-btn--secondary';actions.prepend(fresh);
     }
-    footer.append(reference,actions);item.append(header,description,details,footer);return item;
+    footer.append(reference,actions);item.append(header,description,details,footer);
+    if(window.SafePermitAssignments&&window.SafePermitAssignments.serverMode)item.append(meetingBlock(task,false));
+    return item;
+  }
+  // A video meeting for a released task (server mode only): the supervisor creates it, the named workers see the join link.
+  function meetingBlock(task,manage){
+    const box=node('div');box.className='sp-task-meeting';
+    const server=window.SafePermitServerApi;if(!server||!task||!task.id)return box;
+    const path='tasks/'+encodeURIComponent(task.id)+'/meeting';
+    const say=(en,ar)=>pick(en,ar);
+    const note=(en,ar,error)=>{let p=box.querySelector('[role=status]');if(!p){p=node('p');p.setAttribute('role','status');box.append(p);}p.textContent=say(en,ar);p.dataset.error=String(!!error);};
+    const messages={MEETINGS_NOT_CONFIGURED:['Video meetings are not set up on this server yet.','لم تُفعَّل اجتماعات الفيديو على هذا الخادم بعد.'],MEETING_PROVIDER_ERROR:['The meeting service did not answer. Nothing was saved. Try again later.','لم تستجب خدمة الاجتماعات. لم يُحفظ شيء. حاول لاحقًا.'],INVALID_MEETING:['Choose a start time before the task ends, and 15 to 240 minutes.','اختر وقت بدء قبل نهاية المهمة ومدة من 15 إلى 240 دقيقة.'],MEETING_EXISTS:['This task already has a meeting.','لهذه المهمة اجتماع بالفعل.']};
+    const fail=e=>{const m=messages[e&&e.code]||['Could not complete this. Try again.','تعذّر إكمال ذلك. حاول مجددًا.'];note(m[0],m[1],true);};
+    const when=iso=>new Date(iso).toLocaleString(document.documentElement.lang==='ar'?'ar-JO':'en',{dateStyle:'medium',timeStyle:'short'});
+    function showMeeting(m){
+      box.replaceChildren(node('h4',say('Video meeting','اجتماع فيديو')));
+      box.append(node('p',m.topic+' · '+when(m.startAt)+' · '+m.durationMinutes+say(' min',' دقيقة')));
+      const join=node('a',say('Join meeting','انضم إلى الاجتماع'));join.className='sp-btn sp-btn--primary';join.href=m.joinUrl;join.target='_blank';join.rel='noopener noreferrer';box.append(join);
+      if(manage){const remove=node('button',say('Cancel meeting','إلغاء الاجتماع'));remove.type='button';remove.className='sp-btn sp-btn--secondary';remove.addEventListener('click',async()=>{remove.disabled=true;try{await server.call('DELETE',path);showNone();}catch(e){remove.disabled=false;fail(e);}});box.append(remove);}
+    }
+    function showNone(){
+      box.replaceChildren();if(!manage)return;
+      const open=node('button',say('Create video meeting','إنشاء اجتماع فيديو'));open.type='button';open.className='sp-btn sp-btn--secondary';
+      open.addEventListener('click',()=>{
+        const form=node('form');form.className='sp-task-meeting__form';
+        const field=(label,type,value,attrs)=>{const l=node('label',label);const i=node('input');i.type=type;i.value=value;Object.assign(i,attrs||{});l.append(i);form.append(l);return i;};
+        const start=new Date(Date.now()+30*60000);start.setSeconds(0,0);const local=new Date(start.getTime()-start.getTimezoneOffset()*60000).toISOString().slice(0,16);
+        const at=field(say('Start','البدء'),'datetime-local',local,{required:true}),minutes=field(say('Minutes','الدقائق'),'number','30',{min:15,max:240,required:true}),topic=field(say('Topic (optional)','الموضوع (اختياري)'),'text','',{maxLength:200});
+        const save=node('button',say('Create meeting','إنشاء الاجتماع'));save.type='submit';save.className='sp-btn sp-btn--primary';form.append(save);
+        form.addEventListener('submit',async e=>{e.preventDefault();if(!form.reportValidity())return;save.disabled=true;try{showMeeting(await server.call('POST',path,{topic:topic.value.trim()||null,startAt:new Date(at.value).toISOString(),durationMinutes:Number(minutes.value)}));}catch(err){save.disabled=false;fail(err);}});
+        open.replaceWith(form);at.focus();
+      });
+      box.append(open);
+    }
+    server.call('GET',path).then(showMeeting).catch(e=>{if(e&&e.status===404)showNone();});
+    return box;
   }
   // Planned hazards on a task: the safety officer's answer, and the supervisor's next step (release it, or fix and send it again).
   function baselineSection(task,unreleased){
@@ -187,6 +222,7 @@
     item.append(header,description,details);
     if(task.baseline)item.append(baselineSection(task,unreleased));
     item.append(team);
+    if(!unreleased&&window.SafePermitAssignments&&window.SafePermitAssignments.serverMode)item.append(meetingBlock(task,true));
     return item;
   }
   // What the supervisor should look at first: permits waiting for review, then open work, then finished tasks.
