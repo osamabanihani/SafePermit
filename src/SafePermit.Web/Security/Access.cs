@@ -79,6 +79,18 @@ public sealed class AccessContext(SafePermitDbContext db)
         return _grants[userId] = [.. company, .. scoped];
     }
 
+    /// <summary>
+    /// Where a role applies for this account: null = the whole company (a company-wide grant exists), otherwise the ids of the sites its
+    /// site-scoped grants cover. An empty set means the account does not hold the role at all.
+    /// </summary>
+    public async Task<IReadOnlySet<string>?> SiteScopeAsync(string userId, string roleKey, CancellationToken cancel = default)
+    {
+        var grants = (await GrantsAsync(userId, cancel)).Where(g => g.RoleKey == roleKey).ToList();
+        if (grants.Count == 0) return new HashSet<string>();
+        if (grants.Any(g => g.SiteId is null)) return null;
+        return grants.Select(g => g.SiteId!).ToHashSet();
+    }
+
     /// <summary>True when a company-wide or live membership grant of the user carries the permission through role_permissions.</summary>
     public async Task<bool> HasPermissionAsync(string userId, string permissionKey, bool companyWideOnly, CancellationToken cancel = default)
     {

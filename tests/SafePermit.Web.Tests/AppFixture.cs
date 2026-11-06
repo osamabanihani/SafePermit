@@ -98,6 +98,49 @@ public class AppFixture : WebApplicationFactory<Program>, IAsyncLifetime
         return site.Id;
     }
 
+    /// <summary>A complete work scope for tasks: an active site with one active area and one active permit type.</summary>
+    public async Task<(string SiteId, string AreaId, string TypeId)> CreateScopeAsync(bool siteActive = true, bool areaActive = true, bool typeActive = true)
+    {
+        var siteId = await CreateSiteAsync(siteActive);
+        using var scope = Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<SafePermitDbContext>();
+        var site = await db.Sites.SingleAsync(s => s.Id == siteId);
+        var suffix = Guid.NewGuid().ToString("N")[..6].ToUpperInvariant();
+        var area = new WorkArea { OrganizationId = site.OrganizationId, SiteId = siteId, Code = "A" + suffix, Name = "Area " + suffix, Status = areaActive ? "ACTIVE" : "INACTIVE" };
+        var type = new PermitType { OrganizationId = site.OrganizationId, Code = "T" + suffix, Name = "Type " + suffix, Description = "Test permit type", IsActive = typeActive };
+        db.AddRange(area, type);
+        await db.SaveChangesAsync();
+        return (siteId, area.Id, type.Id);
+    }
+
+    public async Task CreatePermitForTaskAsync(string taskId, string requestedById, string status)
+    {
+        using var scope = Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<SafePermitDbContext>();
+        var task = await db.Tasks.AsNoTracking().SingleAsync(t => t.Id == taskId);
+        db.Permits.Add(new Permit
+        {
+            OrganizationId = task.OrganizationId, PermitTypeId = task.PermitTypeId, SiteId = task.SiteId, WorkAreaId = task.WorkAreaId, RequestedById = requestedById,
+            PermitNumber = "T-" + Guid.NewGuid().ToString("N")[..8], Title = "Test permit", Description = "Test permit for a task", PlannedStartAt = task.PlannedStartAt,
+            PlannedEndAt = task.PlannedEndAt, PlannedWorkerCount = 1, RequiredPpe = "", Status = status, TaskId = taskId,
+        });
+        await db.SaveChangesAsync();
+    }
+
+    /// <summary>Gives the user a product role limited to one existing site (membership of that site's organization plus a site-scoped role).</summary>
+    public async Task GrantSiteRoleAsync(User user, string roleKey, string siteId)
+    {
+        using var scope = Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<SafePermitDbContext>();
+        var site = await db.Sites.SingleAsync(s => s.Id == siteId);
+        var role = await db.Roles.SingleAsync(r => r.Key == roleKey);
+        var membership = await db.OrganizationMemberships.SingleOrDefaultAsync(m => m.UserId == user.Id && m.OrganizationId == site.OrganizationId)
+            ?? db.OrganizationMemberships.Add(new OrganizationMembership { UserId = user.Id, OrganizationId = site.OrganizationId }).Entity;
+        await db.SaveChangesAsync();
+        db.MembershipRoles.Add(new MembershipRole { MembershipId = membership.Id, RoleId = role.Id, SiteId = siteId });
+        await db.SaveChangesAsync();
+    }
+
     public async Task SetStatusAsync(string userId, string status)
     {
         using var scope = Services.CreateScope();

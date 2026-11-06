@@ -38,7 +38,7 @@
     document.querySelector('#taskForm [type=submit]').textContent=editing?pick('Save changes','حفظ التعديلات'):pick('Send assignment','إرسال التكليف');
     const types={'':'Select work type',electrical:'Electrical Work','hot-work':'Hot Work',height:'Work at Height',confined:'Confined Space Entry',excavation:'Excavation',general:'General Maintenance'};
     const arTypes={'':'اختر نوع العمل',electrical:'أعمال كهربائية','hot-work':'أعمال ساخنة',height:'العمل على ارتفاع',confined:'دخول مكان محصور',excavation:'الحفر',general:'صيانة عامة'};
-    document.querySelectorAll('#taskForm [name=permitType] option').forEach(option=>{option.textContent=pick(types[option.value],arTypes[option.value]);if(option.value)option.hidden=option.disabled=!window.SafePermitAssignments.typeAvailable(option.value);});
+    document.querySelectorAll('#taskForm [name=permitType] option').forEach(option=>{option.textContent=option.dataset.name||pick(types[option.value],arTypes[option.value]);if(option.value)option.hidden=option.disabled=!window.SafePermitAssignments.typeAvailable(option.value);});
   }
   function message(value,error=false){feedback.textContent=value;feedback.setAttribute('role',error?'alert':'status');}
   function accessState(){
@@ -116,7 +116,7 @@
     const actions=node('div');actions.className='sp-th__actions';
     if(stage==='recommended'){
       const go=node('button',pick('Release to workers','إطلاق المهمة للعمال'));go.type='button';go.className='sp-btn sp-btn--primary';
-      go.addEventListener('click',()=>{try{api.release(task.id);render();message(pick('Task released. The workers can now prepare their permits with these hazards.','أُطلقت المهمة. يستطيع العمال الآن تجهيز تصاريحهم بهذه المخاطر.'));}catch(error){message(error.message,true);}});
+      go.addEventListener('click',async()=>{try{await api.release(task.id);render();message(pick('Task released. The workers can now prepare their permits with these hazards.','أُطلقت المهمة. يستطيع العمال الآن تجهيز تصاريحهم بهذه المخاطر.'));}catch(error){message(error.message,true);}});
       actions.append(go);
     }
     if(stage==='returned'){
@@ -125,7 +125,7 @@
       const fix=node('button',pick('Fix the hazards and send again','تصحيح المخاطر وإعادة الإرسال'));fix.type='button';fix.className='sp-btn sp-btn--primary';
       const send=node('button',pick('Send to the safety officer','إرسال إلى موظف السلامة'));send.type='button';send.className='sp-btn sp-btn--primary';send.hidden=true;
       fix.addEventListener('click',()=>{host.hidden=false;fix.hidden=true;send.hidden=false;});
-      send.addEventListener('click',()=>{try{api.resend(task.id,ed.read());render();message(pick('Sent again to the safety officer.','أُرسلت من جديد إلى موظف السلامة.'));}catch(error){message(error.message,true);}});
+      send.addEventListener('click',async()=>{try{await api.resend(task.id,ed.read());render();message(pick('Sent again to the safety officer.','أُرسلت من جديد إلى موظف السلامة.'));}catch(error){message(error.message,true);}});
       section.append(host);actions.append(fix,send);
     }
     if(actions.children.length)section.append(actions);
@@ -245,9 +245,11 @@
   language();document.addEventListener('safepermit:languagechange',()=>{language();try{render();}catch(error){message(error.message,true);}});
   document.getElementById('taskEditor').hidden=worker;
   if(!accessState())return;
-  try{
+  (async()=>{try{
+    await api.ready;
     render();
     if(!worker){
+      if(api.serverMode){const select=document.querySelector('#taskForm [name=permitType]');select.replaceChildren(new Option(pick('Select work type','اختر نوع العمل'),''));api.permitTypes().forEach(type=>{const option=new Option(type.name,type.id);option.dataset.name=type.name;select.add(option);});}
       const form=document.getElementById('taskForm'),sites=api.locations(),site=form.elements.siteId,area=form.elements.areaId;
       sites.forEach(s=>site.add(new Option(s.name,s.id)));
       site.addEventListener('change',()=>{area.replaceChildren(new Option(pick('Select area','اختر المنطقة'),''));const values=sites.find(s=>s.id===site.value)?.areas||[];values.forEach(a=>area.add(new Option(a.name,a.id)));area.disabled=!values.length;});
@@ -267,7 +269,7 @@
       };
       ['startDate','startTime'].forEach(n=>form.elements[n].addEventListener('change',fillEnd));
       ['endDate','endTime'].forEach(n=>form.elements[n].addEventListener('input',()=>{delete form.elements.endDate.dataset.auto;}));
-      const workers=SafePermitAccounts.listUsers().filter(u=>u.role==='Worker'&&u.status==='Active');
+      const workers=api.serverMode?await api.workers():SafePermitAccounts.listUsers().filter(u=>u.role==='Worker'&&u.status==='Active');
       const target=document.getElementById('taskWorkers');
       // A list the supervisor can search, tick one by one, or select all at once.
       const bar=node('div'),search=node('input'),allBox=node('label'),all=node('input'),count=node('span'),rowsBox=node('div');
@@ -302,8 +304,8 @@
         message(pick('Editing “'+task.title+'”. Workers keep their assignment; a worker who must correct a permit will see the new scope.','تعديل «'+task.title+'». يبقى العمال مكلّفين؛ والعامل الذي يصحّح تصريحه سيرى النطاق الجديد.'));
         document.getElementById('taskEditor').scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});form.elements.title.focus();
       };
-      form.addEventListener('submit',event=>{event.preventDefault();const button=form.querySelector('[type=submit]');button.disabled=true;try{const data=Object.fromEntries(new FormData(form));data.workerIds=[...form.querySelectorAll('[name=workerIds]:checked')].map(e=>e.value);data.hazards=hazardEditor.read();if(editing){const wasRecommended=api.stageOf(editing)==='recommended';api.update(editing.id,data);endEdit();render();message(wasRecommended?pick('Scope updated. Because it changed after the recommendation, the safety officer will review the hazards again before you can release the task.','تم تحديث النطاق. ولأنه تغيّر بعد التوصية، سيراجع موظف السلامة المخاطر من جديد قبل أن تتمكن من إطلاق المهمة.'):pick('Scope updated. Workers with a returned permit will see the new scope when they correct it.','تم تحديث النطاق. العامل الذي أُرجع تصريحه سيرى النطاق الجديد عند التصحيح.'));return;}api.create(data);form.reset();hazardEditor=window.SafePermitTaskHazards.editor(hazardHost,null);area.replaceChildren(new Option(pick('Select site first','اختر الموقع أولًا'),''));area.disabled=true;render();message(pick('Task saved and sent to the safety officer for a hazard recommendation. You release it to the workers afterwards. Work is not authorized yet.','حُفظت المهمة وأُرسلت إلى موظف السلامة لتوصية المخاطر. تطلقها للعمال بعد ذلك. لم يُسمح ببدء العمل بعد.'));}catch(error){message(error.message,true);}finally{button.disabled=false;}});
+      form.addEventListener('submit',async event=>{event.preventDefault();const button=form.querySelector('[type=submit]');button.disabled=true;try{const data=Object.fromEntries(new FormData(form));data.workerIds=[...form.querySelectorAll('[name=workerIds]:checked')].map(e=>e.value);data.hazards=hazardEditor.read();if(editing){const wasRecommended=api.stageOf(editing)==='recommended';await api.update(editing.id,data);endEdit();render();message(wasRecommended?pick('Scope updated. Because it changed after the recommendation, the safety officer will review the hazards again before you can release the task.','تم تحديث النطاق. ولأنه تغيّر بعد التوصية، سيراجع موظف السلامة المخاطر من جديد قبل أن تتمكن من إطلاق المهمة.'):pick('Scope updated. Workers with a returned permit will see the new scope when they correct it.','تم تحديث النطاق. العامل الذي أُرجع تصريحه سيرى النطاق الجديد عند التصحيح.'));return;}await api.create(data);form.reset();hazardEditor=window.SafePermitTaskHazards.editor(hazardHost,null);area.replaceChildren(new Option(pick('Select site first','اختر الموقع أولًا'),''));area.disabled=true;render();message(pick('Task saved and sent to the safety officer for a hazard recommendation. You release it to the workers afterwards. Work is not authorized yet.','حُفظت المهمة وأُرسلت إلى موظف السلامة لتوصية المخاطر. تطلقها للعمال بعد ذلك. لم يُسمح ببدء العمل بعد.'));}catch(error){message(error.message,true);}finally{button.disabled=false;}});
     }
-  }catch(error){message(error.message,true);document.getElementById('taskEditor').hidden=true;}
+  }catch(error){message(error.message,true);document.getElementById('taskEditor').hidden=true;}})();
   window.addEventListener('storage',()=>{try{render();}catch(error){message(error.message,true);}});
 })();

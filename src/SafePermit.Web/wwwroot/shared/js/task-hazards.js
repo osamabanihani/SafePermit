@@ -87,7 +87,7 @@
       const actions = node('div', undefined, 'sp-th__actions');
       const ok = node('button', pick('Recommend these hazards', 'التوصية بهذه المخاطر')), back = node('button', pick('Return to supervisor', 'إعادتها للمشرف'));
       ok.type = back.type = 'button'; ok.className = 'sp-btn sp-btn--primary'; back.className = 'sp-btn sp-btn--secondary';
-      const run = (button, work) => () => { button.disabled = true; try { work(); mountSafetyQueue(host); } catch (error) { feedback.textContent = error.message; feedback.dataset.state = 'error'; button.disabled = false; } };
+      const run = (button, work) => async () => { button.disabled = true; try { await work(); mountSafetyQueue(host); } catch (error) { feedback.textContent = error.message; feedback.dataset.state = 'error'; button.disabled = false; } };
       ok.addEventListener('click', run(ok, () => api().recommend(task.id, { hazards: ed.read(), comment: comment.value })));
       back.addEventListener('click', run(back, () => api().sendBack(task.id, comment.value)));
       actions.append(ok, back); card.append(label, comment, actions, feedback); host.append(card);
@@ -109,7 +109,7 @@
       badge.textContent = total ? String(total) : '';
     };
     const show = () => { mountSafetyQueue(host); paintBadge(); };
-    show(); root.setTimeout(paintBadge, 600); root.addEventListener('safepermit:assignments-updated', show); root.addEventListener('storage', show);
+    show(); if (api().ready) api().ready.then(show); root.setTimeout(paintBadge, 600); root.addEventListener('safepermit:assignments-updated', show); root.addEventListener('storage', show);
   }
   document.addEventListener('DOMContentLoaded', autoMount);
 

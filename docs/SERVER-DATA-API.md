@@ -51,11 +51,30 @@ Pages: `admin/permit-types/` and `admin/settings/` in server mode load, add, edi
 
 Not yet switched: the consumers of these values (the account menu support link, task and permit forms) still read the browser-local keys; they move with slices 4d and 4e.
 
+### Slice 4d: Tasks with planned hazards (2026-11-06)
+
+| Method and path | Who | Purpose |
+|---|---|---|
+| `GET /api/tasks`, `GET /api/tasks/{id}` | worker, supervisor | A worker sees the **released** tasks they are named on; a supervisor sees their own tasks (all stages). Others get 404/403. |
+| `GET /api/tasks?queue=safety` | Safety Officer | Tasks awaiting a recommendation (limited to the officer's sites if site-scoped). |
+| `GET /api/tasks/workers?siteId=` | supervisor | Active workers who may work at that site. |
+| `POST /api/tasks` | supervisor | `{ title<=80, description<=500, permitTypeId, siteId, areaId, plannedStartAt, plannedEndAt (ISO with offset), workerIds (1-50), hazards (1-20) }`. |
+| `PUT /api/tasks/{id}` | owning supervisor | Edit scope. 409 `SCOPE_LOCKED` while a worker permit of the task is under review or approved; 409 `SCOPE_LOCKED_AFTER_RELEASE` for a change of work type, site or area after release; a recommended task whose scope changes goes back to the Safety Officer. |
+| `POST /api/tasks/{id}/recommendation` `{ hazards, comment? }`, `POST /api/tasks/{id}/return` `{ comment (5+) }` | Safety Officer | From `AWAITING_SAFETY` only. A recommendation may edit the hazards (recorded as `changed`). Each answer is appended to `task_recommendations` with a snapshot. |
+| `POST /api/tasks/{id}/resend` `{ hazards }`, `POST /api/tasks/{id}/release` | owning supervisor | Resend only from `RETURNED`; release only from `RECOMMENDED`. |
+
+Stages: `AWAITING_SAFETY` then `RECOMMENDED` or `RETURNED`, `RETURNED` then `AWAITING_SAFETY` (resend), `RECOMMENDED` then `RELEASED`. Rules enforced by the server from the database: roles and their site scope (a site-limited supervisor assigns only at their site, a site-limited worker can be named only for that site), active workers/site/area/permit type, area belongs to the site, schedule (end after start, end not passed, length within the Admin maximum, default 24 h), hazard scoring (ratings 1-5, residual below 10 and below the starting score; the server computes every score). State changes are optimistic: two simultaneous decisions on one task leave exactly one winner (the other gets 409). Every change is audited.
+
+Pages in server mode: `supervisor/assignments/` (form with work types and workers from the server, list, edit scope, release, fix and resend), the Safety Officer panel on `safety/review-queue/` (recommend or return) and `worker/tasks/` (released tasks only) run on this API through a server adapter in `shared/js/work-assignments.js` that keeps the same function names the pages use. The adapter keeps only an in-memory copy of what the server returned (nothing in `localStorage`) and sends every change to the server.
+
+Verified by `TasksApiTests` (integration; 42 tests in total) and `tools/e2e-tasks.cjs` (13 real-browser checks across four roles: assign with hazards, a bad residual score refused, recommend, release, the named worker sees it, another worker does not).
+
+Not on the server yet and therefore empty or inactive in server mode: the worker permit wizard that starts from a task (4e), per-worker permit status on the supervisor card (the API already returns permits by task, empty until 4e), and the notification badge counts.
+
 ## Not done yet (in the order they depend on each other)
 
 | Slice | What moves to the server | Why this order |
 |---|---|---|
-| 4d | **Tasks**: create with named workers and planned hazards, safety recommendation / return / resend / release, worker visibility (`safePermitWorkAssignments:v1`) | Rules in `AGENTS.md` ("Planned hazards on a task"); tables `tasks`, `task_workers`, `task_hazards`, `task_recommendations`. |
 | 4e | **Permits**: create-only with server-issued ids, Basic Info / Risk / Checklist validation, ordered reviews, returns and resubmission (revisions, review cycles), activation, expiry job, close, cancel | The core. Today these rules live in `shared/js/data-adapter.js` and the review pages and must be re-implemented in transactions with optimistic concurrency. |
 | 4f | **Safety records**: gates, isolations (LOTO), passports, SIMOPS, stop-work cases, resume requests, incidents, corrective actions, risk register | Blockers feed activation (4e). |
 | 4g | **Final work report** and its review; **notifications**, **reports/audit**, **contact messages** | Depend on permits and tasks. |

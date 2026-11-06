@@ -6,6 +6,74 @@
   const fail=message=>{throw Error(message);};
   const text=value=>String(value??'').trim();
   const slug=value=>text(value).toLowerCase().replaceAll(' ','-');
+  if(/(?:^|;\s*)safepermit_mode=server/.test((root.document&&root.document.cookie)||'')){installServerAdapter();return;}
+
+  // ---- Server mode (cookie set by the ASP.NET host): tasks live in the database (/api/tasks). This adapter keeps the same API the pages use,
+  // but reads come from an in-memory copy of what the server returned (never from localStorage) and every change is an asynchronous server call
+  // that the server validates (roles, site scope, active workers, schedule, hazard scoring). Nothing here decides access or approves anything.
+  function installServerAdapter(){
+    const apiBase=new URL('../../api/',document.currentScript?document.currentScript.src:root.location.href).href;
+    const cache={tasks:[],queue:[],sites:[],types:[]};
+    const pad=n=>String(n).padStart(2,'0');
+    const utc=iso=>new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(iso)?iso:iso+'Z');
+    const localParts=iso=>{const d=utc(iso);return {date:d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()),time:pad(d.getHours())+':'+pad(d.getMinutes())};};
+    const toIso=(date,time)=>{const d=new Date(date+'T'+time);if(!Number.isFinite(d.getTime()))throw Error('Enter a valid date and time.');return d.toISOString();};
+    const stageName=value=>String(value||'').toLowerCase().replaceAll('_','-');
+    async function call(method,path,body){
+      const csrf=method==='GET'?null:(await(await root.fetch(apiBase+'auth/csrf',{credentials:'same-origin'})).json()).token;
+      const response=await root.fetch(apiBase+path,{method,credentials:'same-origin',headers:Object.assign({Accept:'application/json'},body===undefined?{}:{'Content-Type':'application/json'},csrf?{'X-CSRF-TOKEN':csrf}:{}),body:body===undefined?undefined:JSON.stringify(body)});
+      let data=null;try{data=await response.json();}catch(_){/* no body */}
+      if(!response.ok){const error=Error((data&&data.message)||'The request could not be completed.');error.code=data&&data.code;error.status=response.status;throw error;}
+      return data;
+    }
+    function legacy(view){
+      const start=localParts(view.plannedStartAt),end=localParts(view.plannedEndAt),rec=view.recommendation;
+      return {id:view.id,stage:stageName(view.stage),title:view.title,description:view.description,permitType:view.permitTypeId,permitTypeName:view.permitTypeName,
+        siteId:view.siteId,areaId:view.areaId,site:view.siteName,area:view.areaName,startDate:start.date,startTime:start.time,endDate:end.date,endTime:end.time,
+        supervisorId:view.supervisorId,supervisorName:view.supervisorName,supervisorCreatedAt:'server',createdAt:view.createdAt,releasedAt:view.releasedAt,version:view.version,
+        workers:view.workers.map(w=>({id:w.id,name:w.name,createdAt:'server'})),permits:view.permits,
+        baseline:{hazards:view.hazards.map(h=>({hazard:h.hazard,controls:h.controls,initialLikelihood:h.initialLikelihood,initialSeverity:h.initialSeverity,initialScore:h.initialScore,
+          residualLikelihood:h.residualLikelihood,residualSeverity:h.residualSeverity,residualScore:h.residualScore,source:'baseline'})),
+          recommendation:rec?{decision:stageName(rec.decision)==='recommended'?'recommended':'returned',comment:rec.comment||'',by:rec.by,at:rec.at,changed:rec.changed}:null,history:[]}};
+    }
+    const role=()=>{try{return (root.SafePermitAccounts&&root.SafePermitAccounts.sessionAccount()||{}).workspaceRole||'';}catch(_){return '';}};
+    async function load(){
+      const who=role();
+      if(!who){cache.tasks=[];cache.queue=[];return;}
+      try{
+        if(who==='safety')cache.queue=(await call('GET','tasks?queue=safety')).map(legacy);
+        else if(who==='worker'||who==='supervisor')cache.tasks=(await call('GET','tasks')).map(legacy);
+        if(who==='supervisor'){
+          cache.sites=(await call('GET','sites')).map(s=>({id:s.id,name:s.name,areas:s.areas.map(a=>({id:a.id,name:a.name}))}));
+          cache.types=await call('GET','permit-types');
+        }
+      }catch(error){cache.tasks=[];cache.queue=[];throw error;}
+    }
+    const fire=()=>root.dispatchEvent(new CustomEvent('safepermit:assignments-updated'));
+    const ready=load().catch(()=>{});
+    async function mutate(request){const result=await request();await load();fire();return result;}
+    const hazardsOf=list=>(list||[]).map(h=>({hazard:h.hazard,controls:h.controls,initialLikelihood:Number(h.initialLikelihood),initialSeverity:Number(h.initialSeverity),residualLikelihood:Number(h.residualLikelihood),residualSeverity:Number(h.residualSeverity)}));
+    const scopeBody=input=>({title:input.title,description:input.description,permitTypeId:input.permitType,siteId:input.siteId,areaId:input.areaId,plannedStartAt:toIso(input.startDate,input.startTime),plannedEndAt:toIso(input.endDate,input.endTime)});
+    const EDITABLE_PERMIT=['DRAFT','RETURNED_FOR_CORRECTION','REJECTED','CANCELLED','EXPIRED'];
+    const permitFor=(task,worker)=>{const mine=(task.permits||[]).filter(p=>p.workerId===String((worker||{}).id));const p=mine.find(x=>!['REJECTED','CANCELLED','EXPIRED'].includes(x.status))||mine[0];return p?{id:p.permitId,permitNumber:p.permitNumber,status:p.status}:null;};
+    root.SafePermitAssignments=Object.freeze({serverMode:true,ready,refresh:()=>load().then(fire),
+      locations:()=>cache.sites,read:()=>cache.tasks,list:()=>cache.tasks,get:id=>cache.tasks.concat(cache.queue).find(t=>t.id===text(id))||null,
+      safetyQueue:()=>cache.queue,stageOf:t=>t.stage||'released',baselineMissing,cleanHazards,
+      permitTypes:()=>cache.types.filter(t=>t.status==='ACTIVE'),typeAvailable:()=>true,
+      workers:async siteId=>(await call('GET','tasks/workers'+(siteId?'?siteId='+encodeURIComponent(siteId):''))).map(w=>({id:w.id,name:w.fullName,employeeNumber:w.employeeNumber})),
+      create:input=>mutate(()=>call('POST','tasks',Object.assign(scopeBody(input),{workerIds:input.workerIds,hazards:hazardsOf(input.hazards)}))),
+      update:(id,input)=>mutate(()=>call('PUT','tasks/'+encodeURIComponent(id),scopeBody(input))),
+      recommend:(id,input)=>mutate(()=>call('POST','tasks/'+encodeURIComponent(id)+'/recommendation',{hazards:hazardsOf(input&&input.hazards),comment:input&&input.comment})),
+      sendBack:(id,comment)=>mutate(()=>call('POST','tasks/'+encodeURIComponent(id)+'/return',{comment})),
+      resend:(id,hazards)=>mutate(()=>call('POST','tasks/'+encodeURIComponent(id)+'/resend',{hazards:hazardsOf(hazards)})),
+      release:id=>mutate(()=>call('POST','tasks/'+encodeURIComponent(id)+'/release')),
+      // The permit workflow is not on the server yet (slice 4e): these report no permit, no drafts and no evidence.
+      scopeLock:task=>(task.permits||[]).some(p=>!EDITABLE_PERMIT.includes(p.status))?'The scope cannot be changed: a permit under review or approved exists for this task. Return it for correction or reject it first.':'',
+      workerPermit:permitFor,activePermit:(task,worker)=>{const p=permitFor(task,worker);return p&&!['REJECTED','CANCELLED','EXPIRED'].includes(p.status)?p:null;},rejectedPermit:()=>null,
+      drafts:()=>[],switchDraft:()=>{},preserveDraft:()=>{},correctionDraft:()=>null,wizardReadiness:()=>[false,false,false],
+      isWorker:(task,user)=>!!user&&task.workers.some(w=>w.id===String(user.id)),isSupervisor:(task,user)=>!!user&&task.supervisorId===String(user.id),canReview:()=>false,
+      areaName:basic=>text(basic&&basic.area),supervisorName:()=>'',validateBasic:()=>{},fingerprint:()=>'',evidenceContext:()=>({}),evidenceMatches:()=>true,evidenceIsCurrent:()=>true});
+  }
   function locations(){
     const raw=root.localStorage.getItem('safePermitAdminSitesAreas');if(raw===null)return [];
     let sites;try{sites=JSON.parse(raw);}catch(_){return fail('Company locations cannot be read. Ask Admin to review Sites & Areas.');}
