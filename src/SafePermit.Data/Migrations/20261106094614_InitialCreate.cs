@@ -63,7 +63,8 @@ namespace SafePermit.Data.Migrations
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_commercial_requests", x => x.id);
-                    table.CheckConstraint("CK_commercial_requests_kind", "([kind] = N'DEMO' AND [contact_name] IS NOT NULL AND [sites] IS NOT NULL AND [people] IS NOT NULL AND [consent] = 1) OR ([kind] <> N'DEMO' AND [owner_key] IS NOT NULL)");
+                    table.CheckConstraint("CK_commercial_requests_kind", "[kind] IN (N'DEMO', N'QUOTATION', N'RENEWAL')");
+                    table.CheckConstraint("CK_commercial_requests_kind_fields", "([kind] = N'DEMO' AND [contact_name] IS NOT NULL AND [sites] IS NOT NULL AND [people] IS NOT NULL AND [consent] = 1) OR ([kind] <> N'DEMO' AND [owner_key] IS NOT NULL)");
                 });
 
             migrationBuilder.CreateTable(
@@ -143,18 +144,8 @@ namespace SafePermit.Data.Migrations
                 columns: table => new
                 {
                     id = table.Column<string>(type: "char(36)", nullable: false, defaultValueSql: "(CONVERT(char(36), NEWID()))"),
-                    AccessFailedCount = table.Column<int>(type: "int", nullable: false),
-                    ConcurrencyStamp = table.Column<string>(type: "nvarchar(max)", nullable: true),
-                    EmailConfirmed = table.Column<bool>(type: "bit", nullable: false),
-                    LockoutEnabled = table.Column<bool>(type: "bit", nullable: false),
-                    LockoutEnd = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: true),
-                    PhoneNumber = table.Column<string>(type: "nvarchar(max)", nullable: true),
-                    PhoneNumberConfirmed = table.Column<bool>(type: "bit", nullable: false),
-                    SecurityStamp = table.Column<string>(type: "nvarchar(max)", nullable: true),
-                    TwoFactorEnabled = table.Column<bool>(type: "bit", nullable: false),
                     created_at = table.Column<DateTime>(type: "datetime2(3)", nullable: false, defaultValueSql: "(SYSUTCDATETIME())"),
                     deleted_at = table.Column<DateTime>(type: "datetime2(3)", nullable: true),
-                    email = table.Column<string>(type: "nvarchar(254)", nullable: false),
                     email_verified_at = table.Column<DateTime>(type: "datetime2(3)", nullable: true),
                     failed_login_count = table.Column<int>(type: "int", nullable: false, defaultValueSql: "0"),
                     full_name = table.Column<string>(type: "nvarchar(160)", nullable: false),
@@ -162,15 +153,25 @@ namespace SafePermit.Data.Migrations
                     last_login_at = table.Column<DateTime>(type: "datetime2(3)", nullable: true),
                     locked_until = table.Column<DateTime>(type: "datetime2(3)", nullable: true),
                     must_change_password = table.Column<bool>(type: "bit", nullable: false, defaultValueSql: "1"),
-                    normalized_email = table.Column<string>(type: "nvarchar(256)", nullable: true),
-                    normalized_user_name = table.Column<string>(type: "nvarchar(256)", nullable: true),
                     password_changed_at = table.Column<DateTime>(type: "datetime2(3)", nullable: true),
-                    password_hash = table.Column<string>(type: "nvarchar(255)", nullable: true),
                     phone = table.Column<string>(type: "nvarchar(40)", nullable: true),
                     profile_image_url = table.Column<string>(type: "nvarchar(500)", nullable: true),
                     status = table.Column<string>(type: "nvarchar(30)", nullable: false, defaultValueSql: "N'INVITED'"),
                     updated_at = table.Column<DateTime>(type: "datetime2(3)", nullable: false, defaultValueSql: "(SYSUTCDATETIME())"),
-                    user_name = table.Column<string>(type: "nvarchar(256)", nullable: true)
+                    user_name = table.Column<string>(type: "nvarchar(256)", nullable: true),
+                    normalized_user_name = table.Column<string>(type: "nvarchar(256)", nullable: true),
+                    email = table.Column<string>(type: "nvarchar(254)", nullable: false),
+                    normalized_email = table.Column<string>(type: "nvarchar(256)", nullable: true),
+                    EmailConfirmed = table.Column<bool>(type: "bit", nullable: false),
+                    password_hash = table.Column<string>(type: "nvarchar(255)", nullable: true),
+                    SecurityStamp = table.Column<string>(type: "nvarchar(max)", nullable: true),
+                    ConcurrencyStamp = table.Column<string>(type: "nvarchar(max)", nullable: true),
+                    PhoneNumber = table.Column<string>(type: "nvarchar(max)", nullable: true),
+                    PhoneNumberConfirmed = table.Column<bool>(type: "bit", nullable: false),
+                    TwoFactorEnabled = table.Column<bool>(type: "bit", nullable: false),
+                    LockoutEnd = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: true),
+                    LockoutEnabled = table.Column<bool>(type: "bit", nullable: false),
+                    AccessFailedCount = table.Column<int>(type: "int", nullable: false)
                 },
                 constraints: table =>
                 {
@@ -376,9 +377,9 @@ namespace SafePermit.Data.Migrations
                 {
                     Id = table.Column<int>(type: "int", nullable: false)
                         .Annotation("SqlServer:Identity", "1, 1"),
+                    UserId = table.Column<string>(type: "char(36)", nullable: false),
                     ClaimType = table.Column<string>(type: "nvarchar(max)", nullable: true),
-                    ClaimValue = table.Column<string>(type: "nvarchar(max)", nullable: true),
-                    UserId = table.Column<string>(type: "char(36)", nullable: false)
+                    ClaimValue = table.Column<string>(type: "nvarchar(max)", nullable: true)
                 },
                 constraints: table =>
                 {
@@ -435,7 +436,8 @@ namespace SafePermit.Data.Migrations
                 name: "audit_logs",
                 columns: table => new
                 {
-                    id = table.Column<long>(type: "bigint", nullable: false),
+                    id = table.Column<long>(type: "bigint", nullable: false)
+                        .Annotation("SqlServer:Identity", "1, 1"),
                     action = table.Column<string>(type: "nvarchar(80)", nullable: false),
                     actor_user_id = table.Column<string>(type: "char(36)", nullable: true),
                     created_at = table.Column<DateTime>(type: "datetime2(3)", nullable: false, defaultValueSql: "(SYSUTCDATETIME())"),

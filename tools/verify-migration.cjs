@@ -37,6 +37,8 @@ for (const t of D.tables) {
     const nullable = !!c.null && !c.pk;
     if (x.nullable !== nullable && c.type !== 'rowversion') bad(t.name + '.' + c.name + ': nullability');
     if ((c.def !== undefined) !== (x.def !== null)) bad(t.name + '.' + c.name + ': default presence');
+    const wantIdentity = !!c.pk && t.columns.filter(k => k.pk).length === 1 && c.name.toLowerCase() === 'id' && /^(tinyint|smallint|int|bigint)/.test(c.type);
+    if (!!x.identity !== wantIdentity) bad(t.name + '.' + c.name + ': identity ' + !!x.identity + ' vs ' + wantIdentity);
   }
   const pk = s.consts.find(l => l.startsWith('CONSTRAINT [PK_' + t.name + '] PRIMARY KEY'));
   const want = t.columns.filter(c => c.pk).map(c => c.name);

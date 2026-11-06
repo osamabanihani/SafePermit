@@ -14,7 +14,7 @@ internal static class ModelConfiguration
             {
             });
             e.HasKey(x => x.Id).HasName("PK_AspNetUserClaims");
-            e.Property(x => x.Id).HasColumnName("Id").HasColumnType("int").ValueGeneratedOnAdd();
+            e.Property(x => x.Id).HasColumnName("Id").HasColumnType("int").UseIdentityColumn();
             e.Property(x => x.ClaimType).HasColumnName("ClaimType").HasColumnType("nvarchar(max)");
             e.Property(x => x.ClaimValue).HasColumnName("ClaimValue").HasColumnType("nvarchar(max)");
             e.Property(x => x.UserId).HasColumnName("UserId").HasColumnType("char(36)").IsRequired();
@@ -105,7 +105,7 @@ internal static class ModelConfiguration
             {
             });
             e.HasKey(x => x.Id).HasName("PK_audit_logs");
-            e.Property(x => x.Id).HasColumnName("id").HasColumnType("bigint").ValueGeneratedNever();
+            e.Property(x => x.Id).HasColumnName("id").HasColumnType("bigint").UseIdentityColumn();
             e.Property(x => x.Action).HasColumnName("action").HasColumnType("nvarchar(80)").IsRequired();
             e.Property(x => x.ActorUserId).HasColumnName("actor_user_id").HasColumnType("char(36)");
             e.Property(x => x.CreatedAt).HasColumnName("created_at").HasColumnType("datetime2(3)").HasDefaultValueSql("(SYSUTCDATETIME())").ValueGeneratedNever();
@@ -1351,6 +1351,7 @@ internal static class ModelConfiguration
             e.Property(x => x.Status).HasColumnName("status").HasColumnType("nvarchar(30)").IsRequired().HasDefaultValueSql("N'INVITED'").ValueGeneratedNever();
             e.Property(x => x.UpdatedAt).HasColumnName("updated_at").HasColumnType("datetime2(3)").HasDefaultValueSql("(SYSUTCDATETIME())").ValueGeneratedNever();
             e.Property(x => x.UserName).HasColumnName("user_name").HasColumnType("nvarchar(256)");
+            e.Property(x => x.ConcurrencyStamp).IsConcurrencyToken();
             e.HasIndex(x => x.Email).IsUnique().HasDatabaseName("UQ_users_email");
         });
 

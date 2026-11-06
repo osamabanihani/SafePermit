@@ -27,6 +27,8 @@ for (const t of D.tables) {
     if (['varchar', 'char'].includes(base) && arg !== 'max' && Number(arg) !== x.len) bad(t.name + '.' + c.name + ': length');
     if (['nvarchar', 'nchar'].includes(base) && arg !== 'max' && Number(arg) * 2 !== x.len) bad(t.name + '.' + c.name + ': length');
     if ((c.def !== undefined) !== !!x.has_default) bad(t.name + '.' + c.name + ': default');
+    const wantIdentity = !!c.pk && t.columns.filter(k => k.pk).length === 1 && c.name.toLowerCase() === 'id' && /^(tinyint|smallint|int|bigint)/.test(c.type);
+    if (!!x.identity_col !== wantIdentity) bad(t.name + '.' + c.name + ': identity ' + !!x.identity_col + ' vs ' + wantIdentity);
   }
 }
 const fkLive = new Set(live.foreignKeys.map(f => f.name));

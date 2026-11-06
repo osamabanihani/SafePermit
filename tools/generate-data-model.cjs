@@ -39,6 +39,15 @@ function navName(t, c, used) {
   while (used.has(n)) n += 'Navigation'; used.add(n); return n;
 }
 
+// ASP.NET Identity owns these tables. Their classes derive from the Identity base types (which already declare the columns
+// listed in INHERITED), so UserManager/SignInManager work on the existing schema without any schema change.
+const BASES = { users: 'IdentityUser<string>', AspNetUserClaims: 'IdentityUserClaim<string>', AspNetUserLogins: 'IdentityUserLogin<string>', AspNetUserTokens: 'IdentityUserToken<string>' };
+const INHERITED = {
+  users: new Set(['id', 'user_name', 'normalized_user_name', 'email', 'normalized_email', 'EmailConfirmed', 'password_hash', 'SecurityStamp', 'ConcurrencyStamp', 'PhoneNumber', 'PhoneNumberConfirmed', 'TwoFactorEnabled', 'LockoutEnd', 'LockoutEnabled', 'AccessFailedCount']),
+  AspNetUserClaims: new Set(['Id', 'ClaimType', 'ClaimValue', 'UserId']),
+  AspNetUserLogins: new Set(['LoginProvider', 'ProviderKey', 'ProviderDisplayName', 'UserId']),
+  AspNetUserTokens: new Set(['UserId', 'LoginProvider', 'Name', 'Value'])
+};
 const rels = D.relationships;
 const relsBy = {}; rels.forEach(r => (relsBy[r.from] = relsBy[r.from] || []).push(r));
 const pkRow = t => { const pk = t.columns.filter(c => c.pk).map(c => c.name); return pk.includes('id') ? 'id' : pk.includes('Id') ? 'Id' : pk[0]; };
@@ -47,8 +56,10 @@ const entityFiles = [], cfg = [], sets = [];
 for (const t of D.tables) {
   const C = cls[t.name], used = new Set(t.columns.map(c => prop(t, c)));
   const lines = [];
-  lines.push('namespace SafePermit.Data.Entities;', '', `/// <summary>${t.desc.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</summary>`, `public class ${C}`, '{');
+  lines.push(...(BASES[t.name] ? ['using Microsoft.AspNetCore.Identity;', ''] : []), 'namespace SafePermit.Data.Entities;', '', `/// <summary>${t.desc.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</summary>`, `public class ${C}${BASES[t.name] ? ' : ' + BASES[t.name] : ''}`, '{');
+  if (t.name === 'users') lines.push('    public User()', '    {', '        Id = Guid.NewGuid().ToString();', '        SecurityStamp = Guid.NewGuid().ToString();', '    }', '');
   for (const c of t.columns) {
+    if (INHERITED[t.name] && INHERITED[t.name].has(c.name)) continue;
     const k = clr(c), p = prop(t, c); let type = k.type; const nullable = !!c.null && !c.pk;
     let init = '';
     const lit = literal(c, k.type);
@@ -85,11 +96,12 @@ for (const t of D.tables) {
       if (c.def !== undefined) {
         const sql = /^(N'.*'|-?\d+)$/.test(c.def) ? c.def : '(' + c.def + ')';
         ch.push(`HasDefaultValueSql(${q(sql)})`); ch.push('ValueGeneratedNever()');
-      } else if (c.pk && pks.length === 1 && c.name.toLowerCase() === 'id' && k.type === 'int') ch.push('ValueGeneratedOnAdd()');
+      } else if (c.pk && pks.length === 1 && c.name.toLowerCase() === 'id' && /^(tinyint|smallint|int|bigint)$/.test(k.base)) ch.push('UseIdentityColumn()');
       else if (c.pk) ch.push('ValueGeneratedNever()');
     }
     v.push(`            e.Property(x => x.${p}).${ch.join('.')};`);
   }
+  if (t.name === 'users') v.push('            e.Property(x => x.ConcurrencyStamp).IsConcurrencyToken();');
   for (const c of t.columns.filter(c => c.uq)) v.push(`            e.HasIndex(x => x.${prop(t, c)}).IsUnique().HasDatabaseName(${q('UQ_' + t.name + '_' + c.name)});`);
   for (const u of t.uniques || []) v.push(`            e.HasIndex(${u.length === 1 ? 'x => x.' + prop(t, t.columns.find(c => c.name === u[0])) : 'x => new { ' + u.map(n => 'x.' + prop(t, t.columns.find(c => c.name === n))).join(', ') + ' }'}).IsUnique().HasDatabaseName(${q('UQ_' + t.name + '_' + u.join('_'))});`);
   for (const ix of t.indexes || []) v.push(`            e.HasIndex(${ix.length === 1 ? 'x => x.' + prop(t, t.columns.find(c => c.name === ix[0])) : 'x => new { ' + ix.map(n => 'x.' + prop(t, t.columns.find(c => c.name === n))).join(', ') + ' }'}).HasDatabaseName(${q('IX_' + t.name + '_' + ix.join('_'))});`);

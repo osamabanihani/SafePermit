@@ -330,8 +330,11 @@ namespace SafePermit.Data.Migrations
             modelBuilder.Entity("SafePermit.Data.Entities.AuditLog", b =>
                 {
                     b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("bigint")
                         .HasColumnName("id");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
 
                     b.Property<string>("Action")
                         .IsRequired()
@@ -4726,6 +4729,7 @@ namespace SafePermit.Data.Migrations
                         .HasColumnName("AccessFailedCount");
 
                     b.Property<string>("ConcurrencyStamp")
+                        .IsConcurrencyToken()
                         .HasColumnType("nvarchar(max)")
                         .HasColumnName("ConcurrencyStamp");
 
