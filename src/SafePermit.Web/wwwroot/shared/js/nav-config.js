@@ -85,6 +85,7 @@
       { id: "sites", group: "organization", en: "Sites & areas", ar: "المواقع والمناطق", route: "admin/sites-areas/", icon: "sites" },
       { id: "types", group: "organization", en: "Permit types", ar: "أنواع التصاريح", route: "admin/permit-types/", icon: "types" },
       { id: "reports", group: "audit", en: "Reports & audit", ar: "التقارير والتدقيق", route: "admin/reports-audit/", icon: "reports" },
+      { id: "operational-reports", group: "audit", en: "Operational reports", ar: "التقارير التشغيلية", route: "admin/reports/", icon: "reports" },
       { id: "notifications", group: "system", en: "Notifications", ar: "الإشعارات", route: "admin/notifications/", icon: "notifications" },
       { id: "subscription", group: "system", en: "Subscription & invoices", ar: "الاشتراك والفواتير", route: "admin/subscription/", icon: "reports" },
       { id: "settings", group: "system", en: "Settings", ar: "الإعدادات", route: "admin/settings/", icon: "settings" },

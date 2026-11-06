@@ -87,7 +87,7 @@
       ["review-queue", "review"], ["review-permit", "review"],
       ["active-permits", "active"], ["active-supervision", "active"],
       ["approval-tracking", "tracking"], ["risk-overview", "risk"],
-      ["permit-types", "types"], ["reports-audit", "reports"],
+      ["permit-types", "types"], ["reports-audit", "reports"], ["reports", "reports"],
       ["sites-areas", "sites"], ["notifications", "notifications"],
       ["dashboard", "dashboard"], ["history", "history"],
       ["profile", "profile"], ["settings", "settings"], ["users", "users"]

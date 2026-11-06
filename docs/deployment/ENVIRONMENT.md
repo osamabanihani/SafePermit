@@ -21,6 +21,7 @@ Every setting can be an environment variable: replace `:` with `__` (for example
 | `Email:DispatchIntervalSeconds` (15; 0 = off), `Email:DispatchBatch` (25) | no | how often and how many queued emails are sent per round |
 | `DataProtection:KeysPath` | recommended with email | persistent protected folder for the key ring that signs password-reset links (warns in production when unset) |
 | `Auth:ResetTokenMinutes` (30), `Auth:RecoveryRateLimitPerMinute` (5) | no | reset link lifetime; per-address limit on reset requests and uses |
+| `Reports:MaxExportRows` (20000, minimum 100) | no | largest CSV export; a bigger one is refused (413) and the user narrows the filters |
 | `Permits:ExpiryCheckSeconds` (60) | no | how often overdue permits are expired |
 | `SAFEPERMIT_FIRST_ADMIN_PASSWORD`, `SAFEPERMIT_PLATFORM_OWNER_PASSWORD` | installer only | read by the installer commands only; unset them afterwards |
 | `SAFEPERMIT_CONNECTION` | migration tooling only | connection string for `dotnet ef`; never set on the running service |

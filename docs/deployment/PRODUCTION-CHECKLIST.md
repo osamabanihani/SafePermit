@@ -19,6 +19,9 @@ Legend: **[x]** done and verified in this repository · **[ ]** pending, needs y
 - [x] Schema matches model (`tools/verify-migration.cjs`: 78 tables); idempotent migration script generates
 - [x] Backup, restore-verify scripts exercised against a throwaway database
 
+- [x] Reports and CSV export for the company Admin and the platform owner, server-side authorization, formula-injection-safe CSV, export limit, exports audited (phase 12; docs/REPORTS.md)
+- [~] Browser-local business mode: retained and refused in production; removal plan with evidence in docs/legacy/LEGACY-REMOVAL-PLAN.md
+
 ## Needs you / infrastructure
 - [ ] Hosting, DNS, TLS certificate, reverse proxy configured from the templates; HTTP→HTTPS and headers checked from outside
 - [ ] SQL Server for staging: least-privilege login created, TLS certificate trusted, `Encrypt=True`

@@ -88,6 +88,7 @@ public static class AuthSetup
         services.Configure<DataProtectionTokenProviderOptions>(o => o.TokenLifespan = TimeSpan.FromMinutes(Math.Max(5, configuration.GetValue("Auth:ResetTokenMinutes", 30))));
         services.AddHttpClient<SafePermit.Web.Controllers.IMeetingGateway, SafePermit.Web.Controllers.ZoomGateway>(c => c.Timeout = TimeSpan.FromSeconds(configuration.GetValue("Zoom:TimeoutSeconds", 20)));
         services.AddScoped<SafePermit.Web.Commercial.CommercialService>();
+        services.AddScoped<SafePermit.Web.Reports.ReportService>();
         services.AddScoped<SafePermit.Web.Commercial.PaymentService>();
         services.AddHttpClient<SafePermit.Web.Commercial.IPaymentGateway, SafePermit.Web.Commercial.StripeGateway>(c => c.Timeout = TimeSpan.FromSeconds(configuration.GetValue("Payments:Stripe:TimeoutSeconds", 20)));
         services.AddHostedService<SafePermit.Web.Commercial.PaymentReconciliationService>();

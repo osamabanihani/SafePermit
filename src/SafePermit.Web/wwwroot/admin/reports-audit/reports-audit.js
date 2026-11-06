@@ -517,7 +517,10 @@
   }
 
   function csvValue(value) {
-    return '"' + String(value || "").replace(/"/g, '""') + '"';
+    // CSV injection: a cell that starts with = + - @ tab or CR (also after spaces) would be run as a formula by a spreadsheet, so it is made text.
+    var text = String(value || "");
+    if (/^\s*[=+\-@]|^[\t\r]/.test(text)) text = "'" + text;
+    return '"' + text.replace(/"/g, '""') + '"';
   }
 
   function exportCsv() {
