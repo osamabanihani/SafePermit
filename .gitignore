@@ -23,3 +23,8 @@ obj/
 
 # Test screenshots must never land in the published folder
 /src/SafePermit.Web/wwwroot/docs/
+
+# Deployment secrets (templates live in deploy/ and end in .template)
+appsettings.Production.json
+deploy/*.env
+*.bak

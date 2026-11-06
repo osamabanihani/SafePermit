@@ -1,0 +1,23 @@
+# SafePermit — configuration reference
+
+Every setting can be an environment variable: replace `:` with `__` (for example `Payments:Stripe:SecretKey` → `Payments__Stripe__SecretKey`). Templates: `deploy/safepermit.env.template`, `deploy/appsettings.Production.template.json`. `dotnet SafePermit.Web.dll --check-config` validates them.
+
+| Setting | Required in production | Meaning / rule |
+|---|---|---|
+| `ASPNETCORE_ENVIRONMENT` | yes | `Production` (turns on HSTS, HTTPS redirect, safe error pages, startup validation) |
+| `ConnectionStrings:SafePermit` | yes | SQL Server. Least-privilege login, `Encrypt=True`; `sa` is refused; `TrustServerCertificate=True` warns |
+| `PublicBaseUrl` | yes | `https://` origin without path; used in QR links and payment return links |
+| `AllowedHosts` | yes | semicolon-separated host names; `*` is refused |
+| `Security:TrustedProxies` / `Security:TrustedNetworks` | when behind a proxy | IPs / CIDR ranges whose `X-Forwarded-*` headers are trusted; empty = ignored. `Security:ForwardLimit` (default 1) |
+| `Security:HstsDays` (365), `Security:HstsIncludeSubDomains` (false) | no | HSTS policy |
+| `Security:CspReportOnly` (false) | no | report CSP violations without blocking (staging aid; warns when on in production) |
+| `Auth:Mode` | no | leave unset (server). `local` is refused in production |
+| `Auth:LoginRateLimitPerMinute` (10), `Auth:ContactRateLimitPerMinute` (5), `Auth:VerifyRateLimitPerMinute` (60), `Auth:MaxFailedAccessAttempts` (5), `Auth:LockoutMinutes` (15) | no | per-address limits and account lockout |
+| `Qr:SigningKey` | for QR | random, at least 32 characters; unset = QR off; shorter = error |
+| `Payments:Stripe:SecretKey`, `Payments:Stripe:WebhookSecret` | for online payment | both or neither. `sk_live_…` refused unless `Payments:AllowLiveKeys=true`. Optional: `Payments:Stripe:ToleranceSeconds` (300), `Payments:OnlineCurrencies` (`USD`) |
+| `Zoom:AccountId`, `Zoom:ClientId`, `Zoom:ClientSecret` | for meetings | all or none. Optional `Zoom:UserId` (`me`) |
+| `Permits:ExpiryCheckSeconds` (60) | no | how often overdue permits are expired |
+| `SAFEPERMIT_FIRST_ADMIN_PASSWORD`, `SAFEPERMIT_PLATFORM_OWNER_PASSWORD` | installer only | read by the installer commands only; unset them afterwards |
+| `SAFEPERMIT_CONNECTION` | migration tooling only | connection string for `dotnet ef`; never set on the running service |
+
+Never in the repository: connection string password, QR key, Stripe and Zoom secrets, installer passwords. `.gitignore` excludes `appsettings.Production.json`, `deploy/*.env` and `*.bak`.

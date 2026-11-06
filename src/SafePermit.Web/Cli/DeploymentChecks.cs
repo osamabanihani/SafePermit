@@ -1,0 +1,65 @@
+using Microsoft.EntityFrameworkCore;
+using SafePermit.Data;
+using SafePermit.Data.ReferenceData;
+using SafePermit.Web.Security;
+
+namespace SafePermit.Web.Cli;
+
+/// <summary>
+/// Console checks for a deployment, safe to run on a live system (read-only, no values printed):
+///   dotnet SafePermit.Web.dll --check-config         configuration only, no database needed
+///   dotnet SafePermit.Web.dll --verify-deployment    configuration, database reachability, pending migrations, roles, first admin, platform owner
+/// Exit code 0 when nothing failed (warnings do not fail), 1 otherwise.
+/// </summary>
+public static class DeploymentChecks
+{
+    public static bool IsCheckRun(string[] args) => args.Contains("--check-config") || args.Contains("--verify-deployment");
+
+    public static async Task<int> RunAsync(IServiceProvider services, IConfiguration configuration, string environment, string[] args, TextWriter output)
+    {
+        var failed = 0;
+        void Line(string tag, string text) { output.WriteLine($"[{tag}] {text}"); if (tag == "FAIL") failed++; }
+        output.WriteLine($"SafePermit deployment check — environment: {environment}");
+        var issues = ConfigurationCheck.Run(configuration, environment);
+        foreach (var issue in issues) Line(issue.Level == CheckLevel.Error ? "FAIL" : "WARN", $"{issue.Key}: {issue.Message}");
+        if (!issues.Any(i => i.Level == CheckLevel.Error)) Line("PASS", "Configuration has no errors.");
+
+        if (args.Contains("--verify-deployment"))
+        {
+            using var scope = services.CreateScope();
+            var db = scope.ServiceProvider.GetService<SafePermitDbContext>();
+            if (db is null) Line("FAIL", "Database is not configured.");
+            else
+            {
+                try
+                {
+                    if (!await db.Database.CanConnectAsync()) Line("FAIL", "The database cannot be reached with the configured connection.");
+                    else
+                    {
+                        Line("PASS", "Database is reachable.");
+                        var pending = (await db.Database.GetPendingMigrationsAsync()).ToList();
+                        if (pending.Count > 0) Line("FAIL", $"{pending.Count} migration(s) not applied: {string.Join(", ", pending)}. Apply them before starting the new version.");
+                        else Line("PASS", "All migrations are applied.");
+                        if (pending.Count == 0)
+                        {
+                            var roles = await db.Roles.Select(r => r.Key).ToListAsync();
+                            var missing = new[] { RoleKeys.Worker, RoleKeys.Supervisor, RoleKeys.SafetyOfficer, RoleKeys.Admin, RoleKeys.SystemAdmin, RoleKeys.PlatformOwner }.Except(roles).ToList();
+                            if (missing.Count > 0) Line("FAIL", $"Reference data is incomplete (missing roles: {string.Join(", ", missing)}). Run --seed-reference-data.");
+                            else Line("PASS", "Reference data (roles and permissions) is present.");
+                            var hasAdmin = await db.UserRoles.AnyAsync(ur => db.Roles.Any(r => r.Id == ur.RoleId && (r.Key == RoleKeys.SystemAdmin || r.Key == RoleKeys.Admin)))
+                                           || await db.MembershipRoles.AnyAsync(mr => db.Roles.Any(r => r.Id == mr.RoleId && r.Key == RoleKeys.Admin));
+                            Line(hasAdmin ? "PASS" : "WARN", hasAdmin ? "A company Admin exists." : "No company Admin yet. Run --create-first-admin.");
+                            var hasOwner = await db.UserRoles.AnyAsync(ur => db.Roles.Any(r => r.Id == ur.RoleId && r.Key == RoleKeys.PlatformOwner));
+                            Line(hasOwner ? "PASS" : "WARN", hasOwner ? "A platform owner exists." : "No platform owner yet. Run --create-platform-owner if the commercial workspace is used.");
+                            var demo = await db.Users.AnyAsync(u => u.Email!.EndsWith("@demo.com") || u.Email!.EndsWith("@example.test") || u.Email!.EndsWith("@t.test"));
+                            Line(demo ? "FAIL" : "PASS", demo ? "Accounts with demo/test addresses exist; remove them before real use." : "No demo or test accounts.");
+                        }
+                    }
+                }
+                catch (Exception) { Line("FAIL", "The database check failed (connection or permission problem). The error is in the application log."); }
+            }
+        }
+        output.WriteLine(failed == 0 ? "RESULT: no failures." : $"RESULT: {failed} failure(s).");
+        return failed == 0 ? 0 : 1;
+    }
+}

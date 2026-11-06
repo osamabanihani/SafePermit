@@ -1,11 +1,23 @@
 // The static site is served from wwwroot. /api/auth/* provides server-side sign-in and workspace access (phase 3); the permit and
 // commercial data APIs arrive in later phases (see docs/MVC-MIGRATION-PLAN.ar.md).
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Console;
 using SafePermit.Data;
 using SafePermit.Web.Cli;
 using SafePermit.Web.Security;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// One JSON line per event with secrets and personal data masked (see Security/RedactingFormatter). Development keeps the readable console unless Logging:Format=json.
+if (!builder.Environment.IsDevelopment() || builder.Configuration["Logging:Format"] == "json")
+{
+    builder.Logging.ClearProviders();
+    builder.Logging.AddConsole(o => o.FormatterName = RedactingJsonFormatter.Name);
+    builder.Logging.AddConsoleFormatter<RedactingJsonFormatter, ConsoleFormatterOptions>();
+}
+builder.Services.AddHsts(o => { o.MaxAge = TimeSpan.FromDays(builder.Configuration.GetValue("Security:HstsDays", 365)); o.IncludeSubDomains = builder.Configuration.GetValue("Security:HstsIncludeSubDomains", false); });
+var behindProxy = builder.Services.ConfigureForwardedHeaders(builder.Configuration);
 
 // The connection string comes from configuration only: `dotnet user-secrets set "ConnectionStrings:SafePermit" "<value>"` in
 // development, an environment variable or secret store in production. It is never committed. Without it the site still runs and /api returns 503.
@@ -22,16 +34,33 @@ builder.Services.AddSafePermitAuth(builder.Configuration, builder.Environment);
 
 var app = builder.Build();
 
+if (DeploymentChecks.IsCheckRun(args))
+{
+    return await DeploymentChecks.RunAsync(app.Services, builder.Configuration, app.Environment.EnvironmentName, args, Console.Out);
+}
+
 if (InstallerCommands.IsInstallerRun(args))
 {
     return await InstallerCommands.RunAsync(app.Services, args);
 }
 
+// Outside Development a configuration error stops the host before it serves anything; warnings are logged once.
 if (!app.Environment.IsDevelopment())
 {
+    var startupLog = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("SafePermit.Startup");
+    var issues = ConfigurationCheck.Run(builder.Configuration, app.Environment.EnvironmentName);
+    foreach (var issue in issues) startupLog.Log(issue.Level == CheckLevel.Error ? LogLevel.Error : LogLevel.Warning, "Configuration {Key}: {Problem}", issue.Key, issue.Message);
+    if (issues.Any(i => i.Level == CheckLevel.Error)) { startupLog.LogCritical("Startup stopped: fix the configuration errors above (run with --check-config for the full report)."); return 1; }
+}
+
+if (behindProxy) app.UseForwardedHeaders();
+if (!app.Environment.IsDevelopment())
+{
+    app.UseSafeExceptionHandler();
     app.UseHsts();
     app.UseHttpsRedirection();
 }
+app.UseSecurityHeaders(builder.Configuration);
 
 // Auth:Mode=server makes the server the authority for the workspaces (pages are only served to the right signed-in role) and tells the
 // pages so. Server is the default since phase 5; "local" (Auth:Mode=local) only serves the legacy browser-test harness and is removed with it in phase 6.

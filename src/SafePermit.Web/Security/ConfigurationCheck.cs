@@ -1,0 +1,69 @@
+using System.Text.RegularExpressions;
+
+namespace SafePermit.Web.Security;
+
+public enum CheckLevel { Error, Warning }
+public sealed record CheckIssue(CheckLevel Level, string Key, string Message);
+
+/// <summary>
+/// Validates deployment configuration. Outside Development a bad value stops the host at startup (errors) or is logged (warnings); the same checks run from
+/// the console with `--check-config`. Messages name the setting, never its value, so the report is safe to paste into a ticket.
+/// </summary>
+public static class ConfigurationCheck
+{
+    private static readonly Regex Sql = new("(?i)(server|data source)=", RegexOptions.Compiled);
+
+    public static List<CheckIssue> Run(IConfiguration c, string environment)
+    {
+        var issues = new List<CheckIssue>();
+        void Error(string key, string message) => issues.Add(new(CheckLevel.Error, key, message));
+        void Warn(string key, string message) => issues.Add(new(CheckLevel.Warning, key, message));
+        var production = !string.Equals(environment, "Development", StringComparison.OrdinalIgnoreCase);
+
+        var connection = c.GetConnectionString("SafePermit");
+        if (string.IsNullOrWhiteSpace(connection)) Error("ConnectionStrings:SafePermit", "No database connection string. The site would answer 503 for every API call.");
+        else if (!Sql.IsMatch(connection)) Error("ConnectionStrings:SafePermit", "Does not look like a SQL Server connection string.");
+        else if (production)
+        {
+            if (Regex.IsMatch(connection, "(?i)trustservercertificate=true")) Warn("ConnectionStrings:SafePermit", "TrustServerCertificate=True skips certificate validation; use a certificate the host trusts.");
+            if (!Regex.IsMatch(connection, "(?i)encrypt=(true|strict|mandatory)") && !connection.Contains("localhost", StringComparison.OrdinalIgnoreCase)) Warn("ConnectionStrings:SafePermit", "Add Encrypt=True so database traffic is encrypted.");
+            if (Regex.IsMatch(connection, "(?i)(user id|uid)=sa(;|$)")) Error("ConnectionStrings:SafePermit", "Do not connect as the sa account; use a least-privilege login.");
+        }
+
+        if (production)
+        {
+            var baseUrl = c["PublicBaseUrl"];
+            if (string.IsNullOrWhiteSpace(baseUrl)) Error("PublicBaseUrl", "Required: QR links and payment return links are built from it.");
+            else if (!Uri.TryCreate(baseUrl, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps || !string.IsNullOrEmpty(uri.PathAndQuery.Trim('/'))) Error("PublicBaseUrl", "Must be an absolute https:// origin with no path (for example https://permits.example.com).");
+
+            var hosts = c["AllowedHosts"];
+            if (string.IsNullOrWhiteSpace(hosts) || hosts.Split(';').Any(h => h.Trim() == "*")) Error("AllowedHosts", "Must list the real host names (semicolon separated), not *.");
+
+            if (string.Equals(c["Auth:Mode"], "local", StringComparison.OrdinalIgnoreCase)) Error("Auth:Mode", "The browser-local mode is for the legacy test harness only and must not run in production.");
+            if (c.GetValue("Security:CspReportOnly", false)) Warn("Security:CspReportOnly", "The Content Security Policy is only reporting. Turn it off before production.");
+        }
+
+        var qr = c["Qr:SigningKey"];
+        if (string.IsNullOrEmpty(qr)) Warn("Qr:SigningKey", "Not set: permit QR codes and their verification are switched off.");
+        else if (qr.Length < 32) Error("Qr:SigningKey", "Must be at least 32 characters (use a random value, for example `openssl rand -base64 48`).");
+
+        var stripeKey = c["Payments:Stripe:SecretKey"]; var stripeHook = c["Payments:Stripe:WebhookSecret"];
+        if (string.IsNullOrEmpty(stripeKey) != string.IsNullOrEmpty(stripeHook)) Error("Payments:Stripe", "SecretKey and WebhookSecret must be set together, or both left empty to keep online payment off.");
+        if (!string.IsNullOrEmpty(stripeKey))
+        {
+            if (stripeKey.StartsWith("sk_live_", StringComparison.Ordinal) && !c.GetValue("Payments:AllowLiveKeys", false))
+                Error("Payments:Stripe:SecretKey", "A live Stripe key is configured but Payments:AllowLiveKeys is not true. Live payments must be switched on deliberately.");
+            if (!stripeKey.StartsWith("sk_", StringComparison.Ordinal) && !stripeKey.StartsWith("rk_", StringComparison.Ordinal)) Warn("Payments:Stripe:SecretKey", "Does not look like a Stripe secret or restricted key.");
+            if (!string.IsNullOrEmpty(stripeHook) && !stripeHook.StartsWith("whsec_", StringComparison.Ordinal)) Warn("Payments:Stripe:WebhookSecret", "Stripe webhook secrets start with whsec_.");
+        }
+        else Warn("Payments:Stripe", "Not configured: online payment is switched off (bank-transfer records still work).");
+
+        var zoom = new[] { "Zoom:AccountId", "Zoom:ClientId", "Zoom:ClientSecret" }.Select(k => string.IsNullOrEmpty(c[k])).ToArray();
+        if (zoom.Any(x => x) && zoom.Any(x => !x)) Error("Zoom", "AccountId, ClientId and ClientSecret must all be set, or all left empty to keep video meetings off.");
+        else if (zoom.All(x => x)) Warn("Zoom", "Not configured: video meetings are switched off.");
+
+        if (string.IsNullOrWhiteSpace(c["Security:TrustedProxies"]) && string.IsNullOrWhiteSpace(c["Security:TrustedNetworks"]) && production)
+            Warn("Security:TrustedProxies", "No trusted proxy is set. If a reverse proxy terminates HTTPS, set it (or TrustedNetworks) so client addresses and the https scheme are seen correctly.");
+        return issues;
+    }
+}
