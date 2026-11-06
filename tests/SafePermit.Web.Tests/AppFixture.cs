@@ -33,6 +33,7 @@ public class AppFixture : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("ConnectionStrings:SafePermit", _connection);
         builder.UseSetting("Auth:LoginRateLimitPerMinute", "100000");
         builder.UseSetting("Auth:Mode", "server");
+        builder.UseSetting("Permits:ExpiryCheckSeconds", "1"); // the background expiry job runs within a second so its effect can be observed
     }
 
     public async Task InitializeAsync()

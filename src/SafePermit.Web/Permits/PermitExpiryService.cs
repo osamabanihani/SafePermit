@@ -2,13 +2,13 @@ using SafePermit.Data;
 
 namespace SafePermit.Web.Permits;
 
-/// <summary>Once a minute, turns Approved, Active and Stopped permits whose scheduled end has passed into Expired (audited as a system action).</summary>
+/// <summary>Every minute (Permits:ExpiryCheckSeconds), turns Approved, Active and Stopped permits whose scheduled end has passed into Expired (audited as a system action).</summary>
 public sealed class PermitExpiryService(IServiceScopeFactory scopes, IConfiguration configuration, ILogger<PermitExpiryService> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stopping)
     {
         if (string.IsNullOrWhiteSpace(configuration.GetConnectionString("SafePermit"))) return;
-        using var timer = new PeriodicTimer(TimeSpan.FromMinutes(1));
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(Math.Max(1, configuration.GetValue("Permits:ExpiryCheckSeconds", 60))));
         do
         {
             try

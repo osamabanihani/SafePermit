@@ -10,7 +10,7 @@ namespace SafePermit.Web.Permits;
 public sealed record HazardRecord(string Source, string Hazard, string Controls, int InitialLikelihood, int InitialSeverity, int InitialScore, string InitialLevel,
     int ResidualLikelihood, int ResidualSeverity, int ResidualScore, string ResidualLevel);
 public sealed record ChecklistAnswer(string Item, string Prompt, bool Required, string? Answer, string? Comment);
-public sealed record ApprovalRecord(int Cycle, int Step, string Name, string Decision, string? DecidedBy, DateTime? DecidedAt, string? Comments);
+public sealed record ApprovalRecord(int Cycle, int Step, string Name, string Decision, string? DecidedBy, DateTime? DecidedAt, string? Comments, string? DecidedById);
 public sealed record PermitView(string Id, string PermitNumber, string Status, int Revision, int Version, int ReviewCycle, string Title, string Description, string? TaskId,
     string PermitTypeId, string PermitTypeName, string SiteId, string SiteName, string AreaId, string AreaName, DateTime PlannedStartAt, DateTime PlannedEndAt,
     string RequestedById, string RequestedByName, string? SupervisorId, string? SupervisorName,

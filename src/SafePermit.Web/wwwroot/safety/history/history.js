@@ -231,21 +231,30 @@
   }
 
   function addStoredHistoryRecords() {
-    const stored = localStorage.getItem("safePermitSafetyDecisionHistory");
-
-    if (!stored) {
-      return;
-    }
-
     let history = [];
 
     try {
-      const parsed = JSON.parse(stored);
-
-      if (Array.isArray(parsed)) {
-        history = parsed;
-      }
+      const parsed = JSON.parse(localStorage.getItem("safePermitSafetyDecisionHistory") || "[]");
+      if (Array.isArray(parsed)) history = parsed;
     } catch (error) {
+      history = [];
+    }
+
+    // A signed-in Safety Officer also sees the decisions the server holds for their account (current and archived review cycles),
+    // not only those recorded by this browser.
+    const actor = window.SafePermitAccounts && window.SafePermitAccounts.sessionAccount();
+    if (actor && window.SafePermitData && typeof window.SafePermitData.readKnownPermits === "function") {
+      window.SafePermitData.readKnownPermits().forEach(function (permit) {
+        [permit].concat(permit.workflowHistory || []).forEach(function (cycle) {
+          const record = cycle && cycle.safetyDecision;
+          if (!record || record.reviewerAccountId !== String(actor.id) || record.reviewerAccountCreatedAt !== String(actor.createdAt || "legacy")) return;
+          if (history.some(function (item) { return item && item.permitId === record.permitId && item.reviewedAt === record.reviewedAt; })) return;
+          history.push({ permitId: record.permitId, decision: record.decision, comment: record.comment, reviewedAt: record.reviewedAt, newStatus: record.newStatus });
+        });
+      });
+    }
+
+    if (!history.length) {
       return;
     }
 

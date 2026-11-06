@@ -499,7 +499,7 @@
       for (const a of view.approvals) {
         if (a.decision === 'PENDING') continue;
         const decision = {decision:a.decision === 'APPROVED' ? 'approve' : a.decision === 'RETURNED' ? 'return' : 'reject', permitId:id, role:ROLE[a.step], previousStatus:PREVIOUS[a.step],
-          newStatus:a.decision === 'APPROVED' ? NEXT[a.step] : a.decision === 'RETURNED' ? 'Returned for Correction' : 'Rejected', reviewer:a.decidedBy || '', comment:a.comments || (a.decision === 'APPROVED' ? 'Approved.' : ''),
+          newStatus:a.decision === 'APPROVED' ? NEXT[a.step] : a.decision === 'RETURNED' ? 'Returned for Correction' : 'Rejected', reviewer:a.decidedBy || '', reviewerAccountId:a.decidedById ? String(a.decidedById) : '', reviewerAccountCreatedAt:'server', comment:a.comments || (a.decision === 'APPROVED' ? 'Approved.' : ''),
           reviewedAt:new Date(utc(a.decidedAt)).toISOString()};
         if (a.cycle === view.reviewCycle) record[FIELD[a.step]] = decision;
         else {

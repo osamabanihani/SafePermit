@@ -55,6 +55,10 @@ public sealed class PermitConfiguration(SafePermitDbContext db)
         new("toolbox", "Toolbox talk will be completed before work", true),
     ];
 
+    // The first permits of a company create its default configuration. Parallel first requests must not create it twice, so creation is serialized
+    // in this process and, for another instance, the unique indexes make the loser re-read what the winner wrote.
+    private static readonly SemaphoreSlim Gate = new(1, 1);
+
     public sealed record Ready(RiskMatrix Matrix, IReadOnlyList<RiskMatrixBand> Bands, ChecklistTemplate Template, IReadOnlyList<ChecklistTemplateItem> Items);
 
     /// <summary>The company's default 5x5 matrix (created with its four bands on first use).</summary>
@@ -62,15 +66,45 @@ public sealed class PermitConfiguration(SafePermitDbContext db)
     {
         var matrix = await db.RiskMatrices.FirstOrDefaultAsync(m => m.OrganizationId == organizationId && m.IsDefault, cancel);
         if (matrix is not null) return matrix;
+        await Gate.WaitAsync(cancel);
+        try { return await CreateMatrixAsync(organizationId, cancel); }
+        finally { Gate.Release(); }
+    }
+
+    private async Task<RiskMatrix> CreateMatrixAsync(string organizationId, CancellationToken cancel)
+    {
+        var matrix = await db.RiskMatrices.FirstOrDefaultAsync(m => m.OrganizationId == organizationId && m.IsDefault, cancel);
+        if (matrix is not null) return matrix;
         matrix = new RiskMatrix { OrganizationId = organizationId, Name = "Default 5x5", IsDefault = true, LikelihoodLevels = 5, SeverityLevels = 5, MaxAcceptableResidual = 9 };
         db.RiskMatrices.Add(matrix);
         foreach (var (level, min, max) in new[] { ("LOW", 1, 4), ("MEDIUM", 5, 9), ("HIGH", 10, 16), ("CRITICAL", 17, 25) })
             db.RiskMatrixBands.Add(new RiskMatrixBand { MatrixId = matrix.Id, Level = level, MinScore = min, MaxScore = max });
-        await db.SaveChangesAsync(cancel);
+        try { await db.SaveChangesAsync(cancel); }
+        catch (DbUpdateException)
+        {
+            db.ChangeTracker.Clear(); // another instance created it first
+            return await db.RiskMatrices.FirstAsync(m => m.OrganizationId == organizationId && m.IsDefault, cancel);
+        }
         return matrix;
     }
 
     public async Task<Ready> EnsureAsync(string organizationId, string permitTypeId, CancellationToken cancel = default)
+    {
+        await Gate.WaitAsync(cancel);
+        try
+        {
+            try { return await EnsureCoreAsync(organizationId, permitTypeId, cancel); }
+            catch (DbUpdateException)
+            {
+                // Another instance created the same rows first (unique indexes): start again from what it wrote.
+                db.ChangeTracker.Clear();
+                return await EnsureCoreAsync(organizationId, permitTypeId, cancel);
+            }
+        }
+        finally { Gate.Release(); }
+    }
+
+    private async Task<Ready> EnsureCoreAsync(string organizationId, string permitTypeId, CancellationToken cancel)
     {
         var matrix = await db.RiskMatrices.FirstOrDefaultAsync(m => m.OrganizationId == organizationId && m.IsDefault, cancel);
         if (matrix is null)

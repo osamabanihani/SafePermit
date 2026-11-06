@@ -14,7 +14,7 @@ function executable() {
     '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome']
     .find(file => file && fs.existsSync(file));
 }
-async function launch(root) {
+async function launch(root, options = {}) {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'safepermit-a11y-'));
   const mime = {'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css',
     '.json':'application/json','.svg':'image/svg+xml','.woff2':'font/woff2','.webp':'image/webp'};
@@ -35,7 +35,8 @@ async function launch(root) {
     } catch { res.writeHead(404); res.end('Not found'); }
   });
   await new Promise(resolve => server.listen(0,'127.0.0.1',resolve));
-  const origin = `http://127.0.0.1:${server.address().port}`;
+  // Server-mode tests pass the origin of the real ASP.NET host; the static server is then unused.
+  const origin = options.origin || `http://127.0.0.1:${server.address().port}`;
   const child = spawn(executable(), ['--headless=new','--remote-debugging-port=0',`--user-data-dir=${profile}`,
     '--no-first-run','--no-default-browser-check','--disable-background-networking','--disable-gpu',
     '--no-sandbox','about:blank'], {stdio:['ignore','ignore','pipe'],windowsHide:true});

@@ -36,6 +36,9 @@ public sealed record CancelPermitRequest([StringLength(1000)] string? Reason, in
 [Authorize(Policy = Policies.AnyRole)]
 public sealed class PermitsController(SafePermitDbContext db, AccessContext access, AuditWriter audit, PermitService service, PermitConfiguration configuration, SafetyService safety) : ControllerBase
 {
+    // Creating a permit checks "one live permit per worker per task" and then inserts; parallel requests must not both pass the check.
+    private static readonly SemaphoreSlim CreateGate = new(1, 1);
+
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private static readonly string[] Editable = [PermitStatus.Draft, PermitStatus.Returned];
 
@@ -91,6 +94,9 @@ public sealed class PermitsController(SafePermitDbContext db, AccessContext acce
         var type = await db.PermitTypes.AsNoTracking().SingleOrDefaultAsync(t => t.Id == task.PermitTypeId && t.OrganizationId == task.OrganizationId && t.IsActive, cancel);
         if (type is null) return Bad("PERMIT_TYPE_UNAVAILABLE", "This work type is turned off.");
         var me = UserId;
+        await CreateGate.WaitAsync(cancel);
+        try
+        {
         var live = await db.Permits.AsNoTracking().Where(p => p.TaskId == task.Id && p.RequestedById == me && !PermitStatus.Finished.Contains(p.Status)).Select(p => p.Id).FirstOrDefaultAsync(cancel);
         if (live is not null) return Conflict(new ErrorResponse("PERMIT_EXISTS", "You already have a permit for this task."));
 
@@ -113,6 +119,8 @@ public sealed class PermitsController(SafePermitDbContext db, AccessContext acce
             return null;
         }, cancel);
         return Created($"/api/permits/{permit.Id}", await ViewAsync(permit, cancel));
+        }
+        finally { CreateGate.Release(); }
     }
 
     [HttpPut("{id}/details")]
@@ -575,7 +583,7 @@ public sealed class PermitsController(SafePermitDbContext db, AccessContext acce
                                select new ChecklistAnswer(i.Code, i.Prompt, i.IsRequired, r == null ? null : r.YesNoNa, r == null ? null : r.Notes)).ToListAsync(cancel);
         var approvals = await (from a in db.PermitApprovals.AsNoTracking() where a.PermitId == p.Id orderby a.ReviewCycle, a.StepOrder
                                join u in db.Users on a.DecidedById equals u.Id into who from u in who.DefaultIfEmpty()
-                               select new ApprovalRecord(a.ReviewCycle, a.StepOrder, a.StepName, a.Decision, u == null ? null : u.FullName, a.DecidedAt, a.Comments)).ToListAsync(cancel);
+                               select new ApprovalRecord(a.ReviewCycle, a.StepOrder, a.StepName, a.Decision, u == null ? null : u.FullName, a.DecidedAt, a.Comments, a.DecidedById)).ToListAsync(cancel);
         var confirmed = await service.ChecklistCompleteAsync(p.Id, cancel);
         string? previousBeforeStop = null, caseId = null; ResumeInfo? resume = null;
         if (p.Status == PermitStatus.Stopped)

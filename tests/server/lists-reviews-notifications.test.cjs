@@ -1,0 +1,181 @@
+/* Phase 6: the list, review-dialog, notification, QR and verification behaviours that the old sample-data tests covered, now against records that the
+   real server holds (real host, throwaway SQL Server database, real browser). Requires dotnet, SQL Server and Chrome/Edge.
+   Run: Configuration=Release node --test tests/server/lists-reviews-notifications.test.cjs */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { startHost } = require('./harness.cjs');
+
+test('server-mode lists, review dialogs, notifications and references', { timeout: 900000 }, async t => {
+  const host = await startHost({ port: 5311 });
+  const world = await host.company();
+  const b = await host.browser();
+  const { people, sessions } = world;
+  try {
+    // Records in every stage, each in its own work area so that no two live permits overlap in one place.
+    const A = world.areas;
+    const pendingSupervisor = (await host.permitAt(world, 'PENDING_SUPERVISOR_REVIEW', { title: 'Replace valve', area: A[0] })).permit;
+    const pendingSafety = (await host.permitAt(world, 'PENDING_SAFETY_REVIEW', { title: 'Inspect tank flange', area: A[1] })).permit;
+    const pendingAdmin = (await host.permitAt(world, 'PENDING_ADMIN_APPROVAL', { title: 'Clean boiler tubes', area: A[2] })).permit;
+    const approved = (await host.permitAt(world, 'APPROVED', { title: 'Service compressor', area: A[3] })).permit;
+    const active = (await host.permitAt(world, 'ACTIVE', { title: 'Weld pump bracket', area: A[4] })).permit;
+    const number = p => p.permitNumber;
+    const status = async id => (await sessions.admin.get('/api/permits/' + id)).status;
+
+    await t.test('the lists restore search and filter state from the address and can be cleared (server records)', async () => {
+      const lists = [
+        ['safety', ['safety/review-queue/', 'queueSearch'], ['safety/history/', 'historySearch']],
+        ['admin', ['admin/pending-permits/', 'permitSearch']],
+        ['supervisor', ['supervisor/history/', 'historySearch'], ['supervisor/active-supervision/', 'activeSearch']],
+      ];
+      for (const [role, ...routes] of lists) {
+        await b.signIn(people[role]);
+        for (const [route, searchId] of routes) {
+          await b.goto('/' + route + '?q=phase-six-no-match&risk=high');
+          await b.until(() => !!document.querySelector('.sp-list-feedback'), route + ' list feedback');
+          await b.until(() => ['filtered', 'empty', 'ready'].includes(document.querySelector('.sp-list-feedback').dataset.state), route + ' settled');
+          assert.equal(await b.eval(id => document.getElementById(id).value, searchId), 'phase-six-no-match', route);
+          if (await b.eval(() => !!document.getElementById('riskFilter'))) assert.equal(await b.eval(() => document.getElementById('riskFilter').value), 'high', route);
+          assert.equal(await b.eval(() => document.querySelector('.sp-list-feedback').dataset.state), 'filtered', route + ' has rows, none match the filter');
+          await b.eval(() => document.querySelector('.sp-list-feedback button').click());
+          await b.until(id => document.getElementById(id).value === '', route + ' cleared', searchId);
+        }
+        if (role === 'safety') {
+          // The risk overview lists only High or Critical residual risk, which the server never lets through to approval: it is honestly empty.
+          await b.goto('/safety/risk-overview/?q=phase-six-no-match&risk=high');
+          await b.until(() => !!document.querySelector('.sp-list-feedback'), 'risk overview feedback');
+          assert.equal(await b.eval(() => document.getElementById('riskSearch').value), 'phase-six-no-match');
+          assert.equal(await b.eval(() => document.querySelector('.sp-list-feedback').dataset.state), 'empty');
+        }
+        await b.signOut();
+      }
+      await b.signIn(people.supervisor);
+      await b.goto('/supervisor/history/?status=returned&q=QA');
+      assert.equal(await b.eval(() => document.getElementById('decisionFilter').value), 'return');
+      await b.signOut();
+      await b.signIn(people.worker);
+      await b.goto('/worker/permits/?status=draft&q=1022');
+      assert.equal(await b.eval(() => document.querySelector('.sp-session-link[aria-current=page]').dataset.spNavId), 'drafts');
+      assert.deepEqual(b.errors, []);
+      await b.signOut();
+    });
+
+    await t.test('the admin approved filter restores from the address and an approved permit with complete evidence can be activated', async () => {
+      await b.signIn(people.admin);
+      await b.goto('/admin/active-permits/?status=approved&q=' + number(approved).toLowerCase());
+      await b.until(() => !!document.querySelector('[data-action=activate]'), 'approved permit card');
+      assert.equal(await b.eval(() => document.querySelector('#statusFilter').value), 'Approved');
+      assert.equal(await b.eval(() => document.querySelector('#permitSearch').getAttribute('aria-label')), 'Search permits');
+      const activate = await b.eval(() => { const button = document.querySelector('[data-action=activate]'); return button && { disabled: button.disabled, id: button.dataset.id }; });
+      assert.deepEqual(activate, { disabled: false, id: number(approved) }, 'the approved permit is ready; nothing is activated by opening the page');
+      assert.equal(await status(approved.id), 'APPROVED');
+      await b.eval(() => document.querySelector('.sp-list-feedback button')?.click());
+      await b.signOut();
+    });
+
+    await t.test('queue failure hides stale rows and can be retried without changing approvals', async () => {
+      await b.signIn(people.supervisor);
+      await b.goto('/supervisor/review-queue/');
+      await b.until(() => document.querySelector('.sp-list-feedback')?.dataset.state === 'ready', 'queue ready');
+      await b.eval(() => { window.originalData = SafePermitData; window.SafePermitData = { ...SafePermitData, repository: { ...SafePermitData.repository, listForReview: () => Promise.reject(Error('Unavailable QA repository')) } }; window.dispatchEvent(new CustomEvent('safepermit:permits-updated')); });
+      await b.until(() => document.querySelector('.sp-list-feedback').dataset.state === 'error', 'queue error state');
+      await b.eval(() => { window.SafePermitData = window.originalData; document.querySelector('.sp-list-feedback button:last-child').click(); });
+      await b.until(() => document.querySelector('.sp-list-feedback').dataset.state === 'ready', 'queue recovered');
+      assert.equal(await status(pendingSupervisor.id), 'PENDING_SUPERVISOR_REVIEW');
+      await b.signOut();
+    });
+
+    // One permit per reviewer role for the completion dialog (each decision is real and moves that permit one stage).
+    const stages = [['supervisor', 'PENDING_SUPERVISOR_REVIEW', 'reviewComment', 'PENDING_SAFETY_REVIEW', A[5]], ['safety', 'PENDING_SAFETY_REVIEW', 'safetyComment', 'PENDING_ADMIN_APPROVAL', A[6]], ['admin', 'PENDING_ADMIN_APPROVAL', 'adminComment', 'APPROVED', A[7]]];
+    for (const [role, from, commentId, next, area] of stages) {
+      await t.test(`the ${role} decision dialog traps focus, closes safely with Escape and records exactly one decision`, async () => {
+        const { permit } = await host.permitAt(world, from, { title: 'Review dialog ' + role, area });
+        await b.signIn(people[role]);
+        await b.goto(`/${role}/review-permit/?id=${number(permit)}`);
+        await b.until(() => !!document.querySelector('input[type=radio][value=approve]'), 'review form');
+        await b.eval(id => {
+          document.querySelector('input[type=radio][value=approve]').click();
+          document.getElementById(id).value = 'Controls and evidence reviewed for this permit.';
+          document.querySelectorAll('input[type=checkbox]').forEach(e => { e.checked = true; });
+          document.getElementById('submitDecisionButton').focus();
+          document.getElementById('submitDecisionButton').click();
+        }, commentId);
+        await b.until(() => !!document.querySelector('#decisionModal [role=dialog]') && !document.getElementById('decisionModal').hidden, 'completion dialog');
+        await b.delay(300);
+        assert.equal(await b.eval(() => !!document.activeElement.closest('#decisionModal [role=dialog]')), true, 'focus moves into the dialog');
+        assert.equal(await b.eval(() => document.querySelector('main').inert), true, 'the page behind is inert');
+        for (let i = 0; i < 8; i++) await b.key('Tab', i % 2 === 1);
+        assert.equal(await b.eval(() => !!document.activeElement.closest('#decisionModal')), true, 'Tab stays inside the dialog');
+        const before = await sessions.admin.get('/api/permits/' + permit.id);
+        assert.equal(before.status, next, 'the server recorded the decision');
+        await b.key('Escape');
+        assert.equal(await b.eval(() => document.getElementById('decisionModal').hidden), true);
+        assert.equal(await b.eval(() => document.querySelector('main').inert), false);
+        assert.equal(await b.eval(() => !!document.activeElement.closest('#decisionModal')), false);
+        await b.delay(900);
+        assert.equal(await b.eval(() => document.getElementById('decisionModal').hidden), true, 'the dialog does not reopen');
+        const after = await sessions.admin.get('/api/permits/' + permit.id);
+        assert.equal(after.version, before.version, 'no second decision was written');
+        assert.equal(after.approvals.filter(a => a.cycle === after.reviewCycle && a.decision === 'APPROVED').length, before.approvals.filter(a => a.cycle === before.reviewCycle && a.decision === 'APPROVED').length);
+        await b.signOut();
+      });
+    }
+
+    await t.test('admin notifications follow the server records; marking one read is by keyboard, keeps focus and a failed save is reported', async () => {
+      await b.signIn(people.admin);
+      await b.goto('/admin/notifications/');
+      await b.until(() => document.querySelectorAll('[data-notification-read]').length >= 2, 'unread notifications from the server records');
+      await b.eval(() => { const filter = document.getElementById('notificationFilter'); filter.value = 'unread'; filter.dispatchEvent(new Event('change')); document.querySelector('[data-notification-read]').focus(); });
+      const unreadBefore = await b.eval(() => document.querySelectorAll('.is-unread').length);
+      await b.command('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', text: '\r', windowsVirtualKeyCode: 13 });
+      await b.command('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+      await b.delay(200);
+      assert.equal(await b.eval(() => JSON.parse(SafePermitAccountData.storage.getItem('safePermitAdminNotifications')).some(n => n.read === true)), true, 'the read mark is saved');
+      assert.equal(await b.eval(() => !!document.activeElement.closest('[data-id]') || document.activeElement.id === 'notificationFilter'), true, 'focus stays in the list');
+      const unreadAfter = await b.eval(() => document.querySelectorAll('.is-unread').length);
+      assert.equal(unreadAfter, unreadBefore - 1);
+      await b.eval(() => { Storage.prototype.setItem = function () { throw Error('Quota'); }; document.querySelector('[data-notification-read]').click(); });
+      assert.match(await b.eval(() => document.getElementById('notificationFeedback').textContent), /not.*saved|could not|failed/i);
+      assert.equal(await b.eval(() => document.querySelectorAll('.is-unread').length), unreadAfter, 'a failed save leaves the notifications unchanged');
+      await b.signOut();
+    });
+
+    await t.test('a permit reference stays explicitly unverified: dialog without an invented image, and the reference page for known and unknown permits', async () => {
+      await b.signIn(people.worker);
+      await b.goto('/worker/permits/?q=' + number(active).toLowerCase());
+      await b.until(() => !!document.querySelector('#permitTableBody tr:not(.is-hidden) .sp-qr-entry'), 'QR entry on the worker list');
+      await b.eval(() => document.querySelector('#permitTableBody tr:not(.is-hidden) .sp-qr-entry').click());
+      await b.until(() => !!document.querySelector('.sp-qr-panel'), 'QR dialog');
+      assert.equal(await b.eval(() => document.querySelector('.sp-qr-panel bdi').textContent), number(active));
+      assert.equal(await b.eval(() => document.querySelector('.sp-qr-panel img')), null, 'no QR image is invented');
+      assert.match(await b.eval(() => document.querySelector('.sp-qr-panel').textContent), /No QR image is available yet/);
+      assert.match(await b.eval(() => document.querySelector('.sp-qr-warning').textContent), /UNVERIFIED/);
+      await b.key('Escape');
+      await b.goto('/permit-verify/?id=' + number(active));
+      assert.match(await b.eval(() => document.body.innerText), /UNVERIFIED/);
+      assert.match(await b.eval(() => document.body.innerText), /Active/);
+      await b.goto('/permit-verify/?id=PTW-NOT-RECORDED');
+      assert.match(await b.eval(() => document.body.innerText), /No permit record is available/);
+      await b.goto('/worker/dashboard/');
+      await b.signOut();
+    });
+
+    await t.test('the task-driven wizard locks the scope the supervisor set and keeps the worker draft on this browser only', async () => {
+      const task = await host.task(world, { title: 'Wizard task', area: A[8] });
+      await b.signIn(people.worker);
+      await b.goto('/worker/create-permit/basic-info/?task=' + task.id);
+      await b.until(() => document.getElementById('workTitle').value === 'Wizard task', 'prefilled from the task');
+      for (const id of ['permitType', 'workTitle', 'site', 'area', 'startDate', 'startTime', 'endDate', 'endTime', 'supervisor', 'workerCount'])
+        assert.equal(await b.eval(i => document.getElementById(i).disabled, id), true, id + ' is set by the supervisor assignment');
+      assert.equal(await b.eval(() => document.getElementById('description').readOnly), true);
+      assert.equal(await b.eval(() => document.getElementById('site').value), 'North Plant');
+      await b.eval(() => document.getElementById('saveDraftButton').click());
+      await b.until(() => document.getElementById('draftState').dataset.state === 'saved', 'draft saved');
+      assert.equal(await b.eval(() => Object.keys(localStorage).some(k => /^safePermitSubmittedPermits?$/.test(k))), false, 'no permit is kept in the browser');
+      assert.equal((await sessions.worker.get('/api/permits')).some(p => p.taskId === task.id), false, 'a draft in the browser creates nothing on the server');
+      await b.signOut();
+    });
+  } finally {
+    await b.close();
+    console.log('dropped ' + host.database + ': ' + await host.stop());
+  }
+});

@@ -10,7 +10,7 @@ using SafePermit.Web.Permits;
 namespace SafePermit.Web.Tests;
 
 [Collection("app")]
-public sealed class PermitsApiTests(AppFixture app)
+public sealed partial class PermitsApiTests(AppFixture app)
 {
     private static string Email(string tag) => $"{tag}-{Guid.NewGuid().ToString("N")[..8]}@example.test";
     private static async Task<JsonElement> Json(HttpResponseMessage response) => await response.Content.ReadFromJsonAsync<JsonElement>();
