@@ -29,3 +29,7 @@ Candidates ready first (small, self-contained): the owner/commercial local previ
 
 ## 4. Dependencies to document before any removal
 `data-adapter.js` (storage shims for permit keys) ← used by 30+ pages; `work-assignments.js` / `safety-suite-store.js` / `account-onboarding.js` (server adapters sit in the same files as the local code); `session-sidebar.js` and `shared.js` (read `safePermitCurrentRole`, `safePermitAccountSession:v1` for the sidebar identity); wizard pages (`worker/create-permit/*`, `permit-draft.js`) keep drafts in local storage by design until a server draft API exists.
+
+## Phase 13 status
+
+Owner/commercial browser-local preview removed and its two legacy tests retired; worker/admin/safety batches migrated to `tests/server/ui-*.test.cjs`. Per-file status and the remaining work: `docs/legacy/TRACEABILITY.md`.

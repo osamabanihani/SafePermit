@@ -58,6 +58,7 @@ for (const r of refs) for (const k of r.keys) if (k.kind === 'business') { (busi
 const RULES = [
   ['L', /^(first-login-onboarding|account-permits|safety-account-data|account-identity|signin-gate-correction)/, 'local accounts, verifiers or per-account storage namespaces'],
   ['S', /^(permit-workflow|v13_1-permit-status|v12_5|v12_7|v12_8|v12_8_1|simops|risk-register-validation|safety-suite|safety-workflow|v10-contract|workflow-sync|expiry|v12_9_3|v12_9_6|closure-activation|task-hazards|work-assignment|supervisor-assignments|completion-report|contact-|admin-settings|login-gate|first-login-browser|account-email|platform-owner-cycle|commercial-pages|scope-reuse|backend-handoff)/, 'workflow rules now enforced and tested on the server'],
+  ['P', /^(platform-owner-(dashboard|readiness)|admin-audit-csv)/, 'inject their own fixtures or exercise pure functions: independent of browser-local business data (verified in phase 13)'],
   ['P', /^(about|animated|database-docs|home-|mobile-navigation|page-loader|phase4-design|public-roles|v13-architecture|v13_2|v13_3|v13_4|v13_5|v13_7_1|v13_9|no-demo|secure-context)/, 'public pages, design system or static documentation'],
 ];
 const categoryOf = file => { const name = file.replace('.test.cjs', ''); for (const [c, re, why] of RULES) if (re.test(name)) return { category: c, why }; return { category: 'U', why: 'shared UI behaviour tested only with browser-local data' }; };
