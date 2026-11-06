@@ -15,17 +15,9 @@
   };
 
   const siteLabels = {
-    "factory-a": "Factory A",
-    "plant-b": "Plant B",
-    "warehouse-1": "Warehouse 1",
-    "warehouse-2": "Warehouse 2",
-    "tank-farm": "Tank Farm"
   };
 
   const supervisorLabels = {
-    "sup-001": "Ahmad Khalil",
-    "sup-002": "Sarah Nasser",
-    "sup-003": "Yousef Hamdan"
   };
 
   const checklistLabels = {
@@ -239,69 +231,7 @@
     };
   }
 
-  const demoPermits = {
-    "PTW-1024": {
-      id: "PTW-1024",
-      basicInfo: { permitType: "electrical", workTitle: "Electrical Maintenance", description: "Electrical maintenance work in the Factory A maintenance room.", site: "factory-a", area: "maintenance-room", startDate: "2026-10-05", startTime: "09:40", endDate: "2026-10-05", endTime: "13:30", supervisor: "sup-001", workerCount: 3 },
-      riskAssessment: { hazards: [
-        { hazard: "Unexpected energization", initialScore: 15, residualScore: 6, controls: "Apply LOTO, verify zero energy, use insulated tools, and restrict access." },
-        { hazard: "Arc flash exposure", initialScore: 12, residualScore: 6, controls: "Use suitable PPE and maintain approach boundaries." }
-      ]},
-      safetyChecklist: { answers: [
-        { item: "ppe", answer: "yes" }, { item: "isolation", answer: "yes" }, { item: "loto", answer: "yes" }, { item: "barricade", answer: "yes" }, { item: "tools", answer: "yes" }, { item: "access", answer: "yes" }, { item: "emergency", answer: "yes" }, { item: "toolbox", answer: "yes" }
-      ]},
-      status: "Pending Safety Review",
-      submittedAt: "2026-10-05T09:40:00"
-    },
-    "PTW-1019": {
-      id: "PTW-1019",
-      basicInfo: { permitType: "hot-work", workTitle: "Hot Work - Pipe Repair", description: "Controlled hot-work pipe repair in Plant B utility area.", site: "plant-b", area: "utility-area", startDate: "2026-10-03", startTime: "11:25", endDate: "2026-10-03", endTime: "15:30", supervisor: "sup-001", workerCount: 4 },
-      riskAssessment: { hazards: [
-        { hazard: "Fire and ignition", initialScore: 12, residualScore: 6, controls: "Remove combustibles, provide fire watch, extinguishers, and gas testing." }
-      ]},
-      safetyChecklist: { answers: [
-        { item: "ppe", answer: "yes" }, { item: "barricade", answer: "yes" }, { item: "tools", answer: "yes" }, { item: "access", answer: "yes" }, { item: "emergency", answer: "yes" }, { item: "toolbox", answer: "yes" }
-      ]},
-      status: "Approved",
-      submittedAt: "2026-10-03T11:25:00"
-    },
-    "PTW-1016": {
-      id: "PTW-1016",
-      basicInfo: { permitType: "height", workTitle: "Work at Height", description: "Roof-access work at Warehouse 2.", site: "warehouse-2", area: "roof-access", startDate: "2026-10-02", startTime: "14:15", endDate: "2026-10-02", endTime: "18:00", supervisor: "sup-001", workerCount: 3 },
-      riskAssessment: { hazards: [
-        { hazard: "Fall from height", initialScore: 15, residualScore: 10, controls: "Use full-body harnesses, approved anchor points, controlled access, and an exclusion zone." }
-      ]},
-      safetyChecklist: { answers: [
-        { item: "ppe", answer: "yes" }, { item: "barricade", answer: "yes" }, { item: "tools", answer: "yes" }, { item: "access", answer: "yes" }, { item: "emergency", answer: "yes" }, { item: "toolbox", answer: "yes" }
-      ]},
-      status: "Returned for Correction",
-      submittedAt: "2026-10-02T14:15:00"
-    },
-    "PTW-1013": {
-      id: "PTW-1013",
-      basicInfo: { permitType: "confined", workTitle: "Confined Space Entry", description: "Inspection work inside Tank 04 at Tank Farm.", site: "tank-farm", area: "tank-04", startDate: "2026-10-01", startTime: "08:30", endDate: "2026-10-01", endTime: "12:00", supervisor: "sup-001", workerCount: 3 },
-      riskAssessment: { hazards: [
-        { hazard: "Oxygen deficiency", initialScore: 20, residualScore: 8, controls: "Continuous gas testing, ventilation, standby attendant, and rescue plan." }
-      ]},
-      safetyChecklist: { answers: [
-        { item: "ppe", answer: "yes" }, { item: "isolation", answer: "yes" }, { item: "loto", answer: "yes" }, { item: "barricade", answer: "yes" }, { item: "access", answer: "yes" }, { item: "emergency", answer: "yes" }, { item: "toolbox", answer: "yes" }
-      ]},
-      status: "Pending Supervisor Review",
-      submittedAt: "2026-10-01T08:30:00"
-    },
-    "PTW-1009": {
-      id: "PTW-1009",
-      basicInfo: { permitType: "general", workTitle: "Routine Inspection", description: "Routine inspection on the Factory A production floor.", site: "factory-a", area: "production-floor", startDate: "2026-09-29", startTime: "10:05", endDate: "2026-09-29", endTime: "12:00", supervisor: "sup-001", workerCount: 2 },
-      riskAssessment: { hazards: [
-        { hazard: "Slips and trips", initialScore: 4, residualScore: 2, controls: "Maintain housekeeping and keep access routes clear." }
-      ]},
-      safetyChecklist: { answers: [
-        { item: "ppe", answer: "yes" }, { item: "tools", answer: "yes" }, { item: "access", answer: "yes" }, { item: "housekeeping", answer: "yes" }
-      ]},
-      status: "Approved",
-      submittedAt: "2026-09-29T10:05:00"
-    }
-  };
+  const demoPermits = {};
 
   function findSubmittedPermit(id) {
     let permits = [];

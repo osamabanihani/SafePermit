@@ -31,7 +31,7 @@ test('Worker sidebar keeps every destination once, prioritizes the cycle and pre
   assert.equal(await b.eval(()=>document.getElementById('workerSidebar').inert),false);
   assert.equal(await b.eval(()=>document.documentElement.scrollWidth>innerWidth+1),false);
   assert.equal(await b.eval(()=>document.querySelectorAll('.sp-worker-nav-section .sp-session-nav-heading').length),3);await shot('sidebar-mobile-ar');
-  await b.eval(()=>{sessionStorage.removeItem('safePermitAccountSession:v1');sessionStorage.setItem('safePermitDemoSession:v1','supervisor');});await b.goto('/supervisor/dashboard/');
+  await b.eval(()=>{sessionStorage.removeItem('safePermitAccountSession:v1');});await b.goto('/supervisor/dashboard/');
   assert.equal(await b.eval(()=>document.getElementById('supervisorSidebar').hasAttribute('data-sp-worker-nav')),false);
   assert.equal(await b.eval(()=>!!document.querySelector('.sp-session-priority [data-sp-nav-id=pending]')),true);
   assert.deepEqual(b.errors,[]);

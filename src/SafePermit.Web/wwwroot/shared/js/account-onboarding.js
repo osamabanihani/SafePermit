@@ -242,7 +242,6 @@
   function clearSession() {
     if (serverMode) return; // the session cookie belongs to the server; signing out calls /api/auth/logout
     root.sessionStorage.removeItem(SESSION);
-    root.sessionStorage.removeItem("safePermitDemoSession:v1");
   }
   function guardWorkspace(requestedRole) {
     if (serverMode) {

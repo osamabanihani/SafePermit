@@ -41,7 +41,6 @@ test('composite labels: hazard names, counters, user actions and verification st
  assert.match(t('Detected 2 potential conflict(s); 1 new review record(s). Manual HSE assessment required.'),/^تم رصد 2 تعارض محتمل؛ 1 سجل مراجعة جديد/);
  assert.equal(t('NOT AUTHORIZED — permit is Approved'),'غير مصرّح — حالة التصريح: '+ar.runtime['Approved']);
  assert.equal(t('Permit QR · PTW-1045'),ar.runtime['Permit QR']+' · PTW-1045');
- assert.equal(t('Plant A · Unit 3'),'المصنع A · الوحدة 3');
  assert.equal(t('0 permits shown'),ar.runtime['0 permits shown']);
 });
 

@@ -15,46 +15,12 @@
   };
 
   const siteLabels = {
-    "factory-a": "Factory A",
-    "plant-b": "Plant B",
-    "warehouse-1": "Warehouse 1",
-    "warehouse-2": "Warehouse 2",
-    "tank-farm": "Tank Farm"
   };
 
   const supervisorLabels = {
-    "sup-001": "Ahmad Khalil",
-    "sup-002": "Sarah Nasser",
-    "sup-003": "Yousef Hamdan"
   };
 
-  const demoPermits = {
-    "PTW-1024": {
-      id: "PTW-1024",
-      basicInfo: { permitType: "electrical", workTitle: "Electrical Maintenance", site: "factory-a", area: "maintenance-room", supervisor: "sup-001" },
-      riskAssessment: { hazards: [{ residualScore: 6 }] },
-      status: "Pending Safety Review",
-      submittedAt: "2026-10-05T09:40:00",
-      supervisorDecision: { reviewer: "Ahmad Khalil", decision: "approve", newStatus: "Pending Safety Review", reviewedAt: "2026-10-05T10:10:00" }
-    },
-    "PTW-1019": {
-      id: "PTW-1019",
-      basicInfo: { permitType: "hot-work", workTitle: "Hot Work - Pipe Repair", site: "plant-b", area: "utility-area", supervisor: "sup-001" },
-      riskAssessment: { hazards: [{ residualScore: 6 }] },
-      status: "Approved",
-      submittedAt: "2026-10-03T11:25:00",
-      supervisorDecision: { reviewer: "Ahmad Khalil", decision: "approve", newStatus: "Pending Safety Review", reviewedAt: "2026-10-03T11:50:00" },
-      safetyDecision: { reviewer: "Sarah Nasser", decision: "approve", newStatus: "Pending Admin Approval", reviewedAt: "2026-10-03T12:30:00" }
-    },
-    "PTW-1016": {
-      id: "PTW-1016",
-      basicInfo: { permitType: "height", workTitle: "Work at Height", site: "warehouse-2", area: "roof-access", supervisor: "sup-001" },
-      riskAssessment: { hazards: [{ residualScore: 10 }] },
-      status: "Returned for Correction",
-      submittedAt: "2026-10-02T14:15:00",
-      supervisorDecision: { reviewer: "Ahmad Khalil", decision: "return", comment: "Clarify the work-at-height controls before resubmission.", newStatus: "Returned for Correction", reviewedAt: "2026-10-02T14:45:00" }
-    }
-  };
+  const demoPermits = {};
 
   function openSidebar() {
     sidebar.classList.add("is-open");
@@ -756,7 +722,7 @@
         '<div><div class="tracking-history__top">' +
           '<strong>Permit submitted</strong>' +
           '<span>' + escapeHTML(submittedText) + '</span>' +
-        '</div><p>Omar Worker submitted the permit for Supervisor Review.</p></div>' +
+        '</div><p>The worker submitted the permit for Supervisor Review.</p></div>' +
       '</article>';
 
     function addItem(title, state, text, dotClass) {

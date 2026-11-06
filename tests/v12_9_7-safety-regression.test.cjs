@@ -154,7 +154,8 @@ test('a pending resume request prevents integrated clearance',async()=>{
  assert.match((await e.ctx.SafePermitWorkflow.getReview(p.id)).blockers.join(' '),/resumption/i);
 });
 test('QR differentiates expired Active and stored status',()=>{
- const display=qrView('?id=PTW-1039');assert.match(display.text,/Active/);
+ const expired=record('PTW-QA','Active');expired.basicInfo={...expired.basicInfo,endDate:'2020-01-01',endTime:'10:00'};
+ const display=qrView('?id=PTW-QA',[expired]);assert.match(display.text,/Active/);
  assert.match(display.text,/NOT AUTHORIZED — expired or unverifiable expiration/);
  assert.match(display.text,/UNVERIFIED/);
 });

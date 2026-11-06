@@ -18,7 +18,7 @@
       radioAlt:"A rugged orange and charcoal worksite radio, displayed as a product illustration.",radioCaption:"Clear communication. Safer work.",helpTitle:"Looking for a quick explanation?",helpWorkflow:"Follow the permit workflow",helpSafety:"Read the safety review guide",
       formTitle:"Write your message.",formIntro:"A little context helps: include your role, the page, or the permit stage.",name:"Name",email:"Work email",topic:"Topic",message:"Your message",
       namePlaceholder:"Your name",messagePlaceholder:"What would you like to make clearer?",messageHelp:"At least 10 characters. Please leave out passwords or sensitive worksite details.",
-      sending:"Adding to admin inbox…",save:"Send to admin",savedButton:"Added to inbox",required:"Name, email and message are required.",disclosure:"Prototype: messages appear in the admin inbox in this browser. Delivery between devices needs a backend.",
+      sending:"Adding to admin inbox…",save:"Send to admin",savedButton:"Added to inbox",required:"Name, email and message are required.",disclosure:"Your message is sent to the company administrators.",
       nameError:"Enter your name (up to 80 characters).",emailError:"Enter a valid email address (up to 100 characters).",topicError:"Choose one of the available topics.",messageError:"Write a message between 10 and 800 characters.",
       invalid:"Please check the highlighted fields. Your message has not been saved.",saved:"Added to the admin inbox in this browser. Cross-device delivery is not connected.",storageError:"Could not save on this device. Your message is still here. Check browser storage access and try again."
     },
@@ -28,7 +28,7 @@
       radioAlt:"جهاز اتصال ميداني متين بالبرتقالي واللون الفحمي، معروض كصورة توضيحية للمنتج.",radioCaption:"تواصل واضح. عمل أكثر أمانًا.",helpTitle:"تبحث عن توضيح سريع؟",helpWorkflow:"تعرّف على مسار التصريح",helpSafety:"اقرأ دليل مراجعة السلامة",
       formTitle:"اكتب رسالتك.",formIntro:"السياق يساعدنا نفهمك: اذكر دورك أو الصفحة أو مرحلة التصريح.",name:"الاسم",email:"بريد العمل الإلكتروني",topic:"الموضوع",message:"رسالتك",
       namePlaceholder:"اسمك",messagePlaceholder:"شو حابب نوضّح لك؟",messageHelp:"10 أحرف على الأقل. لا تكتب كلمات مرور أو تفاصيل حساسة عن موقع العمل.",
-      sending:"جارٍ إضافتها لصندوق الأدمن…",save:"أرسل إلى الأدمن",savedButton:"أُضيفت لصندوق الرسائل",required:"الاسم والبريد والرسالة حقول مطلوبة.",disclosure:"نسخة تجريبية: تظهر الرسائل في صندوق الأدمن داخل هذا المتصفح. وصولها بين الأجهزة يحتاج باك إند.",
+      sending:"جارٍ إضافتها لصندوق الأدمن…",save:"أرسل إلى الأدمن",savedButton:"أُضيفت لصندوق الرسائل",required:"الاسم والبريد والرسالة حقول مطلوبة.",disclosure:"تُرسل رسالتك إلى مسؤولي الشركة.",
       nameError:"أدخل اسمك بما لا يزيد عن 80 حرفًا.",emailError:"أدخل بريدًا إلكترونيًا صحيحًا بما لا يزيد عن 100 حرف.",topicError:"اختر أحد المواضيع المتاحة.",messageError:"اكتب رسالة بين 10 و800 حرف.",
       invalid:"راجع الحقول الموضّحة. لم يتم حفظ رسالتك.",saved:"أُضيفت الرسالة لصندوق الأدمن داخل هذا المتصفح. الإرسال بين الأجهزة غير مربوط بعد.",storageError:"تعذّر الحفظ على هذا الجهاز. رسالتك ما زالت موجودة. تحقق من سماح المتصفح بالتخزين وحاول مجددًا."
     }

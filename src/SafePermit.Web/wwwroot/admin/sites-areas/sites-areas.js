@@ -96,73 +96,7 @@
     }
   }
 
-  const defaultSites = [
-    {
-      id: "site-factory-a",
-      name: "Factory A",
-      code: "FAC-A",
-      status: "Active",
-      description: "Primary manufacturing facility",
-      createdAt: "2026-08-01T08:00:00",
-      areas: [
-        { id: "area-electrical-room", name: "Electrical Room", code: "ELEC-RM", status: "Active" },
-        { id: "area-line-2", name: "Line 2", code: "LINE-2", status: "Active" },
-        { id: "area-loading-zone", name: "Loading Zone", code: "LOAD-Z", status: "Active" }
-      ]
-    },
-    {
-      id: "site-plant-b",
-      name: "Plant B",
-      code: "PLT-B",
-      status: "Active",
-      description: "Process and utility operations",
-      createdAt: "2026-08-03T08:00:00",
-      areas: [
-        { id: "area-utility", name: "Utility Area", code: "UTIL", status: "Active" },
-        { id: "area-compressor", name: "Compressor Area", code: "COMP", status: "Active" },
-        { id: "area-workshop-b", name: "Maintenance Workshop", code: "MNT-B", status: "Active" }
-      ]
-    },
-    {
-      id: "site-warehouse-1",
-      name: "Warehouse 1",
-      code: "WH-1",
-      status: "Active",
-      description: "Main storage and loading facility",
-      createdAt: "2026-08-10T08:00:00",
-      areas: [
-        { id: "area-loading-bay", name: "Loading Bay", code: "LOAD-BAY", status: "Active" },
-        { id: "area-storage-a", name: "Storage Zone A", code: "ST-A", status: "Active" },
-        { id: "area-dock-1", name: "Dock 1", code: "DOCK-1", status: "Inactive" }
-      ]
-    },
-    {
-      id: "site-warehouse-2",
-      name: "Warehouse 2",
-      code: "WH-2",
-      status: "Active",
-      description: "Secondary storage facility",
-      createdAt: "2026-08-14T08:00:00",
-      areas: [
-        { id: "area-roof-access", name: "Roof Access", code: "ROOF", status: "Active" },
-        { id: "area-storage-b", name: "Storage Zone B", code: "ST-B", status: "Active" },
-        { id: "area-yard", name: "External Yard", code: "YARD", status: "Active" }
-      ]
-    },
-    {
-      id: "site-tank-farm",
-      name: "Tank Farm",
-      code: "TNK-F",
-      status: "Active",
-      description: "Tank and transfer operations",
-      createdAt: "2026-08-20T08:00:00",
-      areas: [
-        { id: "area-tank-04", name: "Tank 04", code: "TNK-04", status: "Active" },
-        { id: "area-pump-area", name: "Pump Area", code: "PUMP", status: "Active" },
-        { id: "area-transfer-line", name: "Transfer Line", code: "TR-LN", status: "Active" }
-      ]
-    }
-  ];
+  const defaultSites = [];
 
   let sites = [];
 

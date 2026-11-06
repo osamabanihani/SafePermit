@@ -1,24 +1,13 @@
 const test=require('node:test'),assert=require('node:assert/strict'),path=require('node:path'),fs=require('node:fs');
 const {launch}=require('./helpers/browser.cjs');
-test('Worker navigation: demo versus account empty states, no invented tasks and exact status filters',{timeout:100000},async()=>{
+test('Worker navigation: signed-out versus account empty states, no invented tasks and exact status filters',{timeout:100000},async()=>{
  const root=path.resolve(__dirname,'../src/SafePermit.Web/wwwroot'),b=await launch(root),out=path.join(root,'../../../docs/qa/worker-navigation-states');fs.mkdirSync(out,{recursive:true});
  async function until(fn){for(let i=0;i<120;i++){try{if(await b.eval(fn))return;}catch{}await b.delay(40);}throw Error('Timed out '+fn);}
  async function shot(name){const image=await b.command('Page.captureScreenshot',{format:'png'});fs.writeFileSync(path.join(out,name+'.png'),Buffer.from(image.data,'base64'));}
  try{
   await b.command('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
   await b.command('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
-  await b.goto('/auth/login/');await b.eval(()=>sessionStorage.setItem('safePermitDemoSession:v1','worker'));await b.goto('/worker/tasks/');
-  assert.equal(await b.eval(()=>document.getElementById('taskFeedback').dataset.state),'demo');
-  assert.equal(await b.eval(()=>document.getElementById('taskFeedback').getAttribute('role')),'status');
-  assert.match(await b.eval(()=>document.getElementById('taskList').textContent),/Quick role entry/);
-  assert.equal(await b.eval(()=>document.querySelector('#taskList a').pathname),'/auth/login/');
-  assert.equal(await b.eval(()=>localStorage.getItem('safePermitWorkAssignments:v1')),null);
-  assert.equal(await b.eval(()=>localStorage.getItem('safePermitAdminUsers')),null);
-  await until(()=>!!document.querySelector('.sp-session-account'));assert.match(await b.eval(()=>document.querySelector('.sp-session-account strong').textContent),/Role preview/);await shot('demo-desktop');
-  await b.command('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:false});
-  await b.eval(()=>{SafePermitI18n.setLanguage('ar');SafePermitTheme.setTheme('dark');});await b.delay(120);
-  assert.match(await b.eval(()=>document.getElementById('taskList').textContent),/الدخول السريع/);assert.equal(await b.eval(()=>document.documentElement.scrollWidth>innerWidth+1),false);await shot('demo-mobile-ar');
-  await b.eval(()=>{sessionStorage.removeItem('safePermitDemoSession:v1');localStorage.setItem('safePermitLanguage','en');});await b.goto('/worker/tasks/');
+  await b.goto('/auth/login/');await b.eval(()=>{localStorage.setItem('safePermitLanguage','en');});await b.goto('/worker/tasks/');
   assert.equal(await b.eval(()=>document.getElementById('taskFeedback').dataset.state),'sign-in');assert.equal(await b.eval(()=>document.querySelector('#taskList a').pathname),'/auth/login/');
   await b.goto('/auth/login/');await b.eval(async()=>{const passwordCredential=await SafePermitAccounts.createCredential('NavigationScope42');localStorage.setItem('safePermitAdminUsers',JSON.stringify([{id:'NAV-W',name:'Worker without tasks',email:'nav-worker@checks.invalid',role:'Worker',status:'Active',createdAt:'2026-11-02T00:00:00Z',mustChangePassword:false,passwordCredential}]));await SafePermitAccounts.signIn('nav-worker@checks.invalid','NavigationScope42');});
   await b.goto('/worker/tasks/');assert.equal(await b.eval(()=>document.getElementById('taskFeedback').dataset.state),'empty');assert.match(await b.eval(()=>document.getElementById('taskList').textContent),/Worker without tasks/);assert.equal(await b.eval(()=>document.querySelector('#taskList a[href*="login"]')),null);

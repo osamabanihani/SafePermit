@@ -71,7 +71,7 @@
 
   function fillText() {
     $("#cbTitle").textContent = t("home.cb_title");
-    $("#cbPid").textContent = t("home.cb_permit_id") + ": PTW-1024";
+    $("#cbPid").textContent = t("home.cb_permit_id") + ": PTW-####";
     steps.forEach(function (li, i) { li.textContent = t(STEP_KEYS[i]); });
     ROLES.forEach(function (r, i) {
       cards[i].h.textContent = t(r.key); cards[i].p.textContent = t(r.d);

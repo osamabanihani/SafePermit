@@ -6,7 +6,7 @@
 <link rel="stylesheet" href="../../shared/css/page-loader.css?v=13.10.0" data-sp-loader-style>
 <script src="../../shared/js/page-loader.js?v=13.10.0"></script>
 <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
-<meta content="Sign in to SafePermit (frontend demonstration)" name="description"/>
+<meta content="Sign in to SafePermit" name="description"/>
 <title data-i18n-text="auth.login.sign_safepermit">Sign In | SafePermit</title>
 <script src="../../shared/js/theme-init.js"></script>
 <script src="../../shared/js/language-init.js"></script>
@@ -45,7 +45,7 @@
 <h1 id="loginTitle" data-i18n-text="auth.login.enter_workspace">Enter your workspace</h1>
 <p data-i18n-text="auth.login.workspace_intro">Access permits, safety workflows and site information in one place.</p>
 </div>
-<form class="auth-form spg-form" id="loginForm" novalidate="" aria-describedby="demoNotice">
+<form class="auth-form spg-form" id="loginForm" novalidate="">
 <div class="auth-field spg-field" data-spg-field="email">
 <label for="email"><span data-i18n-text="auth.login.email_address">Email address</span></label>
 <div class="auth-input-wrap">
@@ -55,7 +55,7 @@
 <path d="m4.5 7 7.5 6 7.5-6"></path>
 </svg>
 </span>
-<input aria-describedby="emailError" autocomplete="email" data-i18n-placeholder="auth.login.demo_email_placeholder" id="email" name="email" placeholder="worker@demo.com" required="" type="email"/>
+<input aria-describedby="emailError" autocomplete="email" id="email" name="email" placeholder="name@company.com" required="" type="email"/>
 </div>
 <small class="auth-error" id="emailError"></small>
 </div>
@@ -68,7 +68,7 @@
 <path d="M8 10V7.5a4 4 0 0 1 8 0V10"></path>
 </svg>
 </span>
-<input aria-describedby="passwordError" autocomplete="current-password" data-i18n-placeholder="auth.login.demo_password_placeholder" id="password" minlength="6" maxlength="128" name="password" placeholder="Initial or current password" required="" type="password"/>
+<input aria-describedby="passwordError" autocomplete="current-password" id="password" minlength="6" maxlength="128" name="password" placeholder="Initial or current password" required="" type="password"/>
 <button aria-label="Show password" aria-pressed="false" class="auth-password-toggle" data-i18n-aria-label="auth.login.show_password" id="passwordToggle" type="button">
 <svg aria-hidden="true" class="eye-open" viewbox="0 0 24 24">
 <path d="M2.5 12s3.6-6 9.5-6 9.5 6 9.5 6-3.6 6-9.5 6-9.5-6-9.5-6Z"></path>
@@ -102,22 +102,6 @@
 </button>
 <div aria-live="polite" class="auth-message" id="authMessage" role="status"></div>
 </form>
-<p class="spg-demo-note spw-note" data-sp-demo-only="" id="demoNotice"><span class="spg-demo-note__badge" data-i18n-text="auth.login.demo_badge">Demo</span><span data-i18n-text="auth.login.demo_notice">Local demonstration. Created accounts check browser-local passwords; sample role buttons do not verify identity. Do not use a real password.</span></p>
-<div class="auth-demo" data-sp-demo-only="">
-<div class="auth-demo__heading">
-<span data-i18n-text="auth.login.frontend_demo">Frontend demo</span>
-<strong data-i18n-text="auth.login.quick_role_access">Quick role access</strong>
-</div>
-<div class="auth-demo__buttons">
-<button class="auth-demo__btn" data-demo-role="worker" data-i18n-text="auth.login.worker" type="button">Worker</button>
-<button class="auth-demo__btn" data-demo-role="supervisor" data-i18n-text="auth.login.supervisor" type="button">Supervisor</button>
-<button class="auth-demo__btn" data-demo-role="safety" data-i18n-text="auth.login.safety" type="button">Safety</button>
-<button class="auth-demo__btn" data-demo-role="admin" data-i18n-text="auth.login.admin" type="button">Admin</button>
-</div>
-<p data-i18n-text="auth.login.demo_buttons_temporary_frontend_phase_will_be">
-            Demo buttons are temporary for the frontend phase and will be replaced by ASP.NET Identity.
-          </p>
-</div>
 </div>
 </section>
 </div>
@@ -131,7 +115,7 @@
 <script src="../../shared/js/i18n.js"></script>
 <script src="../../shared/js/shared.js?v=13.2.4"></script>
 <script id="accountOnboardingScript" src="../../shared/js/account-onboarding.js?v=13.10.0"></script>
-<script src="demo-auth.js?v=13.9.0"></script>
+<script src="sign-in.js?v=13.9.0"></script>
 <script src="../../assets/vendor/three/three-0.186.1.min.js"></script>
 <script src="../worksite/worksite-scene.js?v=13.9.0"></script>
 <script src="login-scene.js?v=13.9.0"></script>

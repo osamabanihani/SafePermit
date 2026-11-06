@@ -1,4 +1,4 @@
-(function(){const seed=[{id:1,type:'approval',title:'Permit ready for final approval',text:'PTW-1047 passed Safety Review and is waiting for Admin decision.',time:'10 min ago',read:false},{id:2,type:'lifecycle',title:'Approved permit requires recheck',text:'PTW-1042 is recorded as Approved; expiry and safety clearance must be rechecked before activation.',time:'34 min ago',read:false},{id:3,type:'lifecycle',title:'Review permit expiration',text:'PTW-1039 has a stored Active demo status; check expiry before any work decision.',time:'1 hr ago',read:false},{id:4,type:'approval',title:'Permit returned for correction',text:'PTW-1034 was returned by Safety Officer with a corrective comment.',time:'3 hrs ago',read:true}];
+(function(){const seed=[];
 const localStorage=window.SafePermitAccountData?.storage || window.localStorage;
 const actor=window.SafePermitAccounts?.sessionAccount();
 let items;

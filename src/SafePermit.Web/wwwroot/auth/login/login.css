@@ -85,41 +85,16 @@
 .spg-permit .auth-link:focus-visible { outline: 2px solid var(--spg-accent); outline-offset: 3px; }
 
 /* ---------- quick-role demo ---------- */
-.spg-permit .auth-demo { margin-top: 16px; padding-top: 0; border-top: 0; }
-.spg-permit .auth-demo__heading span,
-.spg-permit .auth-demo__heading strong { display: block; }
-.spg-permit .auth-demo__heading span {
-  color: var(--spg-muted);
-  font-size: .7rem;
-  font-weight: 800;
-  letter-spacing: .1em;
-  text-transform: uppercase;
-}
-.spg-body .spg-permit .auth-demo__heading strong { margin-top: 2px; color: var(--spg-ink); font-size: .86rem; }
-.spg-permit .auth-demo__buttons {
-  margin-top: 10px;
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
-}
-.spg-body .spg-permit .auth-demo__btn {
-  min-height: 38px;
-  padding: 0 6px;
-  border: 1px solid var(--spg-field-line);
-  border-radius: var(--radius-control);
-  background: transparent;
-  color: var(--spg-ink);
-  font: inherit;
-  font-size: .76rem;
-  font-weight: 800;
-  cursor: pointer;
-  transition: border-color 160ms var(--spg-ease), box-shadow 160ms var(--spg-ease);
-}
-.spg-body .spg-permit .auth-demo__btn:hover { border-color: var(--spg-ink); background: transparent; color: var(--spg-ink); box-shadow: inset 0 -2px 0 var(--spg-accent); }
-.spg-permit .auth-demo__btn:focus-visible { outline: 2px solid var(--spg-accent); outline-offset: 2px; }
-.spg-permit .auth-demo__btn:disabled { cursor: progress; opacity: .6; }
-.spg-permit .auth-demo > p { margin: 10px 0 0; color: var(--spg-muted); font-size: .72rem; line-height: 1.55; }
-html[dir="rtl"] .spg-permit .auth-demo__heading span,
+
+
+
+
+
+
+
+
+
+
 html[dir="rtl"] .spg-demo-note__badge { letter-spacing: 0; }
 
 /* ---------- small screens: the form first, then the roles ---------- */
@@ -130,5 +105,5 @@ html[dir="rtl"] .spg-demo-note__badge { letter-spacing: 0; }
   .spg-role:nth-child(n + 3) { border-top: 1px solid var(--spg-stage-line); }
 }
 @media (max-width: 520px) {
-  .spg-permit .auth-demo__buttons { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
 }

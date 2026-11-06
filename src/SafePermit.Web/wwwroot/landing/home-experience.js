@@ -66,13 +66,13 @@
           ["ppe", "Arc-rated face shield, insulated gloves and safety footwear."],
           ["missing", "The isolation point is not recorded in the permit."],
           ["check", "Confirm electrical authorization for both workers."]] },
-        { name: "Hot work", place: "Pipe repair · Plant B utility area", icon: "hot", findings: [
+        { name: "Hot work", place: "Pipe repair · plant utility area", icon: "hot", findings: [
           ["hazard", "Sparks reaching combustible material near the repair."],
           ["control", "Clear combustibles and keep a fire watch during and after the work."],
           ["ppe", "Welding helmet, flame-resistant clothing and leather gloves."],
           ["missing", "No gas test result is attached to the permit."],
           ["check", "Another permit is active in the same area. Review the simultaneous operations."]] },
-        { name: "Confined space entry", place: "Tank 04 inspection · Tank farm", icon: "confined", findings: [
+        { name: "Confined space entry", place: "Storage tank inspection · tank area", icon: "confined", findings: [
           ["hazard", "Oxygen deficiency or a toxic atmosphere inside the tank."],
           ["control", "Continuous gas monitoring and forced ventilation before and during entry."],
           ["ppe", "Full-body harness with a retrieval line and a personal gas detector."],
@@ -81,7 +81,7 @@
       ],
       intelKicker: "PERMIT INTELLIGENCE", intelTitle1: "RISK LEVEL", intelTitle2: "IS NOT PERMIT STATUS.",
       intelIntro: "SafePermit keeps safety risk separate from workflow progress. Change either one and see what it means for the permit.",
-      riskLegend: "Residual risk", statusLegend: "Permit status", illustrative: "Illustrative permit · demo data",
+      riskLegend: "Residual risk", statusLegend: "Permit status", illustrative: "Illustrative permit · example only",
       risks: ["Low", "Medium", "High", "Critical"],
       statuses: ["Draft", "Pending Supervisor Review", "Pending Safety Review", "Pending Admin Approval", "Approved", "Active"],
       verdictBase: "{risk} risk · {status}. Risk describes the hazard after controls; status shows where the permit is in its review. Changing one never changes the other.",
@@ -89,18 +89,17 @@
       verdictPending: "The Safety Officer must see the residual risk reduced below High before this permit can be approved.",
       tabTrail: "Approval trail", tabChecklist: "Checklist", tabQr: "QR reference", panelLabel: "Permit details",
       trail: [
-        ["Submitted", "Omar Worker", "Worker", "Hazards and checklist completed."],
-        ["Approved", "Ahmad Khalil", "Supervisor", "Team and schedule confirmed."],
-        ["Approved", "Sarah Nasser", "Safety Officer", "Controls verified, residual risk accepted."],
-        ["Approved", "Rana Haddad", "Admin", "Final decision recorded."],
-        ["Activated", "Rana Haddad", "Admin", "Work may start under site controls."]
+        ["Submitted", "Worker", "Worker", "Hazards and checklist completed."],
+        ["Approved", "Supervisor", "Supervisor", "Team and schedule confirmed."],
+        ["Approved", "Safety Officer", "Safety Officer", "Controls verified, residual risk accepted."],
+        ["Approved", "Admin", "Admin", "Final decision recorded."],
+        ["Activated", "Admin", "Admin", "Work may start under site controls."]
       ],
       waiting: "Waiting for", trailEmpty: "Not submitted yet. The trail starts when the worker submits.",
       checklist: [["Protective equipment available", true], ["Work area barricaded", true], ["Isolation verified (LOTO)", true], ["Gas test recorded", true], ["Fire extinguisher at hand", false], ["Team briefed on the hazards", true]],
       checklistMeta: "{done} / {total} complete", checklistBlocked: "{n} mandatory item missing. Submission stays blocked.", checklistBlockedMany: "{n} mandatory items missing. Submission stays blocked.",
       checklistOk: "All mandatory items are complete.", mandatory: "Mandatory", optional: "Optional",
-      qrBody: "A permit QR opens its demo verification page. It does not authorize work or prove permit validity; live status must come from an authenticated backend.",
-      qrLink: "Open demo verification", qrAlt: "QR reference for permit PTW-1024",
+      qrBody: "Each permit gets a QR code that opens its verification page. A QR code does not authorize work or prove permit validity; the live status always comes from the server.",
       finalTitle: "LET'S GET TO SAFER WORK.", enterPlatform: "Enter SafePermit"
     },
     ar: {
@@ -186,8 +185,7 @@
       checklist: [["معدات الوقاية متوفرة", true], ["منطقة العمل محاطة بحواجز", true], ["تم التحقق من العزل (LOTO)", true], ["تم تسجيل فحص الغاز", true], ["طفاية حريق في المتناول", false], ["تم إطلاع الفريق على المخاطر", true]],
       checklistMeta: "{done} / {total} مكتمل", checklistBlocked: "{n} بند إلزامي ناقص. يبقى التقديم محظورًا.", checklistBlockedMany: "{n} بنود إلزامية ناقصة. يبقى التقديم محظورًا.",
       checklistOk: "اكتملت جميع البنود الإلزامية.", mandatory: "إلزامي", optional: "اختياري",
-      qrBody: "يفتح رمز QR صفحة التحقق التجريبية للتصريح. لا يمنح تفويضًا بالعمل ولا يثبت صلاحية التصريح؛ يجب أن تأتي الحالة الفعلية من خادم موثّق.",
-      qrLink: "افتح صفحة التحقق التجريبية", qrAlt: "مرجع QR للتصريح PTW-1024",
+      qrBody: "يحصل كل تصريح على رمز QR يفتح صفحة التحقق الخاصة به. لا يمنح الرمز تفويضًا بالعمل ولا يثبت صلاحية التصريح؛ تأتي الحالة الفعلية دائمًا من الخادم.",
       finalTitle: "لنبدأ عملًا أكثر أمانًا.", enterPlatform: "ادخل إلى SafePermit"
     }
   };
@@ -363,17 +361,9 @@
     }
     function renderQr() {
       const wrap = el("div", "sx-qr");
-      const img = document.createElement("img");
-      img.src = "shared/qr/permit-codes/PTW-1024.svg";
-      img.alt = t("qrAlt");
-      img.width = 148; img.height = 148; img.loading = "lazy";
       const text = el("div", "sx-qr__text");
-      const link = el("a", "sx-link");
-      link.href = "permit-verify/?id=PTW-1024";
-      link.append(el("span", null, t("qrLink")), el("span", null, "↗"));
-      link.lastChild.setAttribute("aria-hidden", "true");
-      text.append(el("strong", null, "PTW-1024"), el("p", null, t("qrBody")), link);
-      wrap.append(img, text);
+      text.append(el("p", null, t("qrBody")));
+      wrap.append(text);
       return [wrap];
     }
     function renderPanel(keepFocus, focusIndex) {

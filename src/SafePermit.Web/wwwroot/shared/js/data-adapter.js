@@ -50,18 +50,9 @@
   function parse(value, fallback) {
     try { return value == null ? fallback : JSON.parse(value); } catch (_) { return fallback; }
   }
-  // Explicitly scoped to the archived PTW-1038 demo fixture. Never invent
+  // No bundled records exist. Never invent
   // metadata for real permits. Backend records must be complete and authoritative.
-  const DEMO_FIXTURES = Object.freeze({
-    "PTW-1038": Object.freeze({
-      workTitle:"Hot Work - Pipe Repair", workerName:"Yazan Saleh",
-      location:"Plant B - Utility Area", permitType:"hot-work",
-      basicInfo:{workTitle:"Hot Work - Pipe Repair",workerName:"Yazan Saleh",
-        site:"Plant B",area:"Utility Area",permitType:"hot-work",
-        startDate:"2026-10-08",startTime:"08:30",endDate:"2026-10-08",endTime:"13:30",workerCount:4,description:"Controlled hot-work pipe repair in the Plant B utility area."},
-      riskAssessment:{hazards:[{hazard:"Fire and ignition",initialScore:12,controls:"Remove combustibles, provide extinguisher, maintain fire watch, and barricade area.",residualScore:8}]}
-    })
-  });
+  const DEMO_FIXTURES = Object.freeze({});
   const missing = v => v == null || String(v).trim() === "" ||
     ["Worker","General Work","Site","Area"].includes(String(v).trim());
   function hydrateDemoPermit(record) {

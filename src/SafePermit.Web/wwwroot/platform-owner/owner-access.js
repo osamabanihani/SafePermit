@@ -3,7 +3,7 @@
  'use strict';if(root.SafePermitOwnerAccess)return;
  const key='safePermitOwnerPreviewSession:v1';
  const error=code=>Object.assign(Error(code),{code});
- function companySession(){return !!sessionStorage.getItem('safePermitAccountSession:v1')||!!sessionStorage.getItem('safePermitDemoSession:v1')||!!localStorage.getItem('safePermitCurrentRole');}
+ function companySession(){return !!sessionStorage.getItem('safePermitAccountSession:v1')||!!localStorage.getItem('safePermitCurrentRole');}
  async function getSession(){
   if(companySession())return null;
   const raw=sessionStorage.getItem(key);if(!raw)return null;

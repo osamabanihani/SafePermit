@@ -1,6 +1,6 @@
 # Server-side authentication (phases 3a and 3b)
 
-Status: **implemented and tested; the pages use it only when `Auth:Mode=server`** (default `local`, see "Server mode" below). Everything below is enforced from SQL on each request: the browser's stored role, URL or workspace choice is never trusted.
+Status: **implemented and tested; `Auth:Mode=server` is the default since phase 5** (`local` only serves the legacy browser-test harness, see "Server mode" below). Everything below is enforced from SQL on each request: the browser's stored role, URL or workspace choice is never trusted.
 
 Design follows `docs/backend-reference/AUTH-CONTRACT.md` and `SINGLE-COMPANY.ar.md` (one company per installation, Identity owns the password hash and lockout, no default account).
 
@@ -40,13 +40,13 @@ Access also requires: account `ACTIVE`, not deleted, first-login password alread
 
 ## Server mode (phase 3b)
 
-Set `Auth:Mode` to `server` (appsettings, user-secrets or `Auth__Mode` environment variable). Default is `local`, so nothing changes for the browser-local prototype until the data APIs exist (phase 4).
+`Auth:Mode` defaults to `server`. Only the explicit value `local` (appsettings, user-secrets or `Auth__Mode`) selects the browser-local mode that the legacy browser tests still use; it has no sign-in of its own, no sample accounts and no sample data, and it is removed in phase 6. Without a database connection the host fails closed: the workspaces answer 503.
 
 In server mode:
 
 - **Pages:** `/worker/`, `/supervisor/`, `/safety/` and `/admin/` are served only to a signed-in, active account with the matching live role grant. Anonymous: redirect to `/auth/login/?reason=sign-in-required`. First-login account: redirect to the password page. Wrong role: redirect to the account's own dashboard, or 403 if it has no role. Disabled account: signed out and redirected. Without a database the workspaces answer 503 (fail closed). Public pages, `/shared`, `/assets` and `/auth` stay public.
 - **Cookies:** `safepermit_mode=server` (not secret; tells the pages the server is the authority) and `safepermit_identity` (readable display copy: name, email, role labels, workspaces; no secret, decides nothing; removed on sign-out). Access is decided only by the HttpOnly `safepermit.auth` cookie and the live database.
-- **Browser code:** `shared/js/account-onboarding.js` and `auth/login/demo-auth.js` switch to the API: sign-in, sign-out (`safepermit:signout` is cancelled so the logout call finishes first), first-login password (`POST /api/auth/set-initial-password`, new password only; it must differ from the temporary one), change password. Quick-role buttons and demo notes are hidden. Changing the sign-in email is not available in server mode yet. The browser-local directory (`listUsers`) is empty in server mode.
+- **Browser code:** `shared/js/account-onboarding.js` and `auth/login/sign-in.js` switch to the API: sign-in, sign-out (`safepermit:signout` is cancelled so the logout call finishes first), first-login password (`POST /api/auth/set-initial-password`, new password only; it must differ from the temporary one), change password. Quick-role buttons and demo notes are hidden. Changing the sign-in email is not available in server mode yet. The browser-local directory (`listUsers`) is empty in server mode.
 - **Sessions end immediately** when an account is disabled, its password is reset or its role is changed (the security stamp is checked on every request).
 
 ### Employee API (company Admin with `user.manage`; installer admin and own account protected)
@@ -61,9 +61,9 @@ In server mode:
 
 ## Not done yet (be explicit)
 
-- **Server mode is not usable for the day-to-day workflows yet.** Tasks, permits, safety records and settings still read the browser-local data (including its local worker list), so with `Auth:Mode=server` the pages open and sign-in works, but assigning workers to tasks and the other local-data features have nothing to work with until phase 4 moves them to the server. That is why the default stays `local`.
+- **Day-to-day workflows run on the server** (phase 4, see `docs/SERVER-DATA-API.md`).
 - The Admin **Users page** now runs on the employee API in server mode (slice 4b, see `docs/SERVER-DATA-API.md`).
-- Login page placeholders still show demo text (`worker@demo.com`); demo cleanup is phase 5.
+- The login page has no demo notice, quick role buttons or sample accounts (phase 5).
 - Resource-level authorization (this company/site/assignment/permit) belongs to the permit services of phase 4. Policies here say which workspace an account may enter.
 - The Platform Owner sign-in is a separate identity and boundary and is not part of this phase.
 - The permission keys in `ReferenceDataSeeder` are a **proposed** vocabulary derived from `AGENTS.md`; review before relying on them.

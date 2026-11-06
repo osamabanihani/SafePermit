@@ -16,7 +16,7 @@ public static class WorkspacePages
     private static readonly string[] Roots = ["worker", "supervisor", "safety", "admin"];
 
     public static bool ServerMode(IConfiguration configuration) =>
-        string.Equals(configuration["Auth:Mode"], "server", StringComparison.OrdinalIgnoreCase);
+        !string.Equals(configuration["Auth:Mode"], "local", StringComparison.OrdinalIgnoreCase); // server is the default; "local" only serves the legacy browser-test harness
 
     public static string? WorkspaceOf(PathString path)
     {

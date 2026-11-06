@@ -1,6 +1,6 @@
 /* SafePermit login page (v13.9 "The Worksite").
  * Validation, messages and controls for the sign-in form. Who gets signed in is decided only by the
- * adapter in demo-auth.js (window.SafePermitDemoAuth) so a real backend can replace it; the worksite scene
+ * adapter in sign-in.js (window.SafePermitSignIn); the worksite scene
  * (login-scene.js -> ../worksite/worksite-scene.js) is presentation only.
  *
  * Explicit states: idle → editing ⇄ invalid → submitting → success. A submission is ignored while one is
@@ -17,11 +17,10 @@
   const passwordError = document.getElementById("passwordError");
   const passwordToggle = document.getElementById("passwordToggle");
   const message = document.getElementById("authMessage");
-  const demoButtons = Array.from(document.querySelectorAll("[data-demo-role]"));
   const forgotPasswordButton = document.getElementById("forgotPasswordButton");
   const submitButton = form.querySelector(".auth-submit");
   const capsLockWarning = document.getElementById("capsLockWarning");
-  const auth = window.SafePermitDemoAuth;
+  const auth = window.SafePermitSignIn;
   const noop = function () {};
   const scene = Object.assign({ focusField: noop, blurField: noop, flagField: noop, setProcessing: noop, setState: noop, reset: noop }, window.SafePermitLoginScene || {});
 
@@ -71,7 +70,6 @@
   if (insecureNow) {
     showMessage("error", insecureNow);
     submitButton.disabled = true;
-    demoButtons.forEach(function (button) { button.disabled = true; });
   }
 
   function fieldFor(input) {
@@ -195,7 +193,6 @@
     submitButton.classList.toggle("is-busy", busy);
     if (busy) submitButton.setAttribute("aria-busy", "true");
     else submitButton.removeAttribute("aria-busy");
-    demoButtons.forEach(function (button) { button.disabled = busy; });
     scene.setProcessing(busy);
   }
 
@@ -205,15 +202,14 @@
     window.location.assign(route);
   }
 
-  // Called only after a successful demo result. The release is a visual handoff, not a security check, and the
+  // Called only after a successful sign-in result. The release is a visual handoff, not a security check, and the
   // wording never says "approved" or "verified".
   function openWorkspace(route, requiresPasswordChange) {
     setState("success");
     submitButton.disabled = true;
     submitButton.classList.remove("is-busy");
-    demoButtons.forEach(function (button) { button.disabled = true; });
     showMessage("progress", requiresPasswordChange ? "First sign-in: change your password to continue."
-      : "Demo sign-in: opening your workspace…");
+      : "Signing in: opening your workspace…");
     // One-time cue for the dashboard's entrance (read and removed by shared/js/theme-init.js).
     try { sessionStorage.setItem("safePermitGateArrival", String(Date.now())); } catch (_) {}
     if (typeof scene.release === "function") scene.release(function () { navigate(route); });
@@ -236,8 +232,6 @@
       showMessage("error", "Too many sign-in attempts. Wait a minute and try again.");
     } else if (reason === "no-workspace") {
       showMessage("error", "This account has no workspace yet. Ask your administrator to assign a role.");
-    } else if (reason === "no-demo-role") {
-      showMessage("info", "Demo mode: no account is checked. Use an address containing worker, supervisor, safety or admin (for example worker@demo.com), or a quick role button below.");
     } else {
       showMessage("error", "Sign-in could not be completed. Please try again.");
     }
@@ -287,15 +281,6 @@
       window.location.href = "../reset-password/?mode=forgot";
     });
   }
-
-  demoButtons.forEach(function (button) {
-    button.addEventListener("click", function () {
-      if (!auth || button.disabled || locked()) return;
-      const result = auth.quickRole(button.dataset.demoRole);
-      if (!result.ok) return;
-      openWorkspace(result.route);
-    });
-  });
 
   // Coming back with the browser's Back button may restore this page from the cache mid-handoff.
   window.addEventListener("pageshow", function (event) {

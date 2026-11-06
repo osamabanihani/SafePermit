@@ -1,7 +1,7 @@
 /* THE WORKSITE (v13.9) — sign-in scene adapter. Presentation only: never decides sign-in, never navigates.
  *
  * Connects login.js to the shared miniature worksite (../worksite/worksite-scene.js). login.js stays the only
- * place that talks to the sign-in adapter (demo-auth.js) and the only place that navigates.
+ * place that talks to the sign-in adapter (sign-in.js) and the only place that navigates.
  *   focusField / blurField    the camera stops answering the pointer while a field has focus
  *   flagField                 invalid submission: the checkpoint indicator dims briefly; the gate stays closed
  *   setProcessing(true)       a restrained light runs along the route to the closed gate

@@ -32,11 +32,6 @@
   };
 
   const siteLabels = {
-    "factory-a": "Factory A",
-    "plant-b": "Plant B",
-    "warehouse-1": "Warehouse 1",
-    "warehouse-2": "Warehouse 2",
-    "tank-farm": "Tank Farm"
   };
 
   function openSidebar() {

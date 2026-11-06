@@ -53,12 +53,11 @@
       link.href=new URL(user.workspaceRole+'/dashboard/',SafePermitPaths.projectRoot).href;link.textContent=pick('Open my workspace','فتح مساحة عملي');
     }else{
       let preview=false;
-      try{preview=!sessionError&&!sessionStorage.getItem('safePermitAccountSession:v1')&&sessionStorage.getItem('safePermitDemoSession:v1')===expected;}catch(_){}
       feedback.dataset.state=preview?'demo':'sign-in';
       document.querySelectorAll('.sp-session-account strong,.active-profile strong').forEach(label=>{label.setAttribute('data-i18n-ignore','');label.textContent=pick(preview?'Role preview':'Not signed in',preview?'عرض تجريبي للدور':'لم يتم تسجيل الدخول');});
       message(pick(preview?'Role preview — no named account is signed in.':'Sign in to an administrator-created account to view assignments.',preview?'عرض تجريبي للدور — لم تسجّل الدخول بحساب مسمّى.':'سجّل الدخول بحساب أنشأه الأدمن لعرض التكليفات.'),!preview);
       heading.textContent=pick(preview?'Why no assignments appear':'A named account is required',preview?'لماذا لا تظهر التكليفات؟':'التكليفات تحتاج حسابًا مسمّى');
-      description.textContent=pick('Quick role entry previews the workspace. It does not sign you in as Omar Worker or connect you to a worker assignment. No tasks have been added to this preview.','الدخول السريع يعرض واجهة الدور فقط؛ لا يسجّلك بحساب Omar Worker ولا يربطك بتكليف عامل. لم تُضف مهام وهمية لهذا العرض.');
+      description.textContent=pick('Sign in with an account created by your administrator to see the work assigned to you.','سجّل الدخول بحساب أنشأه الأدمن لترى العمل المكلّف به.');
       const steps=node('ol');
       [pick('Admin creates the worker and supervisor accounts and configures the sites and areas.','الأدمن يضيف حسابات العمال والمشرفين ويجهّز المواقع والمناطق.'),
        pick('The supervisor signs in with their account and assigns the task to named workers in Work assignments.','المشرف يدخل بحسابه ويحدد العمال بالاسم من تكليفات العمل.'),

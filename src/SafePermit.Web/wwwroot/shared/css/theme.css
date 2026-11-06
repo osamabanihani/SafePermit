@@ -1024,13 +1024,9 @@ html[data-theme="dark"] .auth-link {
   color: var(--sp-theme-accent-text);
 }
 
-html[data-theme="dark"] .auth-demo__heading strong {
-  color: var(--sp-theme-heading);
-}
 
-html[data-theme="dark"] .auth-demo__btn {
-  color: var(--sp-theme-accent-text);
-}
+
+
 
 /* Source: home.css */
 html[data-theme="dark"] .home-hero {

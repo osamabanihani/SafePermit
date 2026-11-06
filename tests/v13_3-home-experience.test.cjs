@@ -36,7 +36,7 @@ test('every anchor used by the navbar and old links still exists exactly once',(
 });
 
 test('real destinations are preserved: dashboards, resources, sign in, verification, about',()=>{
- for(const route of ['auth/login/','about/','resources/approval-tracking/','resources/safety-review/','permit-verify/?id=PTW-1024','worker/dashboard/','supervisor/dashboard/','safety/dashboard/','admin/dashboard/','resources/risk-assessment/']){
+ for(const route of ['auth/login/','about/','resources/approval-tracking/','resources/safety-review/','worker/dashboard/','supervisor/dashboard/','safety/dashboard/','admin/dashboard/','resources/risk-assessment/']){
   const inHtml=html.includes('href="'+route+'"');
   const inJs=['landing/home-experience.js','landing/home-safety-sections.js','landing/home-journey.js','landing/home-guardian.js'].some(f=>read(f).includes('"'+route+'"'));
   assert.ok(inHtml||inJs,route);
@@ -95,7 +95,7 @@ test('inspector encodes the real approval rule and keeps QR honest',()=>{
  assert.match(en.qrBody,/does not authorize work/);
  const js=read('landing/home-experience.js');
  assert.ok(/const high = risk >= 2/.test(js),'High and Critical residual risk block approval (data-adapter hasAcceptableRisk: residual < 10)');
- assert.ok(fs.existsSync(path.join(root,'shared/qr/permit-codes/PTW-1024.svg')));
+ assert.ok(!fs.existsSync(path.join(root,'shared/qr/permit-codes')),'no pre-generated sample QR images are published');
 });
 
 test('new styles are scoped, responsive and respect reduced motion; scroll space reduced',()=>{

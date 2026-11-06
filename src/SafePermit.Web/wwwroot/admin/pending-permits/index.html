@@ -25,7 +25,7 @@
 <div class="admin-profile">
 <div class="admin-profile__avatar" data-i18n-text="admin.pending_permits.rh">RH</div>
 <div>
-<strong data-i18n-text="admin.pending_permits.rana_haddad">Rana Haddad</strong>
+<strong data-i18n-ignore="">—</strong>
 <span data-i18n-text="admin.pending_permits.system_admin">System Admin</span>
 </div>
 </div>
@@ -83,16 +83,16 @@
 <small data-i18n-text="admin.pending_permits.oldest_final_approval_request">Oldest final approval request</small>
 </article>
 </section>
-<section class="admin-priority-banner">
+<section hidden class="admin-priority-banner">
 <div class="admin-priority-banner__icon">!</div>
 <div>
-<strong data-i18n-text="admin.pending_permits.final_approval_priority_ptw_1045">Final approval priority: PTW-1045</strong>
+<strong data-i18n-ignore="">Final approval priority: —</strong>
 <p data-i18n-text="admin.pending_permits.permit_has_high_residual_risk_starts_soon">
               This permit has High residual risk and starts soon. Confirm the complete
               Supervisor and Safety approval trail before final authorization.
             </p>
 </div>
-<a data-i18n-text="admin.pending_permits.review_now" href="../review-permit/?id=PTW-1045">Review now →</a>
+<a data-i18n-text="admin.pending_permits.review_now" href="../review-permit/?id=">Review now →</a>
 </section>
 <section class="admin-pending-panel">
 <div class="admin-pending-toolbar">
@@ -115,11 +115,6 @@
 </select>
 <select aria-label="Filter by site" data-i18n-aria-label="admin.pending_permits.filter_by_site" id="siteFilter">
 <option data-i18n-text="admin.pending_permits.all_sites" value="all">All Sites</option>
-<option data-i18n-text="admin.pending_permits.factory" value="factory-a">Factory A</option>
-<option data-i18n-text="admin.pending_permits.plant_b" value="plant-b">Plant B</option>
-<option data-i18n-text="admin.pending_permits.warehouse_1" value="warehouse-1">Warehouse 1</option>
-<option data-i18n-text="admin.pending_permits.warehouse_2" value="warehouse-2">Warehouse 2</option>
-<option data-i18n-text="admin.pending_permits.tank_farm" value="tank-farm">Tank Farm</option>
 </select>
 <select aria-label="Filter by work start" data-i18n-aria-label="admin.pending_permits.filter_by_work_start" id="startFilter">
 <option data-i18n-text="admin.pending_permits.any_start_time" value="all">Any Start Time</option>
@@ -150,226 +145,6 @@
 </tr>
 </thead>
 <tbody id="pendingTableBody">
-<tr data-id="PTW-1045" data-location="Factory A Electrical Room" data-risk="high" data-site="factory-a" data-start="today" data-startorder="1" data-waitminutes="198" data-worker="Layla Hassan">
-<td>
-<div class="admin-pending-permit">
-<strong data-i18n-text="admin.pending_permits.ptw_1045">PTW-1045</strong>
-<span data-i18n-text="admin.pending_permits.electrical_maintenance">Electrical Maintenance</span>
-</div>
-</td>
-<td data-i18n-text="admin.pending_permits.layla_hassan">Layla Hassan</td>
-<td>
-<div class="admin-pending-location">
-<strong data-i18n-text="admin.pending_permits.factory">Factory A</strong>
-<span data-i18n-text="admin.pending_permits.electrical_room">Electrical Room</span>
-</div>
-</td>
-<td>
-<div class="admin-pending-risk-wrap">
-<span class="admin-risk admin-risk--high" data-i18n-text="admin.pending_permits.high">High</span>
-<small data-i18n-text="admin.pending_permits.12_residual_score">12 residual score</small>
-</div>
-</td>
-<td>
-<div class="admin-approval-trail">
-<span class="admin-trail-step is-complete" data-i18n-text="admin.pending_permits.supervisor">Supervisor ✓</span>
-<span class="admin-trail-step is-complete" data-i18n-text="admin.pending_permits.safety">Safety ✓</span>
-</div>
-</td>
-<td>
-<div class="admin-pending-date">
-<strong data-i18n-text="admin.pending_permits.today">Today</strong>
-<span>11:30</span>
-</div>
-</td>
-<td>
-<div class="admin-pending-wait">
-<strong data-i18n-text="admin.pending_permits.3h_18m">3h 18m</strong>
-<span data-i18n-text="admin.pending_permits.waiting">Waiting</span>
-</div>
-</td>
-<td>
-<a class="admin-review-button" data-i18n-text="admin.pending_permits.review" data-review-link="" href="../review-permit/?id=PTW-1045">
-                      Review
-                    </a>
-</td>
-</tr>
-<tr data-id="PTW-1044" data-location="Tank Farm Pump Area" data-risk="high" data-site="tank-farm" data-start="today" data-startorder="2" data-waitminutes="146" data-worker="Omar Worker">
-<td>
-<div class="admin-pending-permit">
-<strong data-i18n-text="admin.pending_permits.ptw_1044">PTW-1044</strong>
-<span data-i18n-text="admin.pending_permits.mechanical_maintenance">Mechanical Maintenance</span>
-</div>
-</td>
-<td data-i18n-text="admin.pending_permits.omar_worker">Omar Worker</td>
-<td>
-<div class="admin-pending-location">
-<strong data-i18n-text="admin.pending_permits.tank_farm">Tank Farm</strong>
-<span data-i18n-text="admin.pending_permits.pump_area">Pump Area</span>
-</div>
-</td>
-<td>
-<div class="admin-pending-risk-wrap">
-<span class="admin-risk admin-risk--high" data-i18n-text="admin.pending_permits.high">High</span>
-<small data-i18n-text="admin.pending_permits.10_residual_score">10 residual score</small>
-</div>
-</td>
-<td>
-<div class="admin-approval-trail">
-<span class="admin-trail-step is-complete" data-i18n-text="admin.pending_permits.supervisor">Supervisor ✓</span>
-<span class="admin-trail-step is-complete" data-i18n-text="admin.pending_permits.safety">Safety ✓</span>
-</div>
-</td>
-<td>
-<div class="admin-pending-date">
-<strong data-i18n-text="admin.pending_permits.today">Today</strong>
-<span>14:00</span>
-</div>
-</td>
-<td>
-<div class="admin-pending-wait">
-<strong data-i18n-text="admin.pending_permits.2h_26m">2h 26m</strong>
-<span data-i18n-text="admin.pending_permits.waiting">Waiting</span>
-</div>
-</td>
-<td>
-<a class="admin-review-button" data-i18n-text="admin.pending_permits.review" data-review-link="" href="../review-permit/?id=PTW-1044">
-                      Review
-                    </a>
-</td>
-</tr>
-<tr data-id="PTW-1041" data-location="Warehouse 1 Loading Bay" data-risk="medium" data-site="warehouse-1" data-start="today" data-startorder="3" data-waitminutes="95" data-worker="Sami Odeh">
-<td>
-<div class="admin-pending-permit">
-<strong data-i18n-text="admin.pending_permits.ptw_1041">PTW-1041</strong>
-<span data-i18n-text="admin.pending_permits.general_maintenance">General Maintenance</span>
-</div>
-</td>
-<td data-i18n-text="admin.pending_permits.sami_odeh">Sami Odeh</td>
-<td>
-<div class="admin-pending-location">
-<strong data-i18n-text="admin.pending_permits.warehouse_1">Warehouse 1</strong>
-<span data-i18n-text="admin.pending_permits.loading_bay">Loading Bay</span>
-</div>
-</td>
-<td>
-<div class="admin-pending-risk-wrap">
-<span class="admin-risk admin-risk--medium" data-i18n-text="admin.pending_permits.medium">Medium</span>
-<small data-i18n-text="admin.pending_permits.7_residual_score">7 residual score</small>
-</div>
-</td>
-<td>
-<div class="admin-approval-trail">
-<span class="admin-trail-step is-complete" data-i18n-text="admin.pending_permits.supervisor">Supervisor ✓</span>
-<span class="admin-trail-step is-complete" data-i18n-text="admin.pending_permits.safety">Safety ✓</span>
-</div>
-</td>
-<td>
-<div class="admin-pending-date">
-<strong data-i18n-text="admin.pending_permits.today">Today</strong>
-<span>16:00</span>
-</div>
-</td>
-<td>
-<div class="admin-pending-wait">
-<strong data-i18n-text="admin.pending_permits.1h_35m">1h 35m</strong>
-<span data-i18n-text="admin.pending_permits.waiting">Waiting</span>
-</div>
-</td>
-<td>
-<a class="admin-review-button" data-i18n-text="admin.pending_permits.review" data-review-link="" href="../review-permit/?id=PTW-1041">
-                      Review
-                    </a>
-</td>
-</tr>
-<tr data-id="PTW-1038" data-location="Plant B Utility Area" data-risk="medium" data-site="plant-b" data-start="tomorrow" data-startorder="4" data-waitminutes="62" data-worker="Yazan Saleh">
-<td>
-<div class="admin-pending-permit">
-<strong data-i18n-text="admin.pending_permits.ptw_1038">PTW-1038</strong>
-<span data-i18n-text="admin.pending_permits.hot_work_pipe_repair">Hot Work - Pipe Repair</span>
-</div>
-</td>
-<td data-i18n-text="admin.pending_permits.yazan_saleh">Yazan Saleh</td>
-<td>
-<div class="admin-pending-location">
-<strong data-i18n-text="admin.pending_permits.plant_b">Plant B</strong>
-<span data-i18n-text="admin.pending_permits.utility_area">Utility Area</span>
-</div>
-</td>
-<td>
-<div class="admin-pending-risk-wrap">
-<span class="admin-risk admin-risk--medium" data-i18n-text="admin.pending_permits.medium">Medium</span>
-<small data-i18n-text="admin.pending_permits.8_residual_score">8 residual score</small>
-</div>
-</td>
-<td>
-<div class="admin-approval-trail">
-<span class="admin-trail-step is-complete" data-i18n-text="admin.pending_permits.supervisor">Supervisor ✓</span>
-<span class="admin-trail-step is-complete" data-i18n-text="admin.pending_permits.safety">Safety ✓</span>
-</div>
-</td>
-<td>
-<div class="admin-pending-date">
-<strong data-i18n-text="admin.pending_permits.tomorrow">Tomorrow</strong>
-<span>08:30</span>
-</div>
-</td>
-<td>
-<div class="admin-pending-wait">
-<strong data-i18n-text="admin.pending_permits.1h_02m">1h 02m</strong>
-<span data-i18n-text="admin.pending_permits.waiting">Waiting</span>
-</div>
-</td>
-<td>
-<a class="admin-review-button" data-i18n-text="admin.pending_permits.review" data-review-link="" href="../review-permit/?id=PTW-1038">
-                      Review
-                    </a>
-</td>
-</tr>
-<tr data-id="PTW-1035" data-location="Factory A Line 2" data-risk="low" data-site="factory-a" data-start="later" data-startorder="5" data-waitminutes="36" data-worker="Rami Nasser">
-<td>
-<div class="admin-pending-permit">
-<strong data-i18n-text="admin.pending_permits.ptw_1035">PTW-1035</strong>
-<span data-i18n-text="admin.pending_permits.general_maintenance">General Maintenance</span>
-</div>
-</td>
-<td data-i18n-text="admin.pending_permits.rami_nasser">Rami Nasser</td>
-<td>
-<div class="admin-pending-location">
-<strong data-i18n-text="admin.pending_permits.factory">Factory A</strong>
-<span data-i18n-text="admin.pending_permits.line_2">Line 2</span>
-</div>
-</td>
-<td>
-<div class="admin-pending-risk-wrap">
-<span class="admin-risk admin-risk--low" data-i18n-text="admin.pending_permits.low">Low</span>
-<small data-i18n-text="admin.pending_permits.4_residual_score">4 residual score</small>
-</div>
-</td>
-<td>
-<div class="admin-approval-trail">
-<span class="admin-trail-step is-complete" data-i18n-text="admin.pending_permits.supervisor">Supervisor ✓</span>
-<span class="admin-trail-step is-complete" data-i18n-text="admin.pending_permits.safety">Safety ✓</span>
-</div>
-</td>
-<td>
-<div class="admin-pending-date">
-<strong data-i18n-text="admin.pending_permits.oct_9">Oct 9</strong>
-<span>07:00</span>
-</div>
-</td>
-<td>
-<div class="admin-pending-wait">
-<strong data-i18n-text="admin.pending_permits.36m">36m</strong>
-<span data-i18n-text="admin.pending_permits.waiting">Waiting</span>
-</div>
-</td>
-<td>
-<a class="admin-review-button" data-i18n-text="admin.pending_permits.review" data-review-link="" href="../review-permit/?id=PTW-1035">
-                      Review
-                    </a>
-</td>
-</tr>
 </tbody>
 </table>
 </div>

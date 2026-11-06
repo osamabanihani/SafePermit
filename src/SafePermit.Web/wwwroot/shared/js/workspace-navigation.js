@@ -10,8 +10,7 @@
       const user = root.SafePermitAccounts?.sessionAccount();
       if (user) return root.SafePermitAccounts.guardWorkspace(user.workspaceRole) || new URL(user.workspaceRole + '/dashboard/', base).href;
       if (root.sessionStorage.getItem('safePermitAccountSession:v1')) return '';
-      const demo = root.sessionStorage.getItem('safePermitDemoSession:v1');
-      return ['worker','supervisor','safety','admin'].includes(demo) ? new URL(demo + '/dashboard/', base).href : '';
+      return '';
     } catch (_) { return ''; }
   }
   function loginLink(link) {

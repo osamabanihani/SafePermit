@@ -2,6 +2,7 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const path=require('node:path'),fs=require('node:fs');
 const {launch}=require('./helpers/browser.cjs');
+const {signInAs}=require('./helpers/local-account.cjs');
 test('Owner commercial cycle is separate from company Admin and never mutates operational records',{timeout:120000},async()=>{
  const b=await launch(path.resolve(__dirname,'../src/SafePermit.Web/wwwroot'));const out=path.resolve(__dirname,'../docs/qa/platform-owner');fs.mkdirSync(out,{recursive:true});
  const shot=async n=>{const r=await b.command('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});fs.writeFileSync(path.join(out,n+'.png'),Buffer.from(r.data,'base64'));};
@@ -10,13 +11,14 @@ test('Owner commercial cycle is separate from company Admin and never mutates op
  async function submit(method,values){await b.eval(({method,values})=>{const f=document.getElementById('owner-form-'+method);for(const [name,value]of Object.entries(values))f.elements[name].value=value;f.querySelectorAll('[type=checkbox]').forEach(n=>n.checked=true);f.requestSubmit();},{method,values});await b.delay(180);}
  try{
   await b.goto('/platform-owner/dashboard/');await until(()=>location.pathname.endsWith('/platform-owner/login/'));
-  await b.eval(()=>{sessionStorage.setItem('safePermitDemoSession:v1','admin');document.getElementById('ownerPreviewConsent').click();document.getElementById('ownerEnter').click();});await b.delay(100);
+  await signInAs(b,'admin','/platform-owner/login/');await until(()=>!!document.getElementById('ownerPreviewConsent'));
+  await b.eval(()=>{document.getElementById('ownerPreviewConsent').click();document.getElementById('ownerEnter').click();});await b.delay(100);
   assert.match(await b.eval(()=>document.getElementById('ownerFeedback').textContent),/company workspace/);
   assert.equal(await b.eval(()=>sessionStorage.getItem('safePermitOwnerPreviewSession:v1')),null);
-  assert.equal(await b.eval(()=>sessionStorage.getItem('safePermitDemoSession:v1')),'admin');
+  const companySession=await b.eval(()=>({session:sessionStorage.getItem('safePermitAccountSession:v1'),users:localStorage.getItem('safePermitAdminUsers')}));assert.notEqual(companySession.session,null,'the company session stays');
   await b.goto('/admin/subscription/');await until(()=>window.SafePermitCommercialRepository&&document.getElementById('subscriptionStatus').textContent!=='—');
   const request=await b.eval(async()=>{await SafePermitCommercialRepository.saveBillingProfile({legalName:'QA Commercial Company',billingEmail:'billing@example.test',address:'QA Address'});return SafePermitCommercialRepository.requestInvoice({kind:'quotation'},crypto.randomUUID());});
-  const preserved=await b.eval(()=>{const fixtures={'safePermitSubmittedPermits':'[{"id":"QA-UNCHANGED"}]','safePermitAdminSitesAreas':'[]','safePermitAdminUsers':'[]','safepermit:safety-suite:v1:incidents':'[]'};Object.entries(fixtures).forEach(([k,v])=>localStorage.setItem(k,v));sessionStorage.removeItem('safePermitDemoSession:v1');return fixtures;});
+  const preserved=await b.eval(()=>{const fixtures={'safePermitSubmittedPermits':'[{"id":"QA-UNCHANGED"}]','safePermitAdminSitesAreas':'[]','safePermitAdminUsers':localStorage.getItem('safePermitAdminUsers'),'safepermit:safety-suite:v1:incidents':'[]'};Object.entries(fixtures).forEach(([k,v])=>localStorage.setItem(k,v));sessionStorage.removeItem('safePermitAccountSession:v1');return fixtures;});
   await b.goto('/platform-owner/login/');await b.eval(()=>{document.getElementById('ownerPreviewConsent').click();document.getElementById('ownerEnter').click();});await until(()=>location.pathname.endsWith('/platform-owner/dashboard/'));await until(()=>!document.getElementById('ownerContent').hidden);
   assert.equal(await b.eval(()=>document.querySelectorAll('[data-sp-nav-id]').length),0);
   await b.command('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
@@ -63,14 +65,14 @@ test('Owner commercial cycle is separate from company Admin and never mutates op
   assert.equal(await b.eval(()=>document.getElementById('ownerMain').inert),false);
   assert.equal(await b.eval(()=>document.getElementById('ownerSidebar').hidden),true);
   assert.equal(await b.eval(()=>document.activeElement.id),'ownerMenuOpen');
-  await b.eval(()=>sessionStorage.setItem('safePermitDemoSession:v1','admin'));
+  await b.eval(v=>sessionStorage.setItem('safePermitAccountSession:v1',v.session),companySession);
   assert.equal(await b.eval(async()=>{try{await SafePermitOwnerRepository.snapshot();return 'bad';}catch(e){return e.code;}}),'OWNER_REQUIRED');
   await b.goto('/admin/subscription/');await b.delay(300);const billing=await b.eval(()=>SafePermitCommercialRepository.getBilling());
   assert.equal(await b.eval(()=>typeof window.SafePermitOwnerRepository),'undefined');assert.equal(await b.eval(()=>typeof window.SafePermitBusinessPreview),'undefined');
   assert.equal(billing.invoices.length,1);assert.equal(billing.invoices[0].status,'paid');assert.equal(billing.subscription.includedSites,1);
   const unrelated=await b.eval(async()=>{const old=SafePermitAccounts;window.SafePermitAccounts={sessionAccount(){return {id:'unrelated-admin',createdAt:'2099-01-01',workspaceRole:'admin'};}};try{return await SafePermitCommercialRepository.getBilling();}finally{window.SafePermitAccounts=old;}});assert.equal(unrelated.invoices.length,0);assert.equal(unrelated.subscription,null);
   assert.deepEqual(await b.eval(keys=>Object.fromEntries(keys.map(k=>[k,localStorage.getItem(k)])),Object.keys(preserved)),preserved);
-  await b.eval(()=>sessionStorage.removeItem('safePermitDemoSession:v1'));await go('quotes');
+  await b.eval(()=>sessionStorage.removeItem('safePermitAccountSession:v1'));await go('quotes');
   const failure=await b.eval(async companyId=>{const proto=Storage.prototype,original=proto.setItem,before=localStorage.getItem(SafePermitBusinessPreview.key);proto.setItem=function(k,v){if(k===SafePermitBusinessPreview.key)return;return original.call(this,k,v);};try{await SafePermitOwnerRepository.createQuote({companyId,currency:'USD',total:'10.00',sites:1,users:1,validUntil:'2099-01-01',scope:'QA retry preserves the previous data'},crypto.randomUUID());return {bad:true};}catch(e){return {code:e.code,unchanged:before===localStorage.getItem(SafePermitBusinessPreview.key)};}finally{proto.setItem=original;}},companyId);
   assert.deepEqual(failure,{code:'SAVE_FAILED',unchanged:true});assert.deepEqual(b.errors,[]);
  }finally{await b.close();}

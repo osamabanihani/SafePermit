@@ -2,6 +2,7 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const path=require('node:path');
 const fs=require('node:fs');
+const {signInAs}=require('./helpers/local-account.cjs');
 const {launch}=require('./helpers/browser.cjs');
 test('Commercial preview: honest requests, billing isolation, failure retention, translations and responsive pages',async()=>{
  const b=await launch(path.resolve(__dirname,'../src/SafePermit.Web/wwwroot'));
@@ -22,7 +23,7 @@ test('Commercial preview: honest requests, billing isolation, failure retention,
   assert.match(await b.eval(()=>document.querySelector('h1').textContent),/تعرّف/);
   await b.command('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:false});
   assert.equal(await b.eval(()=>document.documentElement.scrollWidth>innerWidth+1),false);await shot('request-mobile-ar');
-  await b.eval(()=>sessionStorage.setItem('safePermitDemoSession:v1','admin'));
+  await signInAs(b,'admin');
   await b.goto('/admin/subscription/');await b.delay(700);
   assert.equal(await b.eval(()=>document.querySelectorAll('[data-sp-nav-id="subscription"]').length),1);
   assert.match(await b.eval(()=>document.getElementById('subscriptionStatus').textContent),/لا يوجد/);
@@ -35,13 +36,13 @@ test('Commercial preview: honest requests, billing isolation, failure retention,
   assert.equal(await b.eval(()=>localStorage.getItem('safePermitSubmittedPermits')),null);
   assert.equal(await b.eval(()=>document.documentElement.scrollWidth>innerWidth+1),false);await shot('billing-mobile-ar');
   await b.command('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});await b.eval(()=>{SafePermitI18n.setLanguage('en');SafePermitTheme.setTheme('dark');});await b.delay(100);await shot('billing-desktop-dark');
-  const result=await b.eval(async()=>{sessionStorage.setItem('safePermitDemoSession:v1','worker');try{await SafePermitCommercialRepository.getBilling();return 'bad';}catch(e){return e.code;}});assert.equal(result,'ADMIN_REQUIRED');
+  await signInAs(b,'worker');const result=await b.eval(async()=>{try{await SafePermitCommercialRepository.getBilling();return 'bad';}catch(e){return e.code;}});assert.equal(result,'ADMIN_REQUIRED');
   await b.goto('/request-demo/');await b.delay(100);
   await b.eval(()=>{localStorage.setItem('safePermitCommercialPreview:v1','invalid');const f=document.getElementById('demoRequestForm');Object.entries({company:'Retain Me',name:'QA',email:'qa@example.test',people:'5'}).forEach(([k,v])=>f.elements[k].value=v);f.elements.consent.checked=true;f.requestSubmit();});await b.delay(100);
   assert.equal(await b.eval(()=>document.querySelector('[name=company]').value),'Retain Me');
   assert.equal(await b.eval(()=>document.getElementById('commercialFeedback').dataset.error),'true');
   assert.equal(await b.eval(()=>localStorage.getItem('safePermitCommercialPreview:v1')),'invalid');
-  await b.eval(()=>sessionStorage.setItem('safePermitDemoSession:v1','admin'));
+  await signInAs(b,'admin');
   // A synthetic backend response, injected before the default repository loads.
   await b.command('Page.addScriptToEvaluateOnNewDocument',{source:`window.SafePermitCommercialRepository={mode:'test-fixture',async getBilling(){return {profile:null,subscription:{includedSites:2,renewalDate:'2027-11-04'},invoices:[{number:'QA-ONLY',dueDate:'2026-12-01',totalMinor:199000,currency:'JOD',status:'issued'}]};}};`});
   await b.goto('/admin/subscription/');await b.delay(300);

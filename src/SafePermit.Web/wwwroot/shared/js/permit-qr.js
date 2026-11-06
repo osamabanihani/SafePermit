@@ -3,7 +3,6 @@
   "use strict";
   if (root.SafePermitPermitQR) return;
   const base = new URL("../../", document.currentScript.src);
-  const supported = /^PTW-(10\d\d|11\d\d|1200)$/;
   const valid = id => /^PTW-[A-Z0-9-]{1,24}$/.test(id);
   const text = (en, ar) => document.documentElement.lang === "ar" ? ar : en;
   let dismiss = null, pending = false;
@@ -37,18 +36,9 @@
       "تجريبي · غير موثّق. لا يمنح رمز QR تفويضًا للعمل ولا يثبت صلاحية التصريح. لا تبدأ العمل أو تستأنفه بناءً على هذا المرجع. تحقّق من الحالة الحالية عبر خادم موثوق قبل الاستخدام في الموقع."), "sp-qr-warning");
     warning.id = "sp-qr-warning";
     panel.append(heading, reference, warning);
-    if (supported.test(id)) {
-      const image = node("img");
-      image.width = image.height = 220;
-      image.alt = text("Unverified QR reference for ", "مرجع QR غير موثّق للتصريح ") + id;
-      image.src = new URL("shared/qr/permit-codes/" + id + ".svg", base).href;
-      image.addEventListener("error", () => {
-        image.replaceWith(node("p", text("QR image unavailable. Use the unverified reference link.", "صورة QR غير متاحة. استخدم الرابط المرجعي غير الموثّق.")));
-      });
-      panel.append(image);
-    } else panel.append(node("p", text(
-      "No offline QR image is available for this ID. Use the reference link; new codes require a trusted backend service.",
-      "لا تتوفر صورة QR محلية لهذا الرقم. استخدم الرابط المرجعي؛ تتطلب الرموز الجديدة خدمة خادم موثوقة.")));
+    panel.append(node("p", text(
+      "No QR image is available yet. Use the reference link; QR codes are issued and verified by the server.",
+      "لا تتوفر صورة QR بعد. استخدم الرابط المرجعي؛ تُصدر الخوادم رموز QR وتتحقق منها.")));
     const link = node("a", text("Open unverified reference (new tab)", "فتح المرجع غير الموثّق (علامة تبويب جديدة)"));
     link.href = new URL("permit-verify/?id=" + encodeURIComponent(id), base).href;
     link.target = "_blank";

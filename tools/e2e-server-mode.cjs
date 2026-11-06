@@ -42,7 +42,7 @@ function run(cmd, args, options = {}) { return spawnSync(cmd, args, { cwd: repo,
     await go('/admin/dashboard/');
     let at = await where();
     check('anonymous visitor is redirected from /admin/ to sign-in', /^\/auth\/login\//.test(at) && /sign-in-required/.test(at), at);
-    check('sign-in page hides every demo identity in server mode', await b.eval(() => !!document.querySelector('[data-demo-role]') && [...document.querySelectorAll('[data-demo-role]')].every(n => n.offsetParent === null)), 'demo buttons visible');
+    check('the sign-in page has no demo identity, quick role button or demo notice', await b.eval(() => !document.querySelector('[data-demo-role], .auth-demo, [data-sp-demo-only], #demoNotice')), 'demo markup present');
     check('sign-in page explains why', (await b.eval(() => document.getElementById('authMessage').textContent)).length > 5, '');
     await shot('login-server-mode');
 

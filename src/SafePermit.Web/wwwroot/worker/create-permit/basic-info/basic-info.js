@@ -95,33 +95,7 @@
   const summarySchedule = document.getElementById("summarySchedule");
   const summarySupervisor = document.getElementById("summarySupervisor");
 
-  const areasBySite = {
-    "factory-a": [
-      "Maintenance Room",
-      "Production Floor",
-      "Electrical Room"
-    ],
-    "plant-b": [
-      "Utility Area",
-      "Boiler Area",
-      "Mechanical Workshop"
-    ],
-    "warehouse-1": [
-      "Loading Bay",
-      "Storage Zone A",
-      "Storage Zone B"
-    ],
-    "warehouse-2": [
-      "Roof Access",
-      "Loading Area",
-      "Maintenance Corner"
-    ],
-    "tank-farm": [
-      "Tank 01",
-      "Tank 04",
-      "Pump Area"
-    ]
-  };
+  const areasBySite = {};
 
   function openSidebar() {
     sidebar.classList.add("is-open");

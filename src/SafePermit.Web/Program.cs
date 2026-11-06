@@ -34,7 +34,7 @@ if (!app.Environment.IsDevelopment())
 }
 
 // Auth:Mode=server makes the server the authority for the workspaces (pages are only served to the right signed-in role) and tells the
-// pages so. The default stays "local" until the data APIs replace the browser-local records (phase 4).
+// pages so. Server is the default since phase 5; "local" (Auth:Mode=local) only serves the legacy browser-test harness and is removed with it in phase 6.
 if (WorkspacePages.ServerMode(builder.Configuration))
 {
     if (databaseConfigured)

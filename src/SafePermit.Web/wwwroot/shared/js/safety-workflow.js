@@ -82,11 +82,7 @@ return clone({permitId:String(permitId),eligibleForDemoApproval:blocked.length==
 async function scanAndStore(){const findings=simopsCandidates(await root.SafePermitSafety.permits()),existing=await root.SafePermitSafety.list('conflicts');let added=0;for(const candidate of findings){if(existing.some(x=>x.id===candidate.id))continue;await root.SafePermitSafety.upsert('conflicts',candidate);added++;}return {detected:findings.length,added};}
 // Known legacy review fixtures are deliberately enumerated for the *demo only*.
 // They are NOT a substitute for server-side permit lookup or authorization.
-const legacyReviewFixtures=Object.freeze({
- 'PTW-1045':'Pending Admin Approval', 'PTW-1044':'Pending Admin Approval',
- 'PTW-1041':'Pending Admin Approval', 'PTW-1038':'Pending Admin Approval',
- 'PTW-1035':'Pending Admin Approval'
-});
+const legacyReviewFixtures=Object.freeze({});
 async function recordStopWork(input){
  if(!input?.permitId||!String(input.title||'').trim())throw Error('Stop-work needs a title and Permit ID');
  const permitId=String(input.permitId).trim();

@@ -51,7 +51,7 @@ body.sp-refined { color: var(--color-text); }
   line-height: 1.5;
 }
 .sp-refined :is([class$="-back-link"], .profile-side-link, .notification-item__footer a, .queue-review-button) { font-size: var(--type-label); min-height: 44px; display: inline-flex; align-items: center; }
-.sp-refined .auth-demo .auth-demo__btn { min-height: 44px; }
+
 .sp-refined tbody tr:focus-within { background: var(--color-surface-raised); }
 .sp-refined :is(.toolbar, .active-toolbar, .queue-toolbar, .permits-toolbar, .history-toolbar) { gap: 12px; }
 .sp-refined :is(.sp-async-state, .sp-list-feedback, .wizard-message, .review-message, #draftState, #activationFeedback, #result) {

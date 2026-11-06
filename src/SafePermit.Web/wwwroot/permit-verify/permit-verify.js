@@ -10,19 +10,14 @@
     try { const value = JSON.parse(localStorage.getItem(key)); return value == null ? fallback : value; }
     catch (_) { return fallback; }
   }
-  // Reuse the canonical demo adapter so archived PTW-1038 records receive
+  // Reuse the canonical adapter so records receive
   // the same metadata hydration as Admin Review. Never invent unknown permits.
   const records = window.SafePermitData && typeof window.SafePermitData.readKnownPermits === 'function'
     ? window.SafePermitData.readKnownPermits() : [];
   const record = records.find(p => p && String(p.id).toUpperCase() === id);
   const states = parse('safePermitAdminLifecycle', {});
   const override = states && typeof states === 'object' && !Array.isArray(states) ? states[id] : null;
-  const fixture = {
-    'PTW-1042': {type:'Electrical Maintenance',worker:'Omar Khalid',site:'Plant A · Unit 3',status:'Approved'},
-    'PTW-1039': {type:'Hot Work',worker:'Lina Odeh',site:'Factory B · Welding Bay',status:'Active'},
-    'PTW-1031': {type:'Working at Height',worker:'Yazan Ali',site:'Plant A · Roof Zone',status:'Active'},
-    'PTW-1028': {type:'Confined Space',worker:'Maya Saleh',site:'Utility Area · Tank 2',status:'Closed'}
-  }[id];
+  const fixture = null;
   if (!record && !fixture) {
     details.textContent = 'No permit record is available in this browser demo. A QR reference alone does not establish permit existence or validity.';
     return;
@@ -31,8 +26,7 @@
   const canonical = window.SafePermitData?.getPermit(id);
   const status = canonical?.status || (record?.status === 'Stopped' ? 'Stopped' : (override?.status || record?.status || fixture?.status || 'Unknown'));
   // Never conflate a lifecycle field with an authorization decision.
-  const fixtureExpiry = {'PTW-1042':'2026-10-10T17:00:00','PTW-1039':'2026-10-10T12:30:00',
-    'PTW-1031':'2026-10-10T15:00:00','PTW-1028':'2026-10-09T11:00:00'};
+  const fixtureExpiry = {};
   const end = info.endDate && info.endTime ? info.endDate+'T'+info.endTime :
     (info.endDate || info.endTime ? '' : (record?.end || record?.endDateTime || fixtureExpiry[id] || ''));
   const validFormat = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:?\d{2})?$/.test(end);

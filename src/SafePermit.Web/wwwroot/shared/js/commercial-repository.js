@@ -8,7 +8,7 @@
  function read(){const raw=localStorage.getItem(key);if(raw===null)return {requests:[],accounts:{}};let data;try{data=JSON.parse(raw);}catch(_){throw fail('STORAGE_INVALID');}if(!data||!Array.isArray(data.requests)||!data.accounts||typeof data.accounts!=='object'||Array.isArray(data.accounts))throw fail('STORAGE_INVALID');return data;}
  function write(data){const value=JSON.stringify(data);localStorage.setItem(key,value);if(localStorage.getItem(key)!==value)throw fail('WRITE_FAILED');}
  function lock(fn){return navigator.locks?.request?navigator.locks.request(key,fn):Promise.resolve().then(fn);}
- function actor(){const a=root.SafePermitAccounts?.sessionAccount();if(a?.workspaceRole==='admin')return 'account:'+a.id+':'+(a.createdAt||'legacy');if(!a&&sessionStorage.getItem('safePermitDemoSession:v1')==='admin')return 'demo:admin';throw fail('ADMIN_REQUIRED');}
+ function actor(){const a=root.SafePermitAccounts?.sessionAccount();if(a?.workspaceRole==='admin')return 'account:'+a.id+':'+(a.createdAt||'legacy');throw fail('ADMIN_REQUIRED');}
  const text=(v,n)=>{if(typeof v!=='string'||v.trim().length>n)throw fail('INVALID_INPUT');return v.trim();};
  const email=v=>{v=text(v,100);if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v))throw fail('INVALID_INPUT');return v;};
  function token(v){if(typeof v!=='string'||!/^[a-zA-Z0-9-]{16,100}$/.test(v))throw fail('INVALID_INPUT');return v;}

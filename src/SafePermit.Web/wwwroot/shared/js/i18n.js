@@ -150,7 +150,7 @@
     }
     if ((match = text.match(/^→\s*(.+)$/))) return "← " + known(match[1]);
 
-    // Composite labels such as "Factory A · Maintenance Room" or "Site · Active".
+    // Composite labels such as "Main plant · Pump house" or "Site · Active".
     if (text.includes(" · ")) {
       return text.split(" · ").map(function (part) {
         const localized = known(part);

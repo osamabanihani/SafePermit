@@ -39,6 +39,8 @@ test('Phase 4: browser design, focus, motion and populated-component checks',{ti
     const pairs=await b.eval(()=>['success','warning','danger','info','focus'].map(kind=>{const el=document.createElement('span');el.style.color='var(--color-'+kind+(kind==='focus'?'':'-text')+')';el.style.backgroundColor=kind==='focus'?'var(--color-surface)':'var(--color-'+kind+'-bg)';document.body.append(el);const s=getComputedStyle(el);const pair=[s.color,s.backgroundColor];el.remove();return pair;}));
     for(const pair of pairs)assert.ok(ratio(...pair.map(rgb))>=4.5,JSON.stringify({theme,pair}));
     await b.goto('/supervisor/review-queue/');
+    // The page ships no sample rows: add one badge of each level to the table so the contrast of the real styles is measured.
+    await b.eval(()=>{const body=document.querySelector('.queue-table tbody')||document.querySelector('.queue-table');for(const level of ['critical','high','medium','low'])body.insertAdjacentHTML('beforeend','<tr><td><span class="queue-risk queue-risk--'+level+'">'+level+'</span></td></tr>');});
     const risks=await b.eval(()=>[...document.querySelectorAll('.queue-table .queue-risk')].filter(e=>e.getClientRects().length).map(e=>{const s=getComputedStyle(e);return [s.color,s.backgroundColor];}));
     assert.ok(risks.length);for(const pair of risks)assert.ok(ratio(...pair.map(rgb))>=4.5,JSON.stringify({theme,pair}));
    }

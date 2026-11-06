@@ -27,17 +27,9 @@
   };
 
   const siteLabels = {
-    "factory-a": "Factory A",
-    "plant-b": "Plant B",
-    "warehouse-1": "Warehouse 1",
-    "warehouse-2": "Warehouse 2",
-    "tank-farm": "Tank Farm"
   };
 
   const supervisorLabels = {
-    "sup-001": "Ahmad Khalil",
-    "sup-002": "Sarah Nasser",
-    "sup-003": "Yousef Hamdan"
   };
 
   const checklistLabels = {
@@ -53,72 +45,7 @@
     toolbox: "Toolbox talk will be completed before work"
   };
 
-  const demoPermits = {
-    "PTW-1042": demoPermit("PTW-1042", "confined", "Tank Internal Inspection", "Internal inspection and minor maintenance inside Tank 04 before return to service.", "Omar Worker", "tank-farm", "tank-04", "2026-10-06", "23:30", "2026-10-07", "02:30", 3, [
-      hazard("Oxygen deficiency", 20, 17, "Continuous gas testing, forced ventilation, standby attendant, and rescue plan."),
-      hazard("Restricted access and egress", 12, 6, "Dedicated attendant, clear access path, tripod and retrieval equipment available."),
-      hazard("Unexpected process release", 15, 4, "Positive isolation, LOTO, drain and depressurize tank, verify isolation before entry.")
-    ]),
-    "PTW-1039": demoPermit("PTW-1039", "electrical", "Electrical Maintenance", "Planned electrical maintenance in the Factory A electrical room.", "Layla Hassan", "factory-a", "electrical-room", "2026-10-07", "08:00", "2026-10-07", "12:00", 2, [
-      hazard("Unexpected energization", 16, 12, "Apply LOTO, verify zero energy, and restrict access to authorized personnel."),
-      hazard("Arc flash exposure", 12, 6, "Use suitable PPE, insulated tools, and maintain approach boundaries.")
-    ]),
-    "PTW-1037": demoPermit("PTW-1037", "hot-work", "Hot Work - Pipe Repair", "Pipe repair requiring controlled hot-work activities in Plant B.", "Yazan Saleh", "plant-b", "utility-area", "2026-10-07", "10:00", "2026-10-07", "14:00", 4, [
-      hazard("Fire and ignition", 12, 6, "Remove combustibles, provide fire watch, extinguishers, and gas testing."),
-      hazard("Hot surfaces", 8, 4, "Use gloves, barriers, and cool-down controls before handling.")
-    ]),
-    "PTW-1034": demoPermit("PTW-1034", "general", "General Maintenance", "Routine maintenance work at Warehouse 1 loading bay.", "Rami Nasser", "warehouse-1", "loading-bay", "2026-10-08", "13:00", "2026-10-08", "16:00", 2, [
-      hazard("Moving equipment", 6, 3, "Coordinate with operations and isolate the immediate work area.")
-    ]),
-    "PTW-1033": demoPermit("PTW-1033", "height", "Work at Height", "Roof access inspection and minor maintenance at Warehouse 2.", "Nour Ali", "warehouse-2", "roof-access", "2026-10-09", "07:30", "2026-10-09", "11:30", 3, [
-      hazard("Fall from height", 12, 6, "Use full-body harnesses, approved anchors, controlled access, and an exclusion zone.")
-    ])
-  };
-
-  function hazard(name, initialScore, residualScore, controls) {
-    return {
-      hazard: name,
-      initialScore: initialScore,
-      residualScore: residualScore,
-      controls: controls
-    };
-  }
-
-  function demoPermit(id, permitType, workTitle, description, workerName, site, area, startDate, startTime, endDate, endTime, workerCount, hazards) {
-    return {
-      id: id,
-      basicInfo: {
-        permitType: permitType,
-        workTitle: workTitle,
-        description: description,
-        workerName: workerName,
-        site: site,
-        area: area,
-        startDate: startDate,
-        startTime: startTime,
-        endDate: endDate,
-        endTime: endTime,
-        workerCount: workerCount,
-        supervisor: "sup-001"
-      },
-      riskAssessment: { hazards: hazards },
-      safetyChecklist: {
-        answers: [
-          { item: "ppe", answer: "yes", required: true },
-          { item: "isolation", answer: "yes", required: true },
-          { item: "loto", answer: "yes", required: true },
-          { item: "barricade", answer: "yes", required: true },
-          { item: "tools", answer: "yes", required: true },
-          { item: "access", answer: "yes", required: true },
-          { item: "emergency", answer: "yes", required: true },
-          { item: "toolbox", answer: "yes", required: true }
-        ],
-        confirmed: true
-      },
-      status: "Pending Supervisor Review",
-      submittedAt: "2026-10-06T18:00:00"
-    };
-  }
+  const demoPermits = {};
 
   function escapeHTML(value) {
     return String(value == null ? "" : value)
@@ -397,7 +324,7 @@
     const actor = window.SafePermitAccounts?.sessionAccount();
     const decisionRecord = {
       permitId: currentPermit.id,
-      reviewer: actor ? actor.name : "Ahmad Khalil",
+      reviewer: actor ? actor.name : "",
       ...(actor ? {
         reviewerAccountId:String(actor.id),
         reviewerAccountCreatedAt:String(actor.createdAt || "legacy")

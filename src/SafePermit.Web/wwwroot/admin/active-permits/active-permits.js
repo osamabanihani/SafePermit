@@ -3,12 +3,7 @@
   const listEl = document.getElementById('activePermitList');
   const search = document.getElementById('permitSearch');
   const filter = document.getElementById('statusFilter');
-  const demo = [
-    {id:'PTW-1042',worker:'Omar Khalid',type:'Electrical Maintenance',site:'Plant A · Unit 3',status:'Approved',end:'2026-10-10T17:00:00'},
-    {id:'PTW-1039',worker:'Lina Odeh',type:'Hot Work',site:'Factory B · Welding Bay',status:'Active',end:'2026-10-10T12:30:00'},
-    {id:'PTW-1031',worker:'Yazan Ali',type:'Working at Height',site:'Plant A · Roof Zone',status:'Active',end:'2026-10-10T15:00:00'},
-    {id:'PTW-1028',worker:'Maya Saleh',type:'Confined Space',site:'Utility Area · Tank 2',status:'Closed',end:'2026-10-09T11:00:00'}
-  ];
+  const demo = [];
   const visibleStatuses = new Set(['Approved','Active','Closed','Stopped','Cancelled','Expired']);
   let entries = [];
   let operationPending = false;
