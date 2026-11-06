@@ -23,6 +23,8 @@ public static class Policies
     public const string SettingsAdmin = "SettingsAdmin";
     /// <summary>Any active account with a live role grant of the four product roles (read-only company reference data).</summary>
     public const string AnyRole = "AnyRole";
+    /// <summary>The platform owner of the commercial workspace. A company Admin is never a platform owner.</summary>
+    public const string PlatformOwner = "PlatformOwner";
 
     public static string? ForWorkspace(string name) => name switch
     {
@@ -30,6 +32,7 @@ public static class Policies
         "supervisor" => Supervisor,
         "safety" => SafetyOfficer,
         "admin" => Admin,
+        "platform-owner" => PlatformOwner,
         _ => null,
     };
 }

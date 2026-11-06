@@ -575,6 +575,40 @@ namespace SafePermit.Data.Migrations
                     b.ToTable("commercial_audit_events", (string)null);
                 });
 
+            modelBuilder.Entity("SafePermit.Data.Entities.CommercialBillingProfile", b =>
+                {
+                    b.Property<string>("OwnerKey")
+                        .HasColumnType("nvarchar(300)")
+                        .HasColumnName("owner_key");
+
+                    b.Property<string>("Address")
+                        .HasColumnType("nvarchar(300)")
+                        .HasColumnName("address");
+
+                    b.Property<string>("BillingEmail")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("billing_email");
+
+                    b.Property<string>("LegalName")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(120)")
+                        .HasColumnName("legal_name");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2(3)")
+                        .HasColumnName("updated_at")
+                        .HasDefaultValueSql("(SYSUTCDATETIME())");
+
+                    b.HasKey("OwnerKey")
+                        .HasName("PK_commercial_billing_profiles");
+
+                    b.ToTable("commercial_billing_profiles", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_commercial_billing_profiles_name", "LEN([legal_name]) >= 1");
+                        });
+                });
+
             modelBuilder.Entity("SafePermit.Data.Entities.CommercialCustomer", b =>
                 {
                     b.Property<string>("Id")
@@ -2154,6 +2188,10 @@ namespace SafePermit.Data.Migrations
                         .HasColumnType("date")
                         .HasColumnName("paid_date");
 
+                    b.Property<string>("ProviderRef")
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("provider_ref");
+
                     b.Property<DateTime>("RecordedAt")
                         .HasColumnType("datetime2(3)")
                         .HasColumnName("recorded_at")
@@ -2175,6 +2213,11 @@ namespace SafePermit.Data.Migrations
                         .IsUnique()
                         .HasDatabaseName("UQ_payments_invoice_id");
 
+                    b.HasIndex("ProviderRef")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_payments_provider_ref")
+                        .HasFilter("[provider_ref] IS NOT NULL");
+
                     b.HasIndex("Reference")
                         .IsUnique()
                         .HasDatabaseName("UQ_payments_reference");
@@ -2185,9 +2228,125 @@ namespace SafePermit.Data.Migrations
 
                             t.HasCheckConstraint("CK_payments_currency", "[currency] IN (N'JOD', N'USD')");
 
-                            t.HasCheckConstraint("CK_payments_method", "[method] IN (N'BANK_TRANSFER')");
+                            t.HasCheckConstraint("CK_payments_method", "[method] IN (N'BANK_TRANSFER', N'ONLINE_CARD')");
 
                             t.HasCheckConstraint("CK_payments_text", "LEN([reference]) >= 5 AND LEN([note]) >= 10");
+                        });
+                });
+
+            modelBuilder.Entity("SafePermit.Data.Entities.PaymentCheckoutSession", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasColumnType("char(36)")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("(CONVERT(char(36), NEWID()))");
+
+                    b.Property<long>("AmountMinor")
+                        .HasColumnType("bigint")
+                        .HasColumnName("amount_minor");
+
+                    b.Property<DateTime?>("CompletedAt")
+                        .HasColumnType("datetime2(3)")
+                        .HasColumnName("completed_at");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2(3)")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("(SYSUTCDATETIME())");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasColumnType("nchar(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<string>("InvoiceId")
+                        .IsRequired()
+                        .HasColumnType("char(36)")
+                        .HasColumnName("invoice_id");
+
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(20)")
+                        .HasColumnName("provider")
+                        .HasDefaultValueSql("N'STRIPE'");
+
+                    b.Property<string>("ProviderSessionId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("provider_session_id");
+
+                    b.Property<string>("RequestedBy")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("requested_by");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(20)")
+                        .HasColumnName("status")
+                        .HasDefaultValueSql("N'OPEN'");
+
+                    b.HasKey("Id")
+                        .HasName("PK_payment_checkout_sessions");
+
+                    b.HasIndex("ProviderSessionId")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_payment_checkout_sessions_provider_session_id");
+
+                    b.HasIndex("InvoiceId", "Status")
+                        .HasDatabaseName("IX_payment_checkout_sessions_invoice_id_status");
+
+                    b.ToTable("payment_checkout_sessions", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_payment_checkout_sessions_amount", "[amount_minor] > 0 AND [amount_minor] <= 1000000000000");
+
+                            t.HasCheckConstraint("CK_payment_checkout_sessions_currency", "[currency] IN (N'JOD', N'USD')");
+
+                            t.HasCheckConstraint("CK_payment_checkout_sessions_provider", "[provider] IN (N'STRIPE')");
+
+                            t.HasCheckConstraint("CK_payment_checkout_sessions_status", "[status] IN (N'OPEN', N'COMPLETED', N'EXPIRED')");
+                        });
+                });
+
+            modelBuilder.Entity("SafePermit.Data.Entities.PaymentWebhookEvent", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Detail")
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("detail");
+
+                    b.Property<string>("EventType")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("event_type");
+
+                    b.Property<string>("Outcome")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(30)")
+                        .HasColumnName("outcome");
+
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(20)")
+                        .HasColumnName("provider")
+                        .HasDefaultValueSql("N'STRIPE'");
+
+                    b.Property<DateTime>("ReceivedAt")
+                        .HasColumnType("datetime2(3)")
+                        .HasColumnName("received_at")
+                        .HasDefaultValueSql("(SYSUTCDATETIME())");
+
+                    b.HasKey("Id")
+                        .HasName("PK_payment_webhook_events");
+
+                    b.ToTable("payment_webhook_events", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_payment_webhook_events_outcome", "[outcome] IN (N'APPLIED', N'IGNORED', N'REJECTED')");
+
+                            t.HasCheckConstraint("CK_payment_webhook_events_provider", "[provider] IN (N'STRIPE')");
                         });
                 });
 
@@ -4133,7 +4292,7 @@ namespace SafePermit.Data.Migrations
 
                     b.ToTable("roles", null, t =>
                         {
-                            t.HasCheckConstraint("CK_roles_key", "[key] IN (N'WORKER', N'SITE_SUPERVISOR', N'SAFETY_MANAGER', N'ORG_ADMIN', N'SYSTEM_ADMIN')");
+                            t.HasCheckConstraint("CK_roles_key", "[key] IN (N'WORKER', N'SITE_SUPERVISOR', N'SAFETY_MANAGER', N'ORG_ADMIN', N'SYSTEM_ADMIN', N'PLATFORM_OWNER')");
                         });
                 });
 
@@ -5962,6 +6121,18 @@ namespace SafePermit.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("FK_payments_invoice_id_invoices");
+
+                    b.Navigation("Invoice");
+                });
+
+            modelBuilder.Entity("SafePermit.Data.Entities.PaymentCheckoutSession", b =>
+                {
+                    b.HasOne("SafePermit.Data.Entities.Invoix", "Invoice")
+                        .WithMany()
+                        .HasForeignKey("InvoiceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_payment_checkout_sessions_invoice_id_invoices");
 
                     b.Navigation("Invoice");
                 });

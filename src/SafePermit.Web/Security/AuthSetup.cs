@@ -73,6 +73,9 @@ public static class AuthSetup
         services.AddScoped<SafePermit.Web.Permits.AuditWriterForPermits>();
         services.AddScoped<SafePermit.Web.Permits.PermitService>();
         services.AddScoped<SafePermit.Web.Permits.SafetyService>();
+        services.AddScoped<SafePermit.Web.Commercial.CommercialService>();
+        services.AddScoped<SafePermit.Web.Commercial.PaymentService>();
+        services.AddHttpClient<SafePermit.Web.Commercial.IPaymentGateway, SafePermit.Web.Commercial.StripeGateway>();
         services.AddHostedService<SafePermit.Web.Permits.PermitExpiryService>();
         services.AddScoped<OrganizationProvider>();
         services.AddAuthorizationBuilder()
@@ -82,6 +85,7 @@ public static class AuthSetup
             .AddPolicy(Policies.SafetyOfficer, p => p.AddRequirements(new AccessRequirement([RoleKeys.SafetyOfficer])))
             // Admin is company-wide only: a grant limited to one site never makes someone an Admin.
             .AddPolicy(Policies.Admin, p => p.AddRequirements(new AccessRequirement([RoleKeys.Admin, RoleKeys.SystemAdmin], companyWideOnly: true)))
+            .AddPolicy(Policies.PlatformOwner, p => p.AddRequirements(new AccessRequirement([RoleKeys.PlatformOwner], companyWideOnly: true)))
             .AddPolicy(Policies.AnyRole, p => p.AddRequirements(new AccessRequirement([RoleKeys.Worker, RoleKeys.Supervisor, RoleKeys.SafetyOfficer, RoleKeys.Admin, RoleKeys.SystemAdmin])))
             .AddPolicy(Policies.SiteAdmin, p => p.AddRequirements(new AccessRequirement([RoleKeys.Admin, RoleKeys.SystemAdmin], companyWideOnly: true, permission: PermissionKeys.SiteManage)))
             .AddPolicy(Policies.SettingsAdmin, p => p.AddRequirements(new AccessRequirement([RoleKeys.Admin, RoleKeys.SystemAdmin], companyWideOnly: true, permission: PermissionKeys.SettingsManage)))

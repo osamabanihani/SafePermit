@@ -79,6 +79,9 @@ public class SafePermitDbContext(DbContextOptions<SafePermitDbContext> options) 
     public DbSet<Agreement> Agreements => Set<Agreement>();
     public DbSet<Invoix> Invoices => Set<Invoix>();
     public DbSet<Payment> Payments => Set<Payment>();
+    public DbSet<CommercialBillingProfile> CommercialBillingProfiles => Set<CommercialBillingProfile>();
+    public DbSet<PaymentCheckoutSession> PaymentCheckoutSessions => Set<PaymentCheckoutSession>();
+    public DbSet<PaymentWebhookEvent> PaymentWebhookEvents => Set<PaymentWebhookEvent>();
     public DbSet<CommercialAuditEvent> CommercialAuditEvents => Set<CommercialAuditEvent>();
     public DbSet<CommercialOperation> CommercialOperations => Set<CommercialOperation>();
 

@@ -1,0 +1,157 @@
+using System.Text;
+using System.Text.Json;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using SafePermit.Data.Entities;
+using SafePermit.Web.Controllers;
+using SafePermit.Web.Security;
+
+namespace SafePermit.Web.Commercial;
+
+public sealed record OwnerProfileInput(string DisplayName);
+public sealed record OwnerPasswordInput(string CurrentPassword, string NewPassword);
+
+public abstract class CommercialControllerBase : ControllerBase
+{
+    protected async Task<IActionResult> RunAsync(Func<Task<object>> work)
+    {
+        try { return Ok(await work()); }
+        catch (CommercialException e) { return StatusCode(e.Status, new ErrorResponse(e.Code, e.Code)); }
+    }
+
+    protected string Key => Request.Headers["Idempotency-Key"].ToString();
+    protected string UserId => User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)!.Value;
+}
+
+/// <summary>
+/// The platform owner commercial workspace (docs/PLATFORM-OWNER-API.proposed.json). Only an account holding the PLATFORM_OWNER role may use it; a company Admin is
+/// refused. Every write needs the antiforgery header and an Idempotency-Key, and the server decides every transition.
+/// </summary>
+[ApiController]
+[Route("api/owner")]
+[AutoValidateAntiforgeryToken]
+[Authorize(Policy = Policies.PlatformOwner)]
+public sealed class OwnerController(CommercialService commercial, UserManager<User> users, SignInManager<User> signIn, SafePermit.Data.SafePermitDbContext db, AuditWriter audit) : CommercialControllerBase
+{
+    private const int SessionHours = 8;
+
+    private object SessionView(User user) => new { scope = "platform-owner", expiresAt = CommercialService.Stamp(DateTime.UtcNow.AddHours(SessionHours)), displayName = user.FullName, email = user.Email, emailVerified = user.EmailConfirmed };
+
+    [HttpGet("session")]
+    public async Task<IActionResult> Session()
+    {
+        var user = await users.GetUserAsync(User);
+        return user is null ? Unauthorized() : Ok(SessionView(user));
+    }
+
+    [HttpDelete("session")]
+    public async Task<IActionResult> EndSession()
+    {
+        await signIn.SignOutAsync();
+        IdentityCookie.Clear(Response);
+        return NoContent();
+    }
+
+    [HttpPatch("profile")]
+    public async Task<IActionResult> Profile([FromBody] OwnerProfileInput input, CancellationToken cancel)
+    {
+        var name = (input.DisplayName ?? "").Trim();
+        if (name.Length is 0 or > 80) return BadRequest(new ErrorResponse("INVALID_INPUT", "Enter a display name of up to 80 characters."));
+        var user = await users.GetUserAsync(User);
+        if (user is null) return Unauthorized();
+        user.FullName = name; user.UpdatedAt = DateTime.UtcNow;
+        await users.UpdateAsync(user);
+        audit.Add("PLATFORM_OWNER_PROFILE_UPDATED", user.Id, "user", user.Id);
+        await db.SaveChangesAsync(cancel);
+        return Ok(SessionView(user));
+    }
+
+    [HttpPost("password")]
+    public async Task<IActionResult> Password([FromBody] OwnerPasswordInput input, CancellationToken cancel)
+    {
+        var user = await users.GetUserAsync(User);
+        if (user is null) return Unauthorized();
+        if (input.CurrentPassword == input.NewPassword) return BadRequest(new ErrorResponse("PASSWORD_REUSED", "Choose a password different from the current one."));
+        var result = await users.ChangePasswordAsync(user, input.CurrentPassword ?? "", input.NewPassword ?? "");
+        if (!result.Succeeded)
+            return BadRequest(result.Errors.Any(e => e.Code == "PasswordMismatch")
+                ? new ErrorResponse("CURRENT_PASSWORD_INCORRECT", "The current password is not correct.")
+                : new ErrorResponse("PASSWORD_REJECTED", string.Join(" ", result.Errors.Select(e => e.Description))));
+        user.PasswordChangedAt = DateTime.UtcNow; user.UpdatedAt = DateTime.UtcNow;
+        await users.UpdateAsync(user);
+        audit.Add("PLATFORM_OWNER_PASSWORD_CHANGED", user.Id, "user", user.Id);
+        await db.SaveChangesAsync(cancel);
+        await signIn.RefreshSignInAsync(user);
+        return NoContent();
+    }
+
+    [HttpGet("commercial-snapshot")]
+    public Task<IActionResult> Snapshot(CancellationToken cancel) => RunAsync(() => commercial.SnapshotAsync(cancel));
+
+    private Task<IActionResult> Command(Func<Task<JsonElement>> work) => RunAsync(async () => (object)await work());
+
+    [HttpPost("lead-events")] public Task<IActionResult> Lead([FromBody] LeadUpdateInput input, CancellationToken cancel) => Command(() => commercial.UpdateLeadAsync(input, Key, cancel));
+    [HttpPost("companies")] public Task<IActionResult> Company([FromBody] CompanyInput input, CancellationToken cancel) => Command(() => commercial.CreateCompanyAsync(input, Key, cancel));
+    [HttpPost("company-billing-links")] public Task<IActionResult> Link([FromBody] BillingLinkInput input, CancellationToken cancel) => Command(() => commercial.LinkBillingAsync(input, Key, cancel));
+    [HttpPost("quotes")] public Task<IActionResult> Quote([FromBody] QuoteInput input, CancellationToken cancel) => Command(() => commercial.CreateQuoteAsync(input, Key, cancel));
+    [HttpPost("quote-decisions")] public Task<IActionResult> QuoteDecision([FromBody] QuoteDecisionInput input, CancellationToken cancel) => Command(() => commercial.UpdateQuoteAsync(input, Key, cancel));
+    [HttpPost("agreements")] public Task<IActionResult> Agreement([FromBody] AgreementInput input, CancellationToken cancel) => Command(() => commercial.CreateAgreementAsync(input, Key, cancel));
+    [HttpPost("invoices")] public Task<IActionResult> Invoice([FromBody] InvoiceInput input, CancellationToken cancel) => Command(() => commercial.IssueInvoiceAsync(input, Key, cancel));
+    [HttpPost("manual-transfers")] public Task<IActionResult> Transfer([FromBody] TransferInput input, CancellationToken cancel) => Command(() => commercial.RecordTransferAsync(input, Key, cancel));
+    [HttpPost("setup-confirmations")] public Task<IActionResult> Setup([FromBody] SetupInput input, CancellationToken cancel) => Command(() => commercial.ConfirmSetupAsync(input, Key, cancel));
+}
+
+/// <summary>The public demo request, the company Admin billing page, and the payment provider webhook.</summary>
+[ApiController]
+[AutoValidateAntiforgeryToken]
+public sealed class BillingController(CommercialService commercial, PaymentService payments, IConfiguration configuration) : CommercialControllerBase
+{
+    [HttpPost("api/commercial/demo-requests")]
+    [AllowAnonymous]
+    [EnableRateLimiting(AuthSetup.ContactRateLimit)]
+    public Task<IActionResult> Demo([FromBody] DemoRequestInput input, CancellationToken cancel) => RunAsync(async () => (object)await commercial.SubmitDemoAsync(input, Key, cancel));
+
+    [HttpGet("api/billing")]
+    [Authorize(Policy = Policies.Admin)]
+    public Task<IActionResult> Billing(CancellationToken cancel) => RunAsync(() => commercial.GetBillingAsync(CommercialService.BillingKeyOf(UserId), payments.CanPayOnline, cancel));
+
+    [HttpPut("api/billing/profile")]
+    [Authorize(Policy = Policies.Admin)]
+    public Task<IActionResult> Profile([FromBody] BillingProfileInput input, CancellationToken cancel) => RunAsync(() => commercial.SaveProfileAsync(CommercialService.BillingKeyOf(UserId), input, cancel));
+
+    [HttpPost("api/billing/requests")]
+    [Authorize(Policy = Policies.Admin)]
+    public Task<IActionResult> RequestInvoice([FromBody] BillingRequestInput input, CancellationToken cancel) => RunAsync(async () => (object)await commercial.RequestInvoiceAsync(CommercialService.BillingKeyOf(UserId), input, Key, cancel));
+
+    [HttpPost("api/billing/invoices/{id}/checkout")]
+    [Authorize(Policy = Policies.Admin)]
+    public Task<IActionResult> Checkout(string id, CancellationToken cancel) => RunAsync(async () =>
+    {
+        var baseUrl = (configuration["PublicBaseUrl"] ?? $"{Request.Scheme}://{Request.Host}").TrimEnd('/');
+        return await payments.StartCheckoutAsync(CommercialService.BillingKeyOf(UserId), id, baseUrl, "account:" + UserId, cancel);
+    });
+
+    /// <summary>
+    /// Stripe calls this. No cookie or antiforgery token (the signature is the proof): the raw body is verified against the webhook secret and a time window,
+    /// the event id is stored so a redelivery changes nothing, and amount, currency, invoice and session must match what the server stored.
+    /// </summary>
+    [HttpPost("api/payments/stripe/webhook")]
+    [AllowAnonymous]
+    [IgnoreAntiforgeryToken]
+    public async Task<IActionResult> Webhook(CancellationToken cancel)
+    {
+        if (Request.ContentLength is > 1_000_000) return StatusCode(StatusCodes.Status413PayloadTooLarge);
+        using var reader = new StreamReader(Request.Body, Encoding.UTF8, leaveOpen: true);
+        var body = await reader.ReadToEndAsync(cancel);
+        var result = await payments.HandleWebhookAsync(body, Request.Headers["Stripe-Signature"].ToString(), cancel);
+        return result switch
+        {
+            PaymentService.WebhookResult.NotConfigured => StatusCode(StatusCodes.Status503ServiceUnavailable, new ErrorResponse("PAYMENTS_NOT_CONFIGURED", "Online payments are not configured.")),
+            PaymentService.WebhookResult.BadSignature => BadRequest(new ErrorResponse("BAD_SIGNATURE", "The signature could not be verified.")),
+            PaymentService.WebhookResult.BadPayload => BadRequest(new ErrorResponse("BAD_PAYLOAD", "The event could not be read.")),
+            _ => Ok(new { received = true, status = result.ToString().ToLowerInvariant() }),
+        };
+    }
+}

@@ -1,6 +1,6 @@
 # SafePermit database design
 
-SQL Server (T-SQL) reference model: **74 tables, 836 columns, 204 relationships, 9 groups.**
+SQL Server (T-SQL) reference model: **77 tables, 858 columns, 205 relationships, 9 groups.**
 
 This file is generated from [`database-data.js`](database-data.js), the single source of truth. The interactive version (ER diagram, schema diagram, tables explorer, SQL, rules) is [`database.html`](database.html); open it through a local web server. The SQL is in [`database.sql`](database.sql).
 
@@ -21,7 +21,7 @@ This file is generated from [`database-data.js`](database-data.js), the single s
 |---|---|---|
 | Browser prototype + historical database | The prototype stores this data today and the historical database already has the table. | 32 |
 | Historical database only | In the historical dictionary; the browser prototype does not use it yet. | 26 |
-| Proposed table, stored by the browser prototype | Not in the historical database. The frontend keeps this data in the browser and a backend needs a table for it. | 16 |
+| Proposed table, stored by the browser prototype | Not in the historical database. The frontend keeps this data in the browser and a backend needs a table for it. | 19 |
 
 - **Baseline:** one company per installation, SQL Server, ASP.NET Core MVC with EF Core and ASP.NET Identity.
 - **Platform Owner:** the commercial tables (group *Platform Owner (commercial)*) are a separate boundary. No foreign key links them to company tables; where they are deployed is an open decision.
@@ -237,6 +237,7 @@ erDiagram
     agreements |o--|| quotations : "made from"
     invoices |o--|| agreements : "bills"
     payments |o--|| invoices : "settles"
+    payment_checkout_sessions }o--|| invoices : "pays through"
 ```
 
 Notation: `||` exactly one, `|o` / `o|` zero or one, `}o` / `o{` zero or more.
@@ -545,7 +546,7 @@ The role definitions (Worker, Supervisor, Safety Officer, Admin and the bootstra
 | `id` | `char(36)` | no | PK | `CONVERT(char(36), NEWID())` |
 | `created_at` | `datetime2(3)` | no |  | `SYSUTCDATETIME()` |
 | `description` | `nvarchar(500)` | yes |  |  |
-| `key` | `nvarchar(60)` | no | UQ | one of: `WORKER`, `SITE_SUPERVISOR`, `SAFETY_MANAGER`, `ORG_ADMIN`, `SYSTEM_ADMIN` |
+| `key` | `nvarchar(60)` | no | UQ | one of: `WORKER`, `SITE_SUPERVISOR`, `SAFETY_MANAGER`, `ORG_ADMIN`, `SYSTEM_ADMIN`, `PLATFORM_OWNER` |
 | `name` | `nvarchar(120)` | no |  |  |
 | `scope` | `nvarchar(30)` | no |  |  |
 | `updated_at` | `datetime2(3)` | no |  | `SYSUTCDATETIME()` |
@@ -2269,7 +2270,7 @@ Constraints: check `CK_organization_settings_hours`: `[default_task_hours] > 0 A
 Points to: `organizations`  
 Referenced by: nothing
 
-### 3.9 Platform Owner (commercial) (9 tables)
+### 3.9 Platform Owner (commercial) (12 tables)
 
 ```mermaid
 erDiagram
@@ -2302,7 +2303,19 @@ erDiagram
     payments {
         char id PK
         char invoice_id FK, UK
+        nvarchar provider_ref UK
         nvarchar reference UK
+    }
+    commercial_billing_profiles {
+        nvarchar owner_key PK
+    }
+    payment_checkout_sessions {
+        char id PK
+        char invoice_id FK
+        nvarchar provider_session_id UK
+    }
+    payment_webhook_events {
+        nvarchar id PK
     }
     commercial_audit_events {
         char id PK
@@ -2317,6 +2330,7 @@ erDiagram
     agreements |o--|| quotations : "made from"
     invoices |o--|| agreements : "bills"
     payments |o--|| invoices : "settles"
+    payment_checkout_sessions }o--|| invoices : "pays through"
 ```
 
 Keys only (PK, FK, UK). Relationships drawn are the ones inside this group; links to other groups are listed per table below.
@@ -2442,11 +2456,11 @@ A preview invoice for an agreement. The amount is a snapshot of the accepted quo
 Constraints: check `CK_invoices_amount`: `[total_minor] > 0 AND [total_minor] <= 1000000000000`
 
 Points to: `agreements`  
-Referenced by: `payments`
+Referenced by: `payments`, `payment_checkout_sessions`
 
 #### `payments`
 
-A manually recorded full bank transfer for one invoice. Not a verified bank receipt. A future payment provider reference and verified state would be added here. *(Proposed (prototype stores it); 9 columns; key: id)*
+The full payment of one invoice: a manually recorded bank transfer (not a verified bank receipt), or an online card payment confirmed by the payment provider's signed webhook (provider_ref holds the provider's payment id). *(Proposed (prototype stores it); 10 columns; key: id)*
 
 | Column | Type | Null | Keys | Default / allowed values |
 |---|---|---|---|---|
@@ -2454,7 +2468,8 @@ A manually recorded full bank transfer for one invoice. Not a verified bank rece
 | `invoice_id` | `char(36)` | no | FK, UQ |  |
 | `total_minor` | `bigint` | no |  |  |
 | `currency` | `nchar(3)` | no |  | one of: `JOD`, `USD` |
-| `method` | `nvarchar(20)` | no |  | `N'BANK_TRANSFER'`; one of: `BANK_TRANSFER` |
+| `method` | `nvarchar(20)` | no |  | `N'BANK_TRANSFER'`; one of: `BANK_TRANSFER`, `ONLINE_CARD` |
+| `provider_ref` | `nvarchar(100)` | yes | UQ |  |
 | `reference` | `nvarchar(100)` | no | UQ |  |
 | `note` | `nvarchar(500)` | no |  |  |
 | `paid_date` | `date` | no |  |  |
@@ -2463,6 +2478,61 @@ A manually recorded full bank transfer for one invoice. Not a verified bank rece
 Constraints: check `CK_payments_amount`: `[total_minor] > 0 AND [total_minor] <= 1000000000000` · check `CK_payments_text`: `LEN([reference]) >= 5 AND LEN([note]) >= 10`
 
 Points to: `invoices`  
+Referenced by: nothing
+
+#### `commercial_billing_profiles`
+
+The latest billing details a company Admin saved (legal name, billing email, address). One row per billing key (the Admin account); it is copied into quotation and renewal requests and grants no operational access. *(Proposed (prototype stores it); 5 columns; key: owner_key)*
+
+| Column | Type | Null | Keys | Default / allowed values |
+|---|---|---|---|---|
+| `owner_key` | `nvarchar(300)` | no | PK |  |
+| `legal_name` | `nvarchar(120)` | no |  |  |
+| `billing_email` | `nvarchar(100)` | no |  |  |
+| `address` | `nvarchar(300)` | yes |  |  |
+| `updated_at` | `datetime2(3)` | no |  | `SYSUTCDATETIME()` |
+
+Constraints: check `CK_commercial_billing_profiles_name`: `LEN([legal_name]) >= 1`
+
+Points to: nothing  
+Referenced by: nothing
+
+#### `payment_checkout_sessions`
+
+A hosted checkout page opened at the payment provider for one invoice. It holds no card data; the invoice is paid only when the provider's signed webhook is verified. *(Proposed (prototype stores it); 10 columns; key: id)*
+
+| Column | Type | Null | Keys | Default / allowed values |
+|---|---|---|---|---|
+| `id` | `char(36)` | no | PK | `CONVERT(char(36), NEWID())` |
+| `invoice_id` | `char(36)` | no | FK |  |
+| `provider` | `nvarchar(20)` | no |  | `N'STRIPE'`; one of: `STRIPE` |
+| `provider_session_id` | `nvarchar(100)` | no | UQ |  |
+| `amount_minor` | `bigint` | no |  |  |
+| `currency` | `nchar(3)` | no |  | one of: `JOD`, `USD` |
+| `status` | `nvarchar(20)` | no |  | `N'OPEN'`; one of: `OPEN`, `COMPLETED`, `EXPIRED` |
+| `requested_by` | `nvarchar(100)` | no |  |  |
+| `created_at` | `datetime2(3)` | no |  | `SYSUTCDATETIME()` |
+| `completed_at` | `datetime2(3)` | yes |  |  |
+
+Constraints: check `CK_payment_checkout_sessions_amount`: `[amount_minor] > 0 AND [amount_minor] <= 1000000000000` · index (invoice_id, status)
+
+Points to: `invoices`  
+Referenced by: nothing
+
+#### `payment_webhook_events`
+
+Every signed event received from the payment provider, keyed by the provider's event id so a redelivered event is never applied twice. Only verified events are stored. *(Proposed (prototype stores it); 6 columns; key: id)*
+
+| Column | Type | Null | Keys | Default / allowed values |
+|---|---|---|---|---|
+| `id` | `nvarchar(100)` | no | PK |  |
+| `provider` | `nvarchar(20)` | no |  | `N'STRIPE'`; one of: `STRIPE` |
+| `event_type` | `nvarchar(100)` | no |  |  |
+| `outcome` | `nvarchar(30)` | no |  | one of: `APPLIED`, `IGNORED`, `REJECTED` |
+| `detail` | `nvarchar(500)` | yes |  |  |
+| `received_at` | `datetime2(3)` | no |  | `SYSUTCDATETIME()` |
+
+Points to: nothing  
 Referenced by: nothing
 
 #### `commercial_audit_events`
@@ -2511,71 +2581,74 @@ Referenced by: nothing
 | 7 | `checklist_template_items` | Permit setup | Historical DB only | 13 | id | The questions of a checklist template, with answer type and limits. |
 | 8 | `checklist_templates` | Permit setup | Prototype + historical DB | 9 | id | Versioned safety checklists attached to a permit type. |
 | 9 | `commercial_audit_events` | Platform Owner (commercial) | Proposed (prototype stores it) | 6 | id | Append-only history of commercial actions. The entity reference points at any commercial record, so it has no foreign key. |
-| 10 | `commercial_customers` | Platform Owner (commercial) | Proposed (prototype stores it) | 6 | id | The commercial customer record created from a contacted request, with billing details. It is not a company installation and grants no operational access. |
-| 11 | `commercial_lead_events` | Platform Owner (commercial) | Proposed (prototype stores it) | 5 | id | Append-only follow-up on a request. A request with no event is New; the flow is contacted, then demonstration done, then closed. |
-| 12 | `commercial_operations` | Platform Owner (commercial) | Proposed (prototype stores it) | 5 | id | Idempotency keys for owner commands: the same key with the same payload returns the first result, a different payload is a conflict. |
-| 13 | `commercial_requests` | Platform Owner (commercial) | Proposed (prototype stores it) | 13 | id | A public demo request or a company quotation/renewal request. No account, agreement or permit access is created by it. |
-| 14 | `contact_messages` | System & messages | Prototype + historical DB | 12 | id | Messages sent from the public Contact form, with read state. |
-| 15 | `contractors` | Sites & contractors | Historical DB only | 20 | id | External contractor companies with approval, certification and insurance details. |
-| 16 | `corrective_action_verifications` | Incidents & follow-up | Prototype + historical DB | 10 | id | The HSE verification decisions for a corrective action, per cycle. |
-| 17 | `corrective_actions` | Incidents & follow-up | Prototype + historical DB | 22 | id | Actions that must be done after an incident or inspection finding. |
-| 18 | `email_change_deliveries` | Organization & access | Historical DB only | 14 | id | Queue of verification emails to send, with retry and lease state. |
-| 19 | `email_change_requests` | Organization & access | Historical DB only | 9 | id | A user asking to change their sign-in email, with its status and expiry. |
-| 20 | `email_change_verifications` | Organization & access | Historical DB only | 7 | id | One verification token per address (old and new) for an email change. |
-| 21 | `hazard_categories` | Permit setup | Historical DB only | 8 | id | Categories used to group hazards. |
-| 22 | `hazards` | Permit setup | Historical DB only | 9 | id | The hazard library with typical controls. |
-| 23 | `idempotency_requests` | System & messages | Historical DB only | 12 | id | Remembered request keys so a repeated request is answered once. |
-| 24 | `incidents` | Incidents & follow-up | Prototype + historical DB | 21 | id | Incidents and near misses, with investigation, root cause and closure. |
-| 25 | `inspection_findings` | Incidents & follow-up | Historical DB only | 5 | id | Findings recorded during an inspection. |
-| 26 | `inspections` | Incidents & follow-up | Historical DB only | 14 | id | Scheduled and completed inspections of a site or work area. |
-| 27 | `invoices` | Platform Owner (commercial) | Proposed (prototype stores it) | 8 | id | A preview invoice for an agreement. The amount is a snapshot of the accepted quotation. Not a tax invoice and not an email delivery. |
-| 28 | `membership_roles` | Organization & access | Historical DB only | 6 | id | Roles granted to a membership, optionally limited to one site. |
-| 29 | `notifications` | System & messages | Prototype + historical DB | 11 | id | Messages shown to a user about a permit, incident or action. |
-| 30 | `organization_memberships` | Organization & access | Prototype + historical DB | 8 | id | A user belonging to the company, with employee number and optional contractor. |
-| 31 | `organization_settings` | Tasks & final reports | Proposed (prototype stores it) | 8 | organization_id | Company Admin settings the prototype saves in the browser: default and maximum task length, which Admin notifications appear, expiry alert lead time and support contact. |
-| 32 | `organizations` | Organization & access | Historical DB only | 18 | id | The single company that owns this installation: legal name, address, time zone. |
-| 33 | `payments` | Platform Owner (commercial) | Proposed (prototype stores it) | 9 | id | A manually recorded full bank transfer for one invoice. Not a verified bank receipt. A future payment provider reference and verified state would be added here. |
-| 34 | `permissions` | Organization & access | Historical DB only | 4 | id | Named permissions that roles can be granted. |
-| 35 | `permit_approvals` | Permits | Prototype + historical DB | 15 | id | One approval step of a review cycle: who must decide and what they decided. |
-| 36 | `permit_checklist_responses` | Permits | Prototype + historical DB | 11 | id | The answers a worker gave to the checklist items of a permit. |
-| 37 | `permit_completion_report_hazards` | Tasks & final reports | Proposed (prototype stores it) | 6 | id | For each planned hazard of the permit: whether its controls worked, with a comment when they did not fully work. |
-| 38 | `permit_completion_reports` | Tasks & final reports | Proposed (prototype stores it) | 17 | id | The worker's final work report on an Active or Expired permit, one row per revision, with the supervisor's acknowledgment or return. |
-| 39 | `permit_extensions` | Permits | Historical DB only | 11 | id | Requests to extend a permit past its planned end, and the decision. |
-| 40 | `permit_isolations` | Safety controls | Prototype + historical DB | 14 | id | Isolation (lock-out / tag-out) records for a permit and their verification. |
-| 41 | `permit_number_sequences` | Permit setup | Historical DB only | 3 | organization_id | The running counter and prefix used to number permits. |
-| 42 | `permit_passports` | Safety controls | Prototype + historical DB | 7 | id | Links between a permit and the safety passports of the people on it. |
-| 43 | `permit_resume_requests` | Safety controls | Prototype + historical DB | 15 | id | A request to resume a suspended permit and the decision with its evidence. |
-| 44 | `permit_review_cycles` | Permits | Prototype + historical DB | 12 | id | Each review round of a permit, with a snapshot of what was submitted. |
-| 45 | `permit_revisions` | Permits | Prototype + historical DB | 9 | id | Numbered revisions of a permit with what changed and why. |
-| 46 | `permit_safety_gates` | Safety controls | Prototype + historical DB | 13 | id | Checks a permit must clear (for example a gas test), with verification evidence. |
-| 47 | `permit_status_transitions` | Permit setup | Historical DB only | 2 | from_status + to_status | The allowed moves from one permit status to the next. |
-| 48 | `permit_suspensions` | Safety controls | Prototype + historical DB | 10 | id | Times a permit was suspended, why, and when it resumed. |
-| 49 | `permit_type_approval_steps` | Permit setup | Historical DB only | 8 | id | The ordered approval steps and required role for each permit type. |
-| 50 | `permit_types` | Permit setup | Prototype + historical DB | 15 | id | Kinds of work permit (code, validity hours, whether isolation or gas test is required). |
-| 51 | `permit_workers` | Permits | Prototype + historical DB | 10 | id | Workers named on a permit, with briefing acknowledgement and attendance. briefing_review_cycle records which review cycle the briefing belongs to (a composite link to permit_review_cycles, not drawn as a single-column key). |
-| 52 | `permits` | Permits | Prototype + historical DB | 45 | id | The work permit itself: scope, schedule, people, status and closure. |
-| 53 | `quotations` | Platform Owner (commercial) | Proposed (prototype stores it) | 12 | id | A price offer. Money is stored in integer minor units with an ISO currency. Pilot terms, if any, are written in the scope text. |
-| 54 | `risk_assessments` | Permits | Prototype + historical DB | 26 | id | Hazards assessed for a permit: risk before and after controls. |
-| 55 | `risk_indicators` | Sites & contractors | Prototype + historical DB | 11 | id | Descriptive risk indicators an analyst records for a site. |
-| 56 | `risk_matrices` | Permit setup | Historical DB only | 10 | id | Risk matrices: severity and likelihood levels and the acceptable residual score. |
-| 57 | `risk_matrix_bands` | Permit setup | Historical DB only | 5 | id | Score ranges that map to a risk level (Low, Medium, High, Critical) in a matrix. |
-| 58 | `risk_register_entries` | Sites & contractors | Prototype + historical DB | 16 | id | The risk register: hazards found on site with severity, likelihood and controls. |
-| 59 | `role_permissions` | Organization & access | Historical DB only | 2 | role_id + permission_id | Which permissions each role holds. |
-| 60 | `roles` | Organization & access | Prototype + historical DB | 7 | id | The role definitions (Worker, Supervisor, Safety Officer, Admin and the bootstrap system admin). |
-| 61 | `safety_passports` | Sites & contractors | Prototype + historical DB | 14 | id | Training and competency records (safety passports) for people at a site. |
-| 62 | `sessions` | Organization & access | Historical DB only | 8 | id | Server sessions: token hash, expiry and revocation per user. |
-| 63 | `simops_conflicts` | Safety controls | Prototype + historical DB | 17 | id | Two permits planned in the same area at overlapping times, and their review. |
-| 64 | `sites` | Sites & contractors | Prototype + historical DB | 13 | id | Physical sites of the company, with code, address, coordinates and status. |
-| 65 | `stop_work_cases` | Safety controls | Prototype + historical DB | 17 | id | Stop-work reports against a permit, with the conditions needed to resume. |
-| 66 | `task_hazards` | Tasks & final reports | Proposed (prototype stores it) | 11 | id | Planned hazards and controls recorded when a task is created. Scores are derived by the backend (likelihood x severity), never taken from the browser. |
-| 67 | `task_recommendations` | Tasks & final reports | Proposed (prototype stores it) | 8 | id | Append-only history of the Safety Officer's answer on a task's planned hazards (recommend or return, with a reason when returned). |
-| 68 | `task_workers` | Tasks & final reports | Proposed (prototype stores it) | 3 | task_id + worker_id | The named workers of a task (1 to 50, counted by the backend). One row per worker; each worker prepares a separate permit. |
-| 69 | `tasks` | Tasks & final reports | Proposed (prototype stores it) | 15 | id | A supervisor task: scope, place, schedule and its safety stage. Each named worker later prepares a separate permit. Browser key safePermitWorkAssignments:v1. |
-| 70 | `user_roles` | Organization & access | Historical DB only | 4 | user_id + role_id | Company-wide roles granted to a user, and who granted them. |
-| 71 | `users` | Organization & access | Prototype + historical DB | 29 | id | Every person who can sign in, with login security fields and profile details. |
-| 72 | `work_areas` | Sites & contractors | Prototype + historical DB | 11 | id | Work areas where permits apply, optionally inside a zone. |
-| 73 | `zone_risk_observations` | Sites & contractors | Prototype + historical DB | 14 | id | Risk observations recorded for a zone. |
-| 74 | `zones` | Sites & contractors | Prototype + historical DB | 9 | id | Named zones inside a site. |
+| 10 | `commercial_billing_profiles` | Platform Owner (commercial) | Proposed (prototype stores it) | 5 | owner_key | The latest billing details a company Admin saved (legal name, billing email, address). One row per billing key (the Admin account); it is copied into quotation and renewal requests and grants no operational access. |
+| 11 | `commercial_customers` | Platform Owner (commercial) | Proposed (prototype stores it) | 6 | id | The commercial customer record created from a contacted request, with billing details. It is not a company installation and grants no operational access. |
+| 12 | `commercial_lead_events` | Platform Owner (commercial) | Proposed (prototype stores it) | 5 | id | Append-only follow-up on a request. A request with no event is New; the flow is contacted, then demonstration done, then closed. |
+| 13 | `commercial_operations` | Platform Owner (commercial) | Proposed (prototype stores it) | 5 | id | Idempotency keys for owner commands: the same key with the same payload returns the first result, a different payload is a conflict. |
+| 14 | `commercial_requests` | Platform Owner (commercial) | Proposed (prototype stores it) | 13 | id | A public demo request or a company quotation/renewal request. No account, agreement or permit access is created by it. |
+| 15 | `contact_messages` | System & messages | Prototype + historical DB | 12 | id | Messages sent from the public Contact form, with read state. |
+| 16 | `contractors` | Sites & contractors | Historical DB only | 20 | id | External contractor companies with approval, certification and insurance details. |
+| 17 | `corrective_action_verifications` | Incidents & follow-up | Prototype + historical DB | 10 | id | The HSE verification decisions for a corrective action, per cycle. |
+| 18 | `corrective_actions` | Incidents & follow-up | Prototype + historical DB | 22 | id | Actions that must be done after an incident or inspection finding. |
+| 19 | `email_change_deliveries` | Organization & access | Historical DB only | 14 | id | Queue of verification emails to send, with retry and lease state. |
+| 20 | `email_change_requests` | Organization & access | Historical DB only | 9 | id | A user asking to change their sign-in email, with its status and expiry. |
+| 21 | `email_change_verifications` | Organization & access | Historical DB only | 7 | id | One verification token per address (old and new) for an email change. |
+| 22 | `hazard_categories` | Permit setup | Historical DB only | 8 | id | Categories used to group hazards. |
+| 23 | `hazards` | Permit setup | Historical DB only | 9 | id | The hazard library with typical controls. |
+| 24 | `idempotency_requests` | System & messages | Historical DB only | 12 | id | Remembered request keys so a repeated request is answered once. |
+| 25 | `incidents` | Incidents & follow-up | Prototype + historical DB | 21 | id | Incidents and near misses, with investigation, root cause and closure. |
+| 26 | `inspection_findings` | Incidents & follow-up | Historical DB only | 5 | id | Findings recorded during an inspection. |
+| 27 | `inspections` | Incidents & follow-up | Historical DB only | 14 | id | Scheduled and completed inspections of a site or work area. |
+| 28 | `invoices` | Platform Owner (commercial) | Proposed (prototype stores it) | 8 | id | A preview invoice for an agreement. The amount is a snapshot of the accepted quotation. Not a tax invoice and not an email delivery. |
+| 29 | `membership_roles` | Organization & access | Historical DB only | 6 | id | Roles granted to a membership, optionally limited to one site. |
+| 30 | `notifications` | System & messages | Prototype + historical DB | 11 | id | Messages shown to a user about a permit, incident or action. |
+| 31 | `organization_memberships` | Organization & access | Prototype + historical DB | 8 | id | A user belonging to the company, with employee number and optional contractor. |
+| 32 | `organization_settings` | Tasks & final reports | Proposed (prototype stores it) | 8 | organization_id | Company Admin settings the prototype saves in the browser: default and maximum task length, which Admin notifications appear, expiry alert lead time and support contact. |
+| 33 | `organizations` | Organization & access | Historical DB only | 18 | id | The single company that owns this installation: legal name, address, time zone. |
+| 34 | `payment_checkout_sessions` | Platform Owner (commercial) | Proposed (prototype stores it) | 10 | id | A hosted checkout page opened at the payment provider for one invoice. It holds no card data; the invoice is paid only when the provider's signed webhook is verified. |
+| 35 | `payment_webhook_events` | Platform Owner (commercial) | Proposed (prototype stores it) | 6 | id | Every signed event received from the payment provider, keyed by the provider's event id so a redelivered event is never applied twice. Only verified events are stored. |
+| 36 | `payments` | Platform Owner (commercial) | Proposed (prototype stores it) | 10 | id | The full payment of one invoice: a manually recorded bank transfer (not a verified bank receipt), or an online card payment confirmed by the payment provider's signed webhook (provider_ref holds the provider's payment id). |
+| 37 | `permissions` | Organization & access | Historical DB only | 4 | id | Named permissions that roles can be granted. |
+| 38 | `permit_approvals` | Permits | Prototype + historical DB | 15 | id | One approval step of a review cycle: who must decide and what they decided. |
+| 39 | `permit_checklist_responses` | Permits | Prototype + historical DB | 11 | id | The answers a worker gave to the checklist items of a permit. |
+| 40 | `permit_completion_report_hazards` | Tasks & final reports | Proposed (prototype stores it) | 6 | id | For each planned hazard of the permit: whether its controls worked, with a comment when they did not fully work. |
+| 41 | `permit_completion_reports` | Tasks & final reports | Proposed (prototype stores it) | 17 | id | The worker's final work report on an Active or Expired permit, one row per revision, with the supervisor's acknowledgment or return. |
+| 42 | `permit_extensions` | Permits | Historical DB only | 11 | id | Requests to extend a permit past its planned end, and the decision. |
+| 43 | `permit_isolations` | Safety controls | Prototype + historical DB | 14 | id | Isolation (lock-out / tag-out) records for a permit and their verification. |
+| 44 | `permit_number_sequences` | Permit setup | Historical DB only | 3 | organization_id | The running counter and prefix used to number permits. |
+| 45 | `permit_passports` | Safety controls | Prototype + historical DB | 7 | id | Links between a permit and the safety passports of the people on it. |
+| 46 | `permit_resume_requests` | Safety controls | Prototype + historical DB | 15 | id | A request to resume a suspended permit and the decision with its evidence. |
+| 47 | `permit_review_cycles` | Permits | Prototype + historical DB | 12 | id | Each review round of a permit, with a snapshot of what was submitted. |
+| 48 | `permit_revisions` | Permits | Prototype + historical DB | 9 | id | Numbered revisions of a permit with what changed and why. |
+| 49 | `permit_safety_gates` | Safety controls | Prototype + historical DB | 13 | id | Checks a permit must clear (for example a gas test), with verification evidence. |
+| 50 | `permit_status_transitions` | Permit setup | Historical DB only | 2 | from_status + to_status | The allowed moves from one permit status to the next. |
+| 51 | `permit_suspensions` | Safety controls | Prototype + historical DB | 10 | id | Times a permit was suspended, why, and when it resumed. |
+| 52 | `permit_type_approval_steps` | Permit setup | Historical DB only | 8 | id | The ordered approval steps and required role for each permit type. |
+| 53 | `permit_types` | Permit setup | Prototype + historical DB | 15 | id | Kinds of work permit (code, validity hours, whether isolation or gas test is required). |
+| 54 | `permit_workers` | Permits | Prototype + historical DB | 10 | id | Workers named on a permit, with briefing acknowledgement and attendance. briefing_review_cycle records which review cycle the briefing belongs to (a composite link to permit_review_cycles, not drawn as a single-column key). |
+| 55 | `permits` | Permits | Prototype + historical DB | 45 | id | The work permit itself: scope, schedule, people, status and closure. |
+| 56 | `quotations` | Platform Owner (commercial) | Proposed (prototype stores it) | 12 | id | A price offer. Money is stored in integer minor units with an ISO currency. Pilot terms, if any, are written in the scope text. |
+| 57 | `risk_assessments` | Permits | Prototype + historical DB | 26 | id | Hazards assessed for a permit: risk before and after controls. |
+| 58 | `risk_indicators` | Sites & contractors | Prototype + historical DB | 11 | id | Descriptive risk indicators an analyst records for a site. |
+| 59 | `risk_matrices` | Permit setup | Historical DB only | 10 | id | Risk matrices: severity and likelihood levels and the acceptable residual score. |
+| 60 | `risk_matrix_bands` | Permit setup | Historical DB only | 5 | id | Score ranges that map to a risk level (Low, Medium, High, Critical) in a matrix. |
+| 61 | `risk_register_entries` | Sites & contractors | Prototype + historical DB | 16 | id | The risk register: hazards found on site with severity, likelihood and controls. |
+| 62 | `role_permissions` | Organization & access | Historical DB only | 2 | role_id + permission_id | Which permissions each role holds. |
+| 63 | `roles` | Organization & access | Prototype + historical DB | 7 | id | The role definitions (Worker, Supervisor, Safety Officer, Admin and the bootstrap system admin). |
+| 64 | `safety_passports` | Sites & contractors | Prototype + historical DB | 14 | id | Training and competency records (safety passports) for people at a site. |
+| 65 | `sessions` | Organization & access | Historical DB only | 8 | id | Server sessions: token hash, expiry and revocation per user. |
+| 66 | `simops_conflicts` | Safety controls | Prototype + historical DB | 17 | id | Two permits planned in the same area at overlapping times, and their review. |
+| 67 | `sites` | Sites & contractors | Prototype + historical DB | 13 | id | Physical sites of the company, with code, address, coordinates and status. |
+| 68 | `stop_work_cases` | Safety controls | Prototype + historical DB | 17 | id | Stop-work reports against a permit, with the conditions needed to resume. |
+| 69 | `task_hazards` | Tasks & final reports | Proposed (prototype stores it) | 11 | id | Planned hazards and controls recorded when a task is created. Scores are derived by the backend (likelihood x severity), never taken from the browser. |
+| 70 | `task_recommendations` | Tasks & final reports | Proposed (prototype stores it) | 8 | id | Append-only history of the Safety Officer's answer on a task's planned hazards (recommend or return, with a reason when returned). |
+| 71 | `task_workers` | Tasks & final reports | Proposed (prototype stores it) | 3 | task_id + worker_id | The named workers of a task (1 to 50, counted by the backend). One row per worker; each worker prepares a separate permit. |
+| 72 | `tasks` | Tasks & final reports | Proposed (prototype stores it) | 15 | id | A supervisor task: scope, place, schedule and its safety stage. Each named worker later prepares a separate permit. Browser key safePermitWorkAssignments:v1. |
+| 73 | `user_roles` | Organization & access | Historical DB only | 4 | user_id + role_id | Company-wide roles granted to a user, and who granted them. |
+| 74 | `users` | Organization & access | Prototype + historical DB | 29 | id | Every person who can sign in, with login security fields and profile details. |
+| 75 | `work_areas` | Sites & contractors | Prototype + historical DB | 11 | id | Work areas where permits apply, optionally inside a zone. |
+| 76 | `zone_risk_observations` | Sites & contractors | Prototype + historical DB | 14 | id | Risk observations recorded for a zone. |
+| 77 | `zones` | Sites & contractors | Prototype + historical DB | 9 | id | Named zones inside a site. |
 
 ## 5. Relations
 
@@ -2787,6 +2860,7 @@ Each row is one foreign key: the column on the child table that points to the pr
 | 202 | `agreements` | `quotation_id` | `quotations` | zero or one | exactly one | made from |
 | 203 | `invoices` | `agreement_id` | `agreements` | zero or one | exactly one | bills |
 | 204 | `payments` | `invoice_id` | `invoices` | zero or one | exactly one | settles |
+| 205 | `payment_checkout_sessions` | `invoice_id` | `invoices` | zero or more | exactly one | pays through |
 
 Composite company/site consistency keys of the historical database are shown once, as the single logical link they protect.
 

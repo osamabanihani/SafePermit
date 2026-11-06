@@ -186,8 +186,8 @@ public sealed class AuthTests(AppFixture app)
         var again = await seeder.SeedAsync();
         Assert.Equal((0, 0, 0), again);
         Assert.Equal(before, (await db.Roles.CountAsync(), await db.Permissions.CountAsync(), await db.RolePermissions.CountAsync()));
-        Assert.Equal(5, before.Item1);
-        Assert.Equal(new[] { "ORG_ADMIN", "SAFETY_MANAGER", "SITE_SUPERVISOR", "SYSTEM_ADMIN", "WORKER" }, await db.Roles.OrderBy(r => r.Key).Select(r => r.Key).ToArrayAsync());
+        Assert.Equal(6, before.Item1);
+        Assert.Equal(new[] { "ORG_ADMIN", "PLATFORM_OWNER", "SAFETY_MANAGER", "SITE_SUPERVISOR", "SYSTEM_ADMIN", "WORKER" }, await db.Roles.OrderBy(r => r.Key).Select(r => r.Key).ToArrayAsync());
     }
 
     [Fact]

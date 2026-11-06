@@ -188,6 +188,7 @@ public sealed class AuthController(
         Policies.Worker => [RoleKeys.Worker],
         Policies.Supervisor => [RoleKeys.Supervisor],
         Policies.SafetyOfficer => [RoleKeys.SafetyOfficer],
+        Policies.PlatformOwner => [RoleKeys.PlatformOwner],
         _ => [RoleKeys.Admin, RoleKeys.SystemAdmin],
     };
 

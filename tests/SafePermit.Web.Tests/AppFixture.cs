@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.TestHost;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Identity;
@@ -18,6 +19,7 @@ namespace SafePermit.Web.Tests;
 public class AppFixture : WebApplicationFactory<Program>, IAsyncLifetime
 {
     public const string StrongPassword = "Test-Pass-1234";
+    public const string WebhookSecret = "whsec_fixture_secret";
     private readonly string _database = "SafePermit_Test_" + Guid.NewGuid().ToString("N")[..8];
     private readonly string _connection;
 
@@ -33,6 +35,15 @@ public class AppFixture : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("ConnectionStrings:SafePermit", _connection);
         builder.UseSetting("Auth:LoginRateLimitPerMinute", "100000");
         builder.UseSetting("Auth:Mode", "server");
+        builder.UseSetting("Auth:ContactRateLimitPerMinute", "100000"); // many tests post public forms from the same address
+        builder.UseSetting("Payments:Stripe:SecretKey", "sk_test_fixture");
+        builder.UseSetting("Payments:Stripe:WebhookSecret", WebhookSecret);
+        builder.ConfigureTestServices(services =>
+        {
+            // Stripe itself is never called from tests: a fake gateway opens "checkout sessions" and the tests post webhooks signed with the fixture secret.
+            foreach (var d in services.Where(d => d.ServiceType == typeof(SafePermit.Web.Commercial.IPaymentGateway)).ToList()) services.Remove(d);
+            services.AddSingleton<SafePermit.Web.Commercial.IPaymentGateway, FakePaymentGateway>();
+        });
         builder.UseSetting("Permits:ExpiryCheckSeconds", "1"); // the background expiry job runs within a second so its effect can be observed
     }
 
@@ -178,3 +189,17 @@ public sealed class AppCollection : ICollectionFixture<AppFixture>;
 
 /// <summary>A second throwaway database that no other test touches, for checks that need an empty installation.</summary>
 public sealed class EmptyDatabaseFixture : AppFixture;
+
+/// <summary>A stand-in for the payment provider: opens a fake hosted checkout and remembers what was asked for.</summary>
+public sealed class FakePaymentGateway : SafePermit.Web.Commercial.IPaymentGateway
+{
+    public bool Configured => true;
+    public static readonly System.Collections.Concurrent.ConcurrentBag<SafePermit.Web.Commercial.CheckoutRequest> Requests = [];
+
+    public Task<SafePermit.Web.Commercial.CheckoutSessionResult> CreateCheckoutAsync(SafePermit.Web.Commercial.CheckoutRequest request, CancellationToken cancel)
+    {
+        Requests.Add(request);
+        var id = "cs_test_" + Guid.NewGuid().ToString("N");
+        return Task.FromResult(new SafePermit.Web.Commercial.CheckoutSessionResult(id, "https://checkout.stripe.test/pay/" + id));
+    }
+}

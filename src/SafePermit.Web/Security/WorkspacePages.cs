@@ -13,7 +13,7 @@ public static class WorkspacePages
 {
     public const string ModeCookie = "safepermit_mode";
 
-    private static readonly string[] Roots = ["worker", "supervisor", "safety", "admin"];
+    private static readonly string[] Roots = ["worker", "supervisor", "safety", "admin", "platform-owner"];
 
     public static bool ServerMode(IConfiguration configuration) =>
         !string.Equals(configuration["Auth:Mode"], "local", StringComparison.OrdinalIgnoreCase); // server is the default; "local" only serves the legacy browser-test harness
@@ -21,7 +21,10 @@ public static class WorkspacePages
     public static string? WorkspaceOf(PathString path)
     {
         var first = path.Value?.Split('/', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
-        return first is not null && Roots.Contains(first, StringComparer.Ordinal) ? first : null;
+        if (first is null || !Roots.Contains(first, StringComparer.Ordinal)) return null;
+        // The owner sign-in page itself stays public (it has to be reachable to sign in).
+        if (first == "platform-owner" && path.Value!.Split('/', StringSplitOptions.RemoveEmptyEntries).ElementAtOrDefault(1) == "login") return null;
+        return first;
     }
 
     /// <summary>Tells the pages (through a non-secret cookie they can read synchronously) that the server is the authority.</summary>
@@ -44,9 +47,10 @@ public static class WorkspacePages
                 "worker" => new[] { RoleKeys.Worker },
                 "supervisor" => new[] { RoleKeys.Supervisor },
                 "safety" => new[] { RoleKeys.SafetyOfficer },
+                "platform-owner" => new[] { RoleKeys.PlatformOwner },
                 _ => new[] { RoleKeys.Admin, RoleKeys.SystemAdmin },
             };
-            var problem = await access.CheckAsync(context.User, policyRoles, companyWideOnly: workspace == "admin", allowPasswordChangePending: false, cancel: context.RequestAborted);
+            var problem = await access.CheckAsync(context.User, policyRoles, companyWideOnly: workspace is "admin" or "platform-owner", allowPasswordChangePending: false, cancel: context.RequestAborted);
             switch (problem)
             {
                 case AccessProblem.None:
@@ -54,7 +58,7 @@ public static class WorkspacePages
                     await next();
                     return;
                 case AccessProblem.NotSignedIn:
-                    context.Response.Redirect("/auth/login/?reason=sign-in-required&next=" + Uri.EscapeDataString(context.Request.Path.Value ?? "/"));
+                    context.Response.Redirect(workspace == "platform-owner" ? "/platform-owner/login/" : "/auth/login/?reason=sign-in-required&next=" + Uri.EscapeDataString(context.Request.Path.Value ?? "/"));
                     return;
                 case AccessProblem.AccountInactive:
                     await context.SignOutAsync(IdentityConstants.ApplicationScheme);

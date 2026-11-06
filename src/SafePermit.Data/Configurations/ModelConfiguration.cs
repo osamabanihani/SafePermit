@@ -1151,7 +1151,7 @@ internal static class ModelConfiguration
         {
             e.ToTable("roles", tb =>
             {
-                tb.HasCheckConstraint("CK_roles_key", "[key] IN (N'WORKER', N'SITE_SUPERVISOR', N'SAFETY_MANAGER', N'ORG_ADMIN', N'SYSTEM_ADMIN')");
+                tb.HasCheckConstraint("CK_roles_key", "[key] IN (N'WORKER', N'SITE_SUPERVISOR', N'SAFETY_MANAGER', N'ORG_ADMIN', N'SYSTEM_ADMIN', N'PLATFORM_OWNER')");
             });
             e.HasKey(x => x.Id).HasName("PK_roles");
             e.Property(x => x.Id).HasColumnName("id").HasColumnType("char(36)").IsRequired().HasDefaultValueSql("(CONVERT(char(36), NEWID()))").ValueGeneratedNever();
@@ -1731,7 +1731,7 @@ internal static class ModelConfiguration
             e.ToTable("payments", tb =>
             {
                 tb.HasCheckConstraint("CK_payments_currency", "[currency] IN (N'JOD', N'USD')");
-                tb.HasCheckConstraint("CK_payments_method", "[method] IN (N'BANK_TRANSFER')");
+                tb.HasCheckConstraint("CK_payments_method", "[method] IN (N'BANK_TRANSFER', N'ONLINE_CARD')");
                 tb.HasCheckConstraint("CK_payments_amount", "[total_minor] > 0 AND [total_minor] <= 1000000000000");
                 tb.HasCheckConstraint("CK_payments_text", "LEN([reference]) >= 5 AND LEN([note]) >= 10");
             });
@@ -1741,13 +1741,70 @@ internal static class ModelConfiguration
             e.Property(x => x.TotalMinor).HasColumnName("total_minor").HasColumnType("bigint");
             e.Property(x => x.Currency).HasColumnName("currency").HasColumnType("nchar(3)").IsRequired();
             e.Property(x => x.Method).HasColumnName("method").HasColumnType("nvarchar(20)").IsRequired().HasDefaultValueSql("N'BANK_TRANSFER'").ValueGeneratedNever();
+            e.Property(x => x.ProviderRef).HasColumnName("provider_ref").HasColumnType("nvarchar(100)");
             e.Property(x => x.Reference).HasColumnName("reference").HasColumnType("nvarchar(100)").IsRequired();
             e.Property(x => x.Note).HasColumnName("note").HasColumnType("nvarchar(500)").IsRequired();
             e.Property(x => x.PaidDate).HasColumnName("paid_date").HasColumnType("date");
             e.Property(x => x.RecordedAt).HasColumnName("recorded_at").HasColumnType("datetime2(3)").HasDefaultValueSql("(SYSUTCDATETIME())").ValueGeneratedNever();
             e.HasIndex(x => x.InvoiceId).IsUnique().HasDatabaseName("UQ_payments_invoice_id");
+            e.HasIndex(x => x.ProviderRef).IsUnique().HasDatabaseName("UQ_payments_provider_ref");
             e.HasIndex(x => x.Reference).IsUnique().HasDatabaseName("UQ_payments_reference");
             e.HasOne(x => x.Invoice).WithOne().HasForeignKey<Payment>(x => x.InvoiceId).HasPrincipalKey<Invoix>(x => x.Id).HasConstraintName("FK_payments_invoice_id_invoices").OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<CommercialBillingProfile>(e =>
+        {
+            e.ToTable("commercial_billing_profiles", tb =>
+            {
+                tb.HasCheckConstraint("CK_commercial_billing_profiles_name", "LEN([legal_name]) >= 1");
+            });
+            e.HasKey(x => x.OwnerKey).HasName("PK_commercial_billing_profiles");
+            e.Property(x => x.OwnerKey).HasColumnName("owner_key").HasColumnType("nvarchar(300)").IsRequired().ValueGeneratedNever();
+            e.Property(x => x.LegalName).HasColumnName("legal_name").HasColumnType("nvarchar(120)").IsRequired();
+            e.Property(x => x.BillingEmail).HasColumnName("billing_email").HasColumnType("nvarchar(100)").IsRequired();
+            e.Property(x => x.Address).HasColumnName("address").HasColumnType("nvarchar(300)");
+            e.Property(x => x.UpdatedAt).HasColumnName("updated_at").HasColumnType("datetime2(3)").HasDefaultValueSql("(SYSUTCDATETIME())").ValueGeneratedNever();
+        });
+
+        b.Entity<PaymentCheckoutSession>(e =>
+        {
+            e.ToTable("payment_checkout_sessions", tb =>
+            {
+                tb.HasCheckConstraint("CK_payment_checkout_sessions_provider", "[provider] IN (N'STRIPE')");
+                tb.HasCheckConstraint("CK_payment_checkout_sessions_currency", "[currency] IN (N'JOD', N'USD')");
+                tb.HasCheckConstraint("CK_payment_checkout_sessions_status", "[status] IN (N'OPEN', N'COMPLETED', N'EXPIRED')");
+                tb.HasCheckConstraint("CK_payment_checkout_sessions_amount", "[amount_minor] > 0 AND [amount_minor] <= 1000000000000");
+            });
+            e.HasKey(x => x.Id).HasName("PK_payment_checkout_sessions");
+            e.Property(x => x.Id).HasColumnName("id").HasColumnType("char(36)").IsRequired().HasDefaultValueSql("(CONVERT(char(36), NEWID()))").ValueGeneratedNever();
+            e.Property(x => x.InvoiceId).HasColumnName("invoice_id").HasColumnType("char(36)").IsRequired();
+            e.Property(x => x.Provider).HasColumnName("provider").HasColumnType("nvarchar(20)").IsRequired().HasDefaultValueSql("N'STRIPE'").ValueGeneratedNever();
+            e.Property(x => x.ProviderSessionId).HasColumnName("provider_session_id").HasColumnType("nvarchar(100)").IsRequired();
+            e.Property(x => x.AmountMinor).HasColumnName("amount_minor").HasColumnType("bigint");
+            e.Property(x => x.Currency).HasColumnName("currency").HasColumnType("nchar(3)").IsRequired();
+            e.Property(x => x.Status).HasColumnName("status").HasColumnType("nvarchar(20)").IsRequired().HasDefaultValueSql("N'OPEN'").ValueGeneratedNever();
+            e.Property(x => x.RequestedBy).HasColumnName("requested_by").HasColumnType("nvarchar(100)").IsRequired();
+            e.Property(x => x.CreatedAt).HasColumnName("created_at").HasColumnType("datetime2(3)").HasDefaultValueSql("(SYSUTCDATETIME())").ValueGeneratedNever();
+            e.Property(x => x.CompletedAt).HasColumnName("completed_at").HasColumnType("datetime2(3)");
+            e.HasIndex(x => x.ProviderSessionId).IsUnique().HasDatabaseName("UQ_payment_checkout_sessions_provider_session_id");
+            e.HasIndex(x => new { x.InvoiceId, x.Status }).HasDatabaseName("IX_payment_checkout_sessions_invoice_id_status");
+            e.HasOne(x => x.Invoice).WithMany().HasForeignKey(x => x.InvoiceId).HasPrincipalKey(x => x.Id).HasConstraintName("FK_payment_checkout_sessions_invoice_id_invoices").OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<PaymentWebhookEvent>(e =>
+        {
+            e.ToTable("payment_webhook_events", tb =>
+            {
+                tb.HasCheckConstraint("CK_payment_webhook_events_provider", "[provider] IN (N'STRIPE')");
+                tb.HasCheckConstraint("CK_payment_webhook_events_outcome", "[outcome] IN (N'APPLIED', N'IGNORED', N'REJECTED')");
+            });
+            e.HasKey(x => x.Id).HasName("PK_payment_webhook_events");
+            e.Property(x => x.Id).HasColumnName("id").HasColumnType("nvarchar(100)").IsRequired().ValueGeneratedNever();
+            e.Property(x => x.Provider).HasColumnName("provider").HasColumnType("nvarchar(20)").IsRequired().HasDefaultValueSql("N'STRIPE'").ValueGeneratedNever();
+            e.Property(x => x.EventType).HasColumnName("event_type").HasColumnType("nvarchar(100)").IsRequired();
+            e.Property(x => x.Outcome).HasColumnName("outcome").HasColumnType("nvarchar(30)").IsRequired();
+            e.Property(x => x.Detail).HasColumnName("detail").HasColumnType("nvarchar(500)");
+            e.Property(x => x.ReceivedAt).HasColumnName("received_at").HasColumnType("datetime2(3)").HasDefaultValueSql("(SYSUTCDATETIME())").ValueGeneratedNever();
         });
 
         b.Entity<CommercialAuditEvent>(e =>

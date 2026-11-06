@@ -1,5 +1,5 @@
 -- SafePermit — SQL Server (T-SQL) schema, generated from database-data.js
--- 74 tables, 836 columns, 204 foreign keys. Tables are ordered so each follows the ones it references.
+-- 77 tables, 858 columns, 205 foreign keys. Tables are ordered so each follows the ones it references.
 -- FOR REVIEW AND DOWNLOAD ONLY: this script has not been executed against any database.
 -- Each table is tagged [historical] (in the existing EF database) or [proposed] (added for the backend; the browser prototype already stores that data).
 -- Columns marked /* proposed */ would be ALTER TABLE additions on an existing table. Composite tenant-consistency keys of the historical schema are not repeated.
@@ -56,7 +56,7 @@ CREATE TABLE [roles] (
     [updated_at] datetime2(3) NOT NULL DEFAULT (SYSUTCDATETIME()),
     CONSTRAINT [PK_roles] PRIMARY KEY ([id]),
     CONSTRAINT [UQ_roles_key] UNIQUE ([key]),
-    CONSTRAINT [CK_roles_key] CHECK ([key] IN (N'WORKER', N'SITE_SUPERVISOR', N'SAFETY_MANAGER', N'ORG_ADMIN', N'SYSTEM_ADMIN'))
+    CONSTRAINT [CK_roles_key] CHECK ([key] IN (N'WORKER', N'SITE_SUPERVISOR', N'SAFETY_MANAGER', N'ORG_ADMIN', N'SYSTEM_ADMIN', N'PLATFORM_OWNER'))
 );
 
 -- users [historical]
@@ -112,6 +112,30 @@ CREATE TABLE [commercial_requests] (
     CONSTRAINT [PK_commercial_requests] PRIMARY KEY ([id]),
     CONSTRAINT [CK_commercial_requests_kind] CHECK ([kind] IN (N'DEMO', N'QUOTATION', N'RENEWAL')),
     CONSTRAINT [CK_commercial_requests_kind_fields] CHECK (([kind] = N'DEMO' AND [contact_name] IS NOT NULL AND [sites] IS NOT NULL AND [people] IS NOT NULL AND [consent] = 1) OR ([kind] <> N'DEMO' AND [owner_key] IS NOT NULL))
+);
+
+-- commercial_billing_profiles [proposed]
+CREATE TABLE [commercial_billing_profiles] (
+    [owner_key] nvarchar(300) NOT NULL,
+    [legal_name] nvarchar(120) NOT NULL,
+    [billing_email] nvarchar(100) NOT NULL,
+    [address] nvarchar(300) NULL,
+    [updated_at] datetime2(3) NOT NULL DEFAULT (SYSUTCDATETIME()),
+    CONSTRAINT [PK_commercial_billing_profiles] PRIMARY KEY ([owner_key]),
+    CONSTRAINT [CK_commercial_billing_profiles_name] CHECK (LEN([legal_name]) >= 1)
+);
+
+-- payment_webhook_events [proposed]
+CREATE TABLE [payment_webhook_events] (
+    [id] nvarchar(100) NOT NULL,
+    [provider] nvarchar(20) NOT NULL DEFAULT N'STRIPE',
+    [event_type] nvarchar(100) NOT NULL,
+    [outcome] nvarchar(30) NOT NULL,
+    [detail] nvarchar(500) NULL,
+    [received_at] datetime2(3) NOT NULL DEFAULT (SYSUTCDATETIME()),
+    CONSTRAINT [PK_payment_webhook_events] PRIMARY KEY ([id]),
+    CONSTRAINT [CK_payment_webhook_events_provider] CHECK ([provider] IN (N'STRIPE')),
+    CONSTRAINT [CK_payment_webhook_events_outcome] CHECK ([outcome] IN (N'APPLIED', N'IGNORED', N'REJECTED'))
 );
 
 -- commercial_audit_events [proposed]
@@ -921,6 +945,7 @@ CREATE TABLE [payments] (
     [total_minor] bigint NOT NULL,
     [currency] nchar(3) NOT NULL,
     [method] nvarchar(20) NOT NULL DEFAULT N'BANK_TRANSFER',
+    [provider_ref] nvarchar(100) NULL,
     [reference] nvarchar(100) NOT NULL,
     [note] nvarchar(500) NOT NULL,
     [paid_date] date NOT NULL,
@@ -929,11 +954,34 @@ CREATE TABLE [payments] (
     CONSTRAINT [UQ_payments_invoice_id] UNIQUE ([invoice_id]),
     CONSTRAINT [UQ_payments_reference] UNIQUE ([reference]),
     CONSTRAINT [CK_payments_currency] CHECK ([currency] IN (N'JOD', N'USD')),
-    CONSTRAINT [CK_payments_method] CHECK ([method] IN (N'BANK_TRANSFER')),
+    CONSTRAINT [CK_payments_method] CHECK ([method] IN (N'BANK_TRANSFER', N'ONLINE_CARD')),
     CONSTRAINT [CK_payments_amount] CHECK ([total_minor] > 0 AND [total_minor] <= 1000000000000),
     CONSTRAINT [CK_payments_text] CHECK (LEN([reference]) >= 5 AND LEN([note]) >= 10),
     CONSTRAINT [FK_payments_invoice_id_invoices] FOREIGN KEY ([invoice_id]) REFERENCES [invoices] ([id])
 );
+CREATE UNIQUE INDEX [UQ_payments_provider_ref] ON [payments] ([provider_ref]) WHERE [provider_ref] IS NOT NULL;
+
+-- payment_checkout_sessions [proposed]
+CREATE TABLE [payment_checkout_sessions] (
+    [id] char(36) NOT NULL DEFAULT (CONVERT(char(36), NEWID())),
+    [invoice_id] char(36) NOT NULL,
+    [provider] nvarchar(20) NOT NULL DEFAULT N'STRIPE',
+    [provider_session_id] nvarchar(100) NOT NULL,
+    [amount_minor] bigint NOT NULL,
+    [currency] nchar(3) NOT NULL,
+    [status] nvarchar(20) NOT NULL DEFAULT N'OPEN',
+    [requested_by] nvarchar(100) NOT NULL,
+    [created_at] datetime2(3) NOT NULL DEFAULT (SYSUTCDATETIME()),
+    [completed_at] datetime2(3) NULL,
+    CONSTRAINT [PK_payment_checkout_sessions] PRIMARY KEY ([id]),
+    CONSTRAINT [UQ_payment_checkout_sessions_provider_session_id] UNIQUE ([provider_session_id]),
+    CONSTRAINT [CK_payment_checkout_sessions_provider] CHECK ([provider] IN (N'STRIPE')),
+    CONSTRAINT [CK_payment_checkout_sessions_currency] CHECK ([currency] IN (N'JOD', N'USD')),
+    CONSTRAINT [CK_payment_checkout_sessions_status] CHECK ([status] IN (N'OPEN', N'COMPLETED', N'EXPIRED')),
+    CONSTRAINT [CK_payment_checkout_sessions_amount] CHECK ([amount_minor] > 0 AND [amount_minor] <= 1000000000000),
+    CONSTRAINT [FK_payment_checkout_sessions_invoice_id_invoices] FOREIGN KEY ([invoice_id]) REFERENCES [invoices] ([id])
+);
+CREATE INDEX [IX_payment_checkout_sessions_invoice_id_status] ON [payment_checkout_sessions] ([invoice_id], [status]);
 
 -- incidents [historical]
 CREATE TABLE [incidents] (

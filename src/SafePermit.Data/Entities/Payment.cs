@@ -1,6 +1,6 @@
 namespace SafePermit.Data.Entities;
 
-/// <summary>A manually recorded full bank transfer for one invoice. Not a verified bank receipt. A future payment provider reference and verified state would be added here.</summary>
+/// <summary>The full payment of one invoice: a manually recorded bank transfer (not a verified bank receipt), or an online card payment confirmed by the payment provider's signed webhook (provider_ref holds the provider's payment id).</summary>
 public class Payment
 {
     public string Id { get; set; } = Guid.NewGuid().ToString();
@@ -8,6 +8,7 @@ public class Payment
     public long TotalMinor { get; set; }
     public string Currency { get; set; } = string.Empty;
     public string Method { get; set; } = "BANK_TRANSFER";
+    public string? ProviderRef { get; set; }
     public string Reference { get; set; } = string.Empty;
     public string Note { get; set; } = string.Empty;
     public DateOnly PaidDate { get; set; }

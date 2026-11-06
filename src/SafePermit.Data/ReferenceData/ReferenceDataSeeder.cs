@@ -11,6 +11,8 @@ public static class RoleKeys
     public const string SafetyOfficer = "SAFETY_MANAGER";
     public const string Admin = "ORG_ADMIN";
     public const string SystemAdmin = "SYSTEM_ADMIN";
+    /// <summary>The platform owner (commercial workspace). Created only by the installer command; never a company role and never assignable from the employee form.</summary>
+    public const string PlatformOwner = "PLATFORM_OWNER";
 
     public static readonly IReadOnlyDictionary<string, string> Labels = new Dictionary<string, string>
     {
@@ -19,6 +21,7 @@ public static class RoleKeys
         [SafetyOfficer] = "Safety Officer",
         [Admin] = "Admin",
         [SystemAdmin] = "Admin",
+        [PlatformOwner] = "Platform owner",
     };
 
     /// <summary>Workspace folder a role opens in the site.</summary>
@@ -28,6 +31,7 @@ public static class RoleKeys
         Supervisor => "supervisor",
         SafetyOfficer => "safety",
         Admin or SystemAdmin => "admin",
+        PlatformOwner => "platform-owner",
         _ => null,
     };
 }
@@ -77,6 +81,7 @@ public sealed class ReferenceDataSeeder(SafePermitDbContext db)
             [PermissionKeys.TaskRecommend, PermissionKeys.PermitReviewSafety, PermissionKeys.SafetyManage, PermissionKeys.StopResumeDecide]),
         (RoleKeys.Admin, "Admin", "ORGANIZATION", "Manages employees and locations, gives final approval, activates and closes permits.", AdminPermissions),
         (RoleKeys.SystemAdmin, "Admin (installer)", "SYSTEM", "Created once at installation; holds the Admin capabilities and cannot be assigned from the employee form.", AdminPermissions),
+        (RoleKeys.PlatformOwner, "Platform owner", "SYSTEM", "Runs the commercial workspace (requests, quotations, agreements, invoices, payments). Has no access to any company's operational data.", []),
     ];
 
     public async Task<(int RolesAdded, int PermissionsAdded, int LinksAdded)> SeedAsync(CancellationToken cancel = default)

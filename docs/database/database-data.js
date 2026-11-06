@@ -678,7 +678,7 @@ window.DB_DATA = {
       {"name":"id","type":"char(36)","pk":true,"def":"CONVERT(char(36), NEWID())"},
       {"name":"created_at","type":"datetime2(3)","def":"SYSUTCDATETIME()"},
       {"name":"description","type":"nvarchar(500)","null":true},
-      {"name":"key","type":"nvarchar(60)","uq":true,"enum":["WORKER","SITE_SUPERVISOR","SAFETY_MANAGER","ORG_ADMIN","SYSTEM_ADMIN"]},
+      {"name":"key","type":"nvarchar(60)","uq":true,"enum":["WORKER","SITE_SUPERVISOR","SAFETY_MANAGER","ORG_ADMIN","SYSTEM_ADMIN","PLATFORM_OWNER"]},
       {"name":"name","type":"nvarchar(120)"},
       {"name":"scope","type":"nvarchar(30)"},
       {"name":"updated_at","type":"datetime2(3)","def":"SYSUTCDATETIME()"}
@@ -986,16 +986,44 @@ window.DB_DATA = {
       {"name":"due_date","type":"date"},
       {"name":"issued_at","type":"datetime2(3)","def":"SYSUTCDATETIME()"}
     ]},
-    {"name":"payments","group":"commercial","source":"proposed-prototype","desc":"A manually recorded full bank transfer for one invoice. Not a verified bank receipt. A future payment provider reference and verified state would be added here.","checks":[{"name":"CK_payments_amount","expr":"[total_minor] > 0 AND [total_minor] <= 1000000000000"},{"name":"CK_payments_text","expr":"LEN([reference]) >= 5 AND LEN([note]) >= 10"}],"columns":[
+    {"name":"payments","group":"commercial","source":"proposed-prototype","desc":"The full payment of one invoice: a manually recorded bank transfer (not a verified bank receipt), or an online card payment confirmed by the payment provider's signed webhook (provider_ref holds the provider's payment id).","checks":[{"name":"CK_payments_amount","expr":"[total_minor] > 0 AND [total_minor] <= 1000000000000"},{"name":"CK_payments_text","expr":"LEN([reference]) >= 5 AND LEN([note]) >= 10"}],"columns":[
       {"name":"id","type":"char(36)","pk":true,"def":"CONVERT(char(36), NEWID())"},
       {"name":"invoice_id","type":"char(36)","fk":true,"uq":true},
       {"name":"total_minor","type":"bigint"},
       {"name":"currency","type":"nchar(3)","enum":["JOD","USD"]},
-      {"name":"method","type":"nvarchar(20)","def":"N'BANK_TRANSFER'","enum":["BANK_TRANSFER"]},
+      {"name":"method","type":"nvarchar(20)","def":"N'BANK_TRANSFER'","enum":["BANK_TRANSFER","ONLINE_CARD"]},
+      {"name":"provider_ref","type":"nvarchar(100)","null":true,"uq":true,"uniqueWhenPresent":true},
       {"name":"reference","type":"nvarchar(100)","uq":true},
       {"name":"note","type":"nvarchar(500)"},
       {"name":"paid_date","type":"date"},
       {"name":"recorded_at","type":"datetime2(3)","def":"SYSUTCDATETIME()"}
+    ]},
+    {"name":"commercial_billing_profiles","group":"commercial","source":"proposed-prototype","desc":"The latest billing details a company Admin saved (legal name, billing email, address). One row per billing key (the Admin account); it is copied into quotation and renewal requests and grants no operational access.","checks":[{"name":"CK_commercial_billing_profiles_name","expr":"LEN([legal_name]) >= 1"}],"columns":[
+      {"name":"owner_key","type":"nvarchar(300)","pk":true},
+      {"name":"legal_name","type":"nvarchar(120)"},
+      {"name":"billing_email","type":"nvarchar(100)"},
+      {"name":"address","type":"nvarchar(300)","null":true},
+      {"name":"updated_at","type":"datetime2(3)","def":"SYSUTCDATETIME()"}
+    ]},
+    {"name":"payment_checkout_sessions","group":"commercial","source":"proposed-prototype","desc":"A hosted checkout page opened at the payment provider for one invoice. It holds no card data; the invoice is paid only when the provider's signed webhook is verified.","indexes":[["invoice_id","status"]],"checks":[{"name":"CK_payment_checkout_sessions_amount","expr":"[amount_minor] > 0 AND [amount_minor] <= 1000000000000"}],"columns":[
+      {"name":"id","type":"char(36)","pk":true,"def":"CONVERT(char(36), NEWID())"},
+      {"name":"invoice_id","type":"char(36)","fk":true},
+      {"name":"provider","type":"nvarchar(20)","def":"N'STRIPE'","enum":["STRIPE"]},
+      {"name":"provider_session_id","type":"nvarchar(100)","uq":true},
+      {"name":"amount_minor","type":"bigint"},
+      {"name":"currency","type":"nchar(3)","enum":["JOD","USD"]},
+      {"name":"status","type":"nvarchar(20)","def":"N'OPEN'","enum":["OPEN","COMPLETED","EXPIRED"]},
+      {"name":"requested_by","type":"nvarchar(100)"},
+      {"name":"created_at","type":"datetime2(3)","def":"SYSUTCDATETIME()"},
+      {"name":"completed_at","type":"datetime2(3)","null":true}
+    ]},
+    {"name":"payment_webhook_events","group":"commercial","source":"proposed-prototype","desc":"Every signed event received from the payment provider, keyed by the provider's event id so a redelivered event is never applied twice. Only verified events are stored.","columns":[
+      {"name":"id","type":"nvarchar(100)","pk":true},
+      {"name":"provider","type":"nvarchar(20)","def":"N'STRIPE'","enum":["STRIPE"]},
+      {"name":"event_type","type":"nvarchar(100)"},
+      {"name":"outcome","type":"nvarchar(30)","enum":["APPLIED","IGNORED","REJECTED"]},
+      {"name":"detail","type":"nvarchar(500)","null":true},
+      {"name":"received_at","type":"datetime2(3)","def":"SYSUTCDATETIME()"}
     ]},
     {"name":"commercial_audit_events","group":"commercial","source":"proposed-prototype","desc":"Append-only history of commercial actions. The entity reference points at any commercial record, so it has no foreign key.","indexes":[["entity_id","occurred_at"]],"columns":[
       {"name":"id","type":"char(36)","pk":true,"def":"CONVERT(char(36), NEWID())"},
@@ -1217,7 +1245,8 @@ window.DB_DATA = {
     {"from":"agreements","col":"customer_id","to":"commercial_customers","fromCard":"zeroMany","toCard":"one","label":"signed by"},
     {"from":"agreements","col":"quotation_id","to":"quotations","fromCard":"zeroOne","toCard":"one","label":"made from"},
     {"from":"invoices","col":"agreement_id","to":"agreements","fromCard":"zeroOne","toCard":"one","label":"bills"},
-    {"from":"payments","col":"invoice_id","to":"invoices","fromCard":"zeroOne","toCard":"one","label":"settles"}
+    {"from":"payments","col":"invoice_id","to":"invoices","fromCard":"zeroOne","toCard":"one","label":"settles"},
+    {"from":"payment_checkout_sessions","col":"invoice_id","to":"invoices","fromCard":"zeroMany","toCard":"one","label":"pays through"}
   ],
   layout: [["organizations","users","roles","permissions","role_permissions","user_roles","organization_memberships","membership_roles","sessions"],["AspNetUserClaims","AspNetUserLogins","AspNetUserTokens","email_change_requests","email_change_verifications","email_change_deliveries","idempotency_requests","audit_logs","notifications","contact_messages","attachments"],["sites","zones","work_areas","contractors","safety_passports","risk_indicators","risk_register_entries","zone_risk_observations"],["permit_types","permit_type_approval_steps","checklist_templates","checklist_template_items","hazard_categories","hazards","risk_matrices","risk_matrix_bands","permit_status_transitions","permit_number_sequences"],["permits","permit_workers","permit_review_cycles","permit_approvals","permit_revisions","permit_checklist_responses","permit_extensions","risk_assessments"],["permit_suspensions","permit_resume_requests","stop_work_cases","permit_safety_gates","permit_isolations","permit_passports","simops_conflicts"],["incidents","corrective_actions","corrective_action_verifications","inspections","inspection_findings"],["tasks","task_workers","task_hazards","task_recommendations","permit_completion_reports","permit_completion_report_hazards","organization_settings"],["commercial_requests","commercial_lead_events","commercial_customers","quotations","agreements","invoices","payments","commercial_audit_events","commercial_operations"]],
   hubs: [{"table":"users","label":"Hide links to users"},{"table":"organizations","label":"Hide links to organizations"}],
@@ -1269,7 +1298,7 @@ window.DB_DATA = {
     {"section":"workflow","title":"An expired agreement does not change permits","text":"Agreement expiry or a missing payment must not change a permit status or block stopping, reporting or closing work. Any future creation limits are enforced by the backend after a documented grace period.","tables":["agreements","permits"],"enforce":"BACKEND / TRANSACTION","origin":["Proposed"],"refs":["docs/COMMERCIAL-FRONTEND.ar.md"]}
   ],
   statusMaps: [
-    {"title":"Role keys and what people see","table":"roles","rows":[["WORKER","Worker"],["SITE_SUPERVISOR","Supervisor"],["SAFETY_MANAGER","Safety Officer"],["ORG_ADMIN","Admin"],["SYSTEM_ADMIN","Admin (set up once, not assignable)"]],"headings":["Stored in roles.key","Shown to users as"]},
+    {"title":"Role keys and what people see","table":"roles","rows":[["WORKER","Worker"],["SITE_SUPERVISOR","Supervisor"],["SAFETY_MANAGER","Safety Officer"],["ORG_ADMIN","Admin"],["SYSTEM_ADMIN","Admin (set up once, not assignable)"],["PLATFORM_OWNER","Platform owner (commercial workspace, set up once, not assignable)"]],"headings":["Stored in roles.key","Shown to users as"]},
     {"title":"Site and area status","table":"sites","rows":[["ACTIVE","Active"],["INACTIVE","Inactive"]],"headings":["Stored in sites.status and work_areas.status","Shown to users as"]},
     {"title":"Permit status","table":"permits","origin":["Browser prototype","Proposed"],"note":"Names exactly as the prototype shows them (shared/js/permit-status.js, AGENTS.md). Stored values are proposed: the historical database only sets the default DRAFT and defines no vocabulary.","headings":["Shown to users as","Proposed stored value (permits.status)","Who or what moves it here"],"rows":[["Draft","DRAFT","Worker saves the wizard"],["Pending Supervisor Review","PENDING_SUPERVISOR_REVIEW","Worker submits, or resubmits after correction"],["Pending Safety Review","PENDING_SAFETY_REVIEW","Supervisor approves; also the target of an approved resume of Active work"],["Pending Admin Approval","PENDING_ADMIN_APPROVAL","Safety Officer approves"],["Approved","APPROVED","Admin final approval (not yet allowed to work)"],["Active","ACTIVE","Admin activates an eligible Approved permit"],["Returned for Correction","RETURNED_FOR_CORRECTION","Any reviewer returns it"],["Rejected","REJECTED","Any reviewer rejects it (final)"],["Stopped","STOPPED","Stop-Work (the previous stage is kept)"],["Expired","EXPIRED","System, when the scheduled end passes (final for work)"],["Closed","CLOSED","Admin closes with a note (final)"],["Cancelled","CANCELLED","Admin cancels an Approved or Stopped permit with a reason (final)"]]},
     {"title":"Allowed permit moves (proposed seed for permit_status_transitions)","table":"permit_status_transitions","origin":["Browser prototype","Proposed"],"note":"Derived from AGENTS.md, shared/js/safety-workflow.js and admin/active-permits/active-permits.js. The backend must still check the actor, the evidence and the current blockers for each move.","headings":["From","To"],"rows":[["DRAFT","PENDING_SUPERVISOR_REVIEW"],["PENDING_SUPERVISOR_REVIEW","PENDING_SAFETY_REVIEW / RETURNED_FOR_CORRECTION / REJECTED"],["PENDING_SAFETY_REVIEW","PENDING_ADMIN_APPROVAL / RETURNED_FOR_CORRECTION / REJECTED"],["PENDING_ADMIN_APPROVAL","APPROVED / RETURNED_FOR_CORRECTION / REJECTED"],["RETURNED_FOR_CORRECTION","PENDING_SUPERVISOR_REVIEW"],["APPROVED","ACTIVE / STOPPED / CANCELLED / EXPIRED"],["ACTIVE","STOPPED / CLOSED / EXPIRED"],["STOPPED","a controlled resume to its previous stage (Active work returns to PENDING_SAFETY_REVIEW) / CANCELLED / EXPIRED"],["EXPIRED","CLOSED"]]},

@@ -56,7 +56,9 @@ public sealed partial class UsersController(UserManager<User> users, SafePermitD
     public async Task<IActionResult> List([FromQuery] string? q, [FromQuery] string? role, [FromQuery] string? status, [FromQuery] int page = 1, [FromQuery] int pageSize = 50, CancellationToken cancel = default)
     {
         pageSize = Math.Clamp(pageSize, 1, 500);
-        var query = db.Users.AsNoTracking().Where(u => u.DeletedAt == null);
+        // The platform owner belongs to the commercial workspace, not to this company: never listed here.
+        var query = db.Users.AsNoTracking().Where(u => u.DeletedAt == null
+            && !db.UserRoles.Any(ur => ur.UserId == u.Id && db.Roles.Any(r => r.Id == ur.RoleId && r.Key == RoleKeys.PlatformOwner)));
         if (!string.IsNullOrWhiteSpace(q))
         {
             var term = q.Trim();
@@ -210,6 +212,7 @@ public sealed partial class UsersController(UserManager<User> users, SafePermitD
         if (target is null || target.DeletedAt is not null) return new(null, NotFound(new ErrorResponse("USER_NOT_FOUND", "No such account.")));
         if (target.Id == users.GetUserId(User)) return new(null, BadRequest(new ErrorResponse("OWN_ACCOUNT", "You cannot change your own account here.")));
         var grants = await access.GrantsAsync(target.Id, cancel);
+        if (grants.Any(g => g.RoleKey == RoleKeys.PlatformOwner)) return new(null, NotFound(new ErrorResponse("USER_NOT_FOUND", "No such account.")));
         if (grants.Any(g => g.RoleKey == RoleKeys.SystemAdmin)) return new(null, StatusCode(StatusCodes.Status403Forbidden, new ErrorResponse("INSTALLER_ACCOUNT", "The installer administrator cannot be changed here.")));
         return new(target, null);
     }
