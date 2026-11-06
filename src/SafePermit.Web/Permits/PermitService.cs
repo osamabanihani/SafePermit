@@ -17,7 +17,12 @@ public sealed record PermitView(string Id, string PermitNumber, string Status, i
     string? WorkDetails, int PlannedWorkerCount, string? ToolsAndEquipment, string RequiredPpe, string? EmergencyInstructions,
     IReadOnlyList<HazardRecord> Hazards, IReadOnlyList<ChecklistAnswer> Checklist, bool ChecklistConfirmed, IReadOnlyList<ApprovalRecord> Approvals,
     DateTime CreatedAt, DateTime? SubmittedAt, DateTime? ApprovedAt, DateTime? ActivatedAt, DateTime? ExpiredAt, DateTime? ClosedAt, string? ClosureNotes, bool ClosedWithoutReport, string? CancellationReason,
-    PermitSafetyInfo Safety);
+    PermitSafetyInfo Safety, ReportView? Report, IReadOnlyList<AuditEntry> AuditTrail);
+public sealed record ReportHazardView(string Hazard, string ControlsWorked, string? Comment);
+public sealed record ReportReviewView(string Decision, string? Comment, string Reviewer, string ReviewerId, DateTime At);
+public sealed record ReportView(string Id, int Revision, string Status, string WorkCompleted, IReadOnlyList<ReportHazardView> Hazards, bool UnplannedHad, string? UnplannedDescription, string IncidentLevel, string? IncidentDescription,
+    string? IncidentId, bool SiteSafe, string? Notes, string SubmittedById, string SubmittedByName, DateTime SubmittedAt, ReportReviewView? Review, IReadOnlyList<ReportView> History);
+public sealed record AuditEntry(string Type, DateTime At, string? Actor, string? Detail);
 public sealed record ResumeInfo(string Id, string Reason, string Status, DateTime RequestedAt, string? DecidedByName, DateTime? DecidedAt, string? Evidence);
 public sealed record PermitSafetyInfo(string? PreviousStatusBeforeStop, string? StopWorkCaseId, ResumeInfo? ResumeRequest);
 

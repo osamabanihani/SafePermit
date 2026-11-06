@@ -1,5 +1,5 @@
 -- SafePermit — SQL Server (T-SQL) schema, generated from database-data.js
--- 74 tables, 835 columns, 204 foreign keys. Tables are ordered so each follows the ones it references.
+-- 74 tables, 836 columns, 204 foreign keys. Tables are ordered so each follows the ones it references.
 -- FOR REVIEW AND DOWNLOAD ONLY: this script has not been executed against any database.
 -- Each table is tagged [historical] (in the existing EF database) or [proposed] (added for the backend; the browser prototype already stores that data).
 -- Columns marked /* proposed */ would be ALTER TABLE additions on an existing table. Composite tenant-consistency keys of the historical schema are not repeated.
@@ -1384,6 +1384,7 @@ CREATE TABLE [permit_completion_reports] (
     [incident_level] nvarchar(20) NOT NULL DEFAULT N'NONE',
     [incident_id] char(36) NULL,
     [site_left_safe] bit NOT NULL,
+    [notes] nvarchar(500) NULL /* proposed */,
     [submitted_by_id] char(36) NOT NULL,
     [submitted_at] datetime2(3) NOT NULL DEFAULT (SYSUTCDATETIME()),
     [reviewed_by_id] char(36) NULL,

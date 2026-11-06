@@ -2639,6 +2639,10 @@ namespace SafePermit.Data.Migrations
                         .HasColumnName("incident_level")
                         .HasDefaultValueSql("N'NONE'");
 
+                    b.Property<string>("Notes")
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("notes");
+
                     b.Property<string>("OrganizationId")
                         .IsRequired()
                         .HasColumnType("char(36)")

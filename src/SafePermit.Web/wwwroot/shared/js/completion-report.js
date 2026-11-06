@@ -65,7 +65,24 @@
     return clean.notes ? done + ' · ' + clean.notes : done;
   }
 
+  // Server mode: the report is stored by the server (/api/permits/{id}/report); the server repeats every rule and opens the incident itself.
+  const SERVER = /(?:^|;\s*)safepermit_mode=server/.test((root.document && root.document.cookie) || '');
+  async function viaServer(permitId, path, body) {
+    const live = await repo().getPermit(permitId);
+    if (!live) throw new Error(pick('Permit not found.', 'التصريح غير موجود.'));
+    await root.SafePermitServerApi.call('POST', 'permits/' + live.serverId + '/report' + path, body);
+    await repo().listKnownPermits();
+    root.dispatchEvent(new CustomEvent('safepermit:permits-updated'));
+    return repo().getPermit(permitId);
+  }
+
   async function submit(permitId, input) {
+    if (SERVER) {
+      const live = await repo().getPermit(permitId);
+      const { errors } = validate(input, live || {});
+      if (Object.keys(errors).length) { const error = new Error(Object.values(errors)[0]); error.fields = errors; throw error; }
+      return viaServer(permitId, '', input);
+    }
     const who = actor();
     // A returned report that is filed again must not open a second incident for the same event.
     const before = repo() ? await repo().getPermit(permitId) : null;
@@ -96,6 +113,7 @@
   }
 
   function withdraw(permitId) {
+    if (SERVER) return viaServer(permitId, '/withdraw');
     return mutate(permitId, REPORTABLE, (live) => {
       if (stateOf(live) !== 'submitted') throw new Error(pick('Only a submitted report can be withdrawn.', 'يمكن سحب التقرير المقدَّم فقط.'));
       return { change: { completionReport: null, closureRequest: null }, entry: { type: 'COMPLETION_REPORT_WITHDRAWN' } };
@@ -104,6 +122,11 @@
 
   function review(permitId, decision, comment) {
     const note = text(comment);
+    if (SERVER) {
+      if (!['acknowledge', 'return'].includes(decision)) return Promise.reject(new Error('Invalid decision'));
+      if (decision === 'return' && note.length < 5) return Promise.reject(new Error(pick('Say what the worker should clarify (5 characters or more).', 'اكتب ما على العامل توضيحه (5 أحرف أو أكثر).')));
+      return viaServer(permitId, '/review', { decision, comment: note });
+    }
     return mutate(permitId, REPORTABLE, (live, at, who) => {
       if (stateOf(live) !== 'submitted') throw new Error(pick('There is no submitted report to review.', 'لا يوجد تقرير مقدَّم للمراجعة.'));
       if (who && root.SafePermitAssignments && !root.SafePermitAssignments.canReview(live, who)) throw new Error(pick('This permit is assigned to another supervisor.', 'هذا التصريح مسند لمشرف آخر.'));

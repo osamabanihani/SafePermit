@@ -107,12 +107,13 @@ function session() {
     await until(() => /risk-assessment/.test(location.pathname) && document.querySelectorAll('.hazard-card').length >= 1, 'risk page with the planned hazard');
     check('the supervisor planned hazard appears locked as the baseline', await b.eval(() => document.querySelector('.hazard-card').dataset.baseline === 'true'), '');
     await b.eval(() => [...document.querySelectorAll('button')].find(x => /Continue to Safety/.test(x.textContent)).click());
-    await until(() => /safety-checklist/.test(location.pathname) && document.querySelectorAll('input[type=radio]').length === 30, 'checklist page');
+    await until(() => /safety-checklist/.test(location.pathname) && document.querySelectorAll('input[type=radio]').length === 30 && document.readyState === 'complete', 'checklist page'); await delay(600);
     await continueChecklist();
     await until(() => /review-submit/.test(location.pathname) && !!document.getElementById('submitPermitButton'), 'review page');
     await delay(1500);
     check('the review page shows the work type and supervisor by name, not by id', await b.eval(() => /Hot Work/.test(document.body.innerText) && /Sam Supervisor/.test(document.body.innerText)), '');
     await shot('permits-wizard-review-server-mode');
+    await delay(900); // let the review page finish building before submitting
     await b.eval(() => { const c = document.getElementById('submitConfirmation'); if (!c.checked) c.click(); document.getElementById('submitPermitButton').click(); });
     await statusIs('PENDING_SUPERVISOR_REVIEW');
     let list = await permits();
@@ -162,6 +163,7 @@ function session() {
     await until(() => /safety-checklist/.test(location.pathname), 'checklist page (correction)'); await delay(800);
     await continueChecklist();
     await until(() => /review-submit/.test(location.pathname) && !!document.getElementById('submitPermitButton'), 'review page (correction)');
+    await delay(900); // let the review page finish building before submitting
     await b.eval(() => { const c = document.getElementById('submitConfirmation'); if (!c.checked) c.click(); document.getElementById('submitPermitButton').click(); });
     await statusIs('PENDING_SUPERVISOR_REVIEW');
     list = await permits();
@@ -324,10 +326,85 @@ function session() {
     await until(() => /Detected \d+ potential conflict/.test(document.getElementById('workflow-result').innerText), 'SIMOPS scan result');
     check('the SIMOPS scan runs on the server', true);
     await shot('safety-records-server-mode');
+
+    // ================= slice 4g: final work report, audit trail and Contact Us / Admin inbox through the real pages =================
+    const area3 = await admin.call('POST', `/api/sites/${site.id}/areas`, { name: 'Tank Farm', code: 'TANK' });
+    const task3 = await own.supervisor.call('POST', '/api/tasks', {
+      title: 'Inspect tank flange', description: 'Inspect and re-torque the tank flange bolts.', permitTypeId: type.id, siteId: site.id, areaId: area3.id,
+      plannedStartAt: new Date(Date.now() - 3600000).toISOString(), plannedEndAt: new Date(Date.now() + 5 * 3600000).toISOString(), workerIds: [people.worker.id],
+      hazards: [{ hazard: 'Pressurised bolts', controls: 'Depressurise and verify before loosening', initialLikelihood: 3, initialSeverity: 4, residualLikelihood: 1, residualSeverity: 3 }],
+    });
+    await own.safety.call('POST', `/api/tasks/${task3.id}/recommendation`, { hazards: task3.hazards.map(h => ({ hazard: h.hazard, controls: h.controls, initialLikelihood: h.initialLikelihood, initialSeverity: h.initialSeverity, residualLikelihood: h.residualLikelihood, residualSeverity: h.residualSeverity })) });
+    await own.supervisor.call('POST', `/api/tasks/${task3.id}/release`);
+    const draft3 = await own.worker.call('POST', '/api/permits', { taskId: task3.id });
+    await own.worker.call('PUT', `/api/permits/${draft3.id}/details`, { plannedWorkerCount: 1 });
+    await own.worker.call('PUT', `/api/permits/${draft3.id}/risk`, { hazards: [] });
+    await own.worker.call('PUT', `/api/permits/${draft3.id}/checklist`, { answers: codes.map(item => ({ item, answer: item === 'loto' ? 'na' : 'yes', comment: null })) });
+    await own.worker.call('POST', `/api/permits/${draft3.id}/submit`);
+    for (const reviewer of [own.supervisor, own.safety, admin]) await reviewer.call('POST', `/api/permits/${draft3.id}/decision`, { decision: 'approve', comment: 'Approved.' });
+    await admin.call('POST', `/api/permits/${draft3.id}/activate`, {});
+    const number3 = draft3.permitNumber;
+    const report3 = async () => (await admin.get('/api/permits')).find(p => p.permitNumber === number3).report;
+
+    await signOut();
+    await signIn('worker@e2e.test', people.worker.password);
+    await go('/worker/permit-details/?id=' + number3);
+    await until(() => !!document.querySelector('#workerCompletionReport form'), 'final report form for an active permit');
+    await b.eval(() => {
+      const form = document.querySelector('#workerCompletionReport form'), pickRadio = (name, value) => form.querySelector('input[name=' + name + '][value="' + value + '"]').click();
+      pickRadio('workCompleted', 'yes');
+      for (const group of new Set([...form.querySelectorAll('input[type=radio]')].map(r => r.name).filter(n => /^hazard\d+$/.test(n)))) pickRadio(group, 'yes');
+      pickRadio('unplannedHad', 'none'); pickRadio('incidentLevel', 'near-miss');
+      const description = form.elements.incidentDescription; description.value = 'A wrench slipped and fell onto the grating below'; description.dispatchEvent(new Event('input', { bubbles: true }));
+      form.elements.siteSafe.click();
+      form.requestSubmit();
+    });
+    await until(async n => (await (await fetch('/api/permits')).json()).find(p => p.permitNumber === n).report?.status === 'SUBMITTED', 'report stored by the server', number3);
+    check('the worker files the final report through the page and the server stores it (with its incident level)', (await report3()).incidentLevel === 'NEAR_MISS', '');
+    check('the near miss reached the Safety Officer register automatically (created by the server, not the browser)', (await admin.get('/api/safety/records/incidents')).some(i => /reported at completion/.test(i.title) && i.permitId === number3), '');
+    await signOut();
+
+    await signIn('supervisor@e2e.test', people.supervisor.password);
+    await go('/supervisor/permit-details/?id=' + number3);
+    await until(() => [...document.querySelectorAll('#supervisorCompletionReport button')].some(x => /Acknowledge report/.test(x.textContent)), 'acknowledge button');
+    await b.eval(() => [...document.querySelectorAll('#supervisorCompletionReport button')].find(x => /Acknowledge report/.test(x.textContent)).click());
+    await until(async n => (await (await fetch('/api/permits')).json()).find(p => p.permitNumber === n).report?.status === 'ACKNOWLEDGED', 'report acknowledged', number3);
+    check('the assigned supervisor acknowledges the report and the server records who and when', (await report3()).review.reviewer === 'Sam Supervisor', '');
+    await signOut();
+
+    const closedByAdmin = await admin.call('POST', `/api/permits/${draft3.id}/close`, { note: 'Flange re-torqued, report acknowledged.' });
+    check('with an acknowledged report the Admin closes the permit without the no-report exception', closedByAdmin.status === 'CLOSED' && closedByAdmin.closedWithoutReport === false, JSON.stringify(closedByAdmin).slice(0, 160));
+    check('the permit audit trail lists the real actions with their actors', closedByAdmin.auditTrail.some(e => e.type === 'COMPLETION_REPORT_ACKNOWLEDGED' && e.actor === 'Sam Supervisor') && closedByAdmin.auditTrail.some(e => e.type === 'PERMIT_ACTIVATED'), JSON.stringify(closedByAdmin.auditTrail.map(e => e.type)));
+
+    // Contact Us (public) and the Admin inbox
+    const waitFor = async (fn, label) => { for (let i = 0; i < 60; i++) { if (await fn()) return true; await delay(250); } throw Error('timeout: ' + label); };
+    await go('/contact/');
+    await until(() => !!document.getElementById('contactForm'), 'contact form');
+    await b.eval(() => {
+      const set = (id, v) => { const e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); };
+      set('contactName', 'Ola Visitor'); set('contactEmail', 'ola@example.test');
+      const topic = document.getElementById('contactTopic'); topic.value = [...topic.options].map(o => o.value).find(Boolean); topic.dispatchEvent(new Event('change', { bubbles: true }));
+      set('contactMessageInput', 'We would like a walkthrough of the permit workflow.');
+      document.getElementById('contactForm').requestSubmit();
+    });
+    await waitFor(async () => (await admin.get('/api/admin/messages')).length === 1, 'message stored by the server');
+    check('a visitor message sent from the Contact Us page is stored by the server', (await admin.get('/api/admin/messages'))[0].name === 'Ola Visitor', '');
+    await signIn('admin@e2e.test', 'E2e-Admin-Pass-1');
+    await go('/admin/messages/');
+    await until(() => /Ola Visitor/.test(document.getElementById('inboxList').innerText), 'message in the admin inbox');
+    await b.eval(() => document.querySelector('#inboxList button, #inboxList [role=button], #inboxList li')?.click());
+    await delay(500);
+    await b.eval(() => document.querySelector('[data-mark-read]')?.click());
+    await waitFor(async () => (await admin.get('/api/admin/messages'))[0].readAt !== null, 'message marked read on the server');
+    check('the Admin reads the message in the inbox and marks it read (stored by the server)', true);
+    await shot('messages-server-mode');
+    await go('/admin/reports-audit/');
+    await until(n => document.body.innerText.includes(n), 'permit in the reports and audit page', number3);
+    check('the Admin reports and audit page shows the server permits and their audit trail', await b.eval(n => /PERMIT_ACTIVATED|activated/i.test(document.body.innerText) && document.body.innerText.includes(n), number3), '');
     check('no page errors', b.errors.length === 0, JSON.stringify(b.errors.slice(0, 3)));
   } catch (error) {
     check('script completed', false, error.stack || String(error));
-    try { if (b) console.log('PAGE: ' + JSON.stringify(await b.eval(() => location.href + ' :: ' + [...document.querySelectorAll('.wizard-message,[role=alert],[aria-invalid=true],#draftState,#draftRecovery')].map(e => (e.id || e.className) + ':' + (e.innerText || e.value)).join(' | ') + ' FORM ' + JSON.stringify(Object.fromEntries([...(document.querySelector('form') || {elements: []}).elements].filter(e => e.name).map(e => [e.name, e.value])))))); } catch (_) {}
+    try { if (b) console.log('ERRORS: ' + JSON.stringify(b.errors.slice(0, 4))); console.log('PAGE: ' + JSON.stringify(await b.eval(() => location.href + ' :: ' + [...document.querySelectorAll('.wizard-message,[role=alert],[aria-invalid=true],#draftState,#draftRecovery,.review-message')].map(e => (e.id || e.className) + ':' + (e.innerText || e.value)).join(' | ') + ' FORM ' + JSON.stringify(Object.fromEntries([...(document.querySelector('form') || {elements: []}).elements].filter(e => e.name).map(e => [e.name, e.value])))))); } catch (_) {}
   } finally {
     if (b) await b.close();
     if (host) spawnSync('taskkill', ['/F', '/T', '/PID', String(host.pid)], { shell: true });

@@ -20,6 +20,9 @@ public sealed record PermitChecklistRequest(IReadOnlyList<ChecklistAnswerInput>?
 public sealed record PermitVersionRequest(int? Version);
 public sealed record PermitDecisionRequest([Required] string Decision, [StringLength(1000)] string? Comment, int? Version);
 public sealed record ClosePermitRequest([StringLength(1000)] string? Note, bool WithoutReport, int? Version);
+public sealed record ReportHazardInput(string? ControlsWorked, string? Comment);
+public sealed record ReportInput(string? WorkCompleted, IReadOnlyList<ReportHazardInput>? Hazards, string? UnplannedHad, string? UnplannedDescription, string? IncidentLevel, string? IncidentDescription, bool SiteSafe, string? Notes);
+public sealed record ReportReviewInput(string? Decision, string? Comment);
 public sealed record CancelPermitRequest([StringLength(1000)] string? Reason, int? Version);
 
 /// <summary>
@@ -367,6 +370,120 @@ public sealed class PermitsController(SafePermitDbContext db, AccessContext acce
         return Ok(await ViewAsync(permit, cancel));
     }
 
+    // ---------------------------------------------------------------- final work report
+
+    /// <summary>The worker's account of what actually happened. Allowed on an Active or Expired permit, one at a time (a returned report is rewritten as the next revision). An incident or near miss opens an incident record automatically.</summary>
+    [HttpPost("{id}/report")]
+    public async Task<IActionResult> SubmitReport(string id, [FromBody] ReportInput input, CancellationToken cancel)
+    {
+        var permit = await db.Permits.AsNoTracking().SingleOrDefaultAsync(p => p.Id == id, cancel);
+        if (permit is null || !await CanSeeAsync(permit, cancel)) return NotFound(new ErrorResponse("PERMIT_NOT_FOUND", "No such permit."));
+        if (permit.RequestedById != UserId) return Forbidden("FORBIDDEN", "Only the worker who owns this permit can report on it.");
+        if (permit.Status is not (PermitStatus.Active or PermitStatus.Expired)) return Conflict(new ErrorResponse("NOT_REPORTABLE", "A final report can be written only for an active or expired permit."));
+        var reports = await db.PermitCompletionReports.AsNoTracking().Where(r => r.PermitId == id).OrderBy(r => r.Revision).ToListAsync(cancel);
+        if (reports.Count > 0 && reports[^1].Status is "SUBMITTED" or "ACKNOWLEDGED") return Conflict(new ErrorResponse("REPORT_EXISTS", "A report is already submitted for this permit."));
+        var planned = await db.RiskAssessments.AsNoTracking().Where(r => r.PermitId == id).OrderBy(r => r.Source).ThenBy(r => r.CreatedAt).ToListAsync(cancel);
+        var work = (input.WorkCompleted ?? "").Trim().ToLowerInvariant();
+        if (work is not ("yes" or "partial")) return Bad("WORK_COMPLETED", "Say whether the work was completed.");
+        var given = input.Hazards ?? [];
+        if (given.Count != planned.Count) return Bad("HAZARDS_INCOMPLETE", "Answer for every hazard of the permit.");
+        for (var i = 0; i < planned.Count; i++)
+        {
+            var worked = (given[i].ControlsWorked ?? "").Trim().ToLowerInvariant();
+            if (worked is not ("yes" or "partly" or "no")) return Bad("CONTROLS_WORKED", "Say whether the controls worked.");
+            if (worked != "yes" && (given[i].Comment ?? "").Trim().Length < 5) return Bad("CONTROLS_COMMENT", "Explain what happened (5 characters or more).");
+        }
+        var unplannedHad = (input.UnplannedHad ?? "").Trim().ToLowerInvariant();
+        if (unplannedHad is not ("yes" or "none")) return Bad("UNPLANNED", "Say whether any hazard appeared that was not planned for.");
+        var unplanned = (input.UnplannedDescription ?? "").Trim();
+        if (unplannedHad == "yes" && unplanned.Length < 5) return Bad("UNPLANNED_DESCRIPTION", "Describe the new hazard (5 characters or more).");
+        var level = (input.IncidentLevel ?? "").Trim().ToLowerInvariant();
+        if (level is not ("none" or "near-miss" or "incident")) return Bad("INCIDENT_LEVEL", "Say whether there was an incident or a near miss.");
+        var incidentText = (input.IncidentDescription ?? "").Trim();
+        if (level != "none" && incidentText.Length < 10) return Bad("INCIDENT_DESCRIPTION", "Describe what happened (10 characters or more).");
+        if (!input.SiteSafe) return Bad("SITE_SAFE", "Confirm the site was left safe before you submit.");
+        var notes = (input.Notes ?? "").Trim();
+        if (notes.Length > 500) return Bad("NOTES_LONG", "Keep notes under 500 characters.");
+
+        var now = DateTime.UtcNow; var me = UserId;
+        // One incident per permit for what was reported at completion, even when the report is withdrawn and filed again.
+        string? incidentId = await db.Incidents.AsNoTracking().Where(i => i.PermitId == id && i.Title.Contains("reported at completion")).Select(i => i.Id).FirstOrDefaultAsync(cancel);
+        var report = new PermitCompletionReport
+        {
+            OrganizationId = permit.OrganizationId, PermitId = id, Revision = (reports.Count == 0 ? 0 : reports[^1].Revision) + 1, Status = "SUBMITTED", WorkCompleted = work == "yes" ? "YES" : "PARTIAL",
+            UnplannedHazardDescription = unplannedHad == "yes" ? unplanned : null, IncidentLevel = level == "none" ? "NONE" : level == "incident" ? "INCIDENT" : "NEAR_MISS", SiteLeftSafe = true, Notes = notes.Length == 0 ? null : notes,
+            SubmittedById = me, SubmittedAt = now,
+        };
+        await InTransactionAsync(async () =>
+        {
+            if (level != "none" && incidentId is null)
+            {
+                var incident = new Incident
+                {
+                    OrganizationId = permit.OrganizationId, SiteId = permit.SiteId, WorkAreaId = permit.WorkAreaId, PermitId = id, ReportedById = me, OccurredAt = now, IncidentType = level == "incident" ? "INCIDENT" : "NEAR_MISS", Severity = "MEDIUM",
+                    InvestigationStatus = "OPEN", Title = (level == "incident" ? "Incident" : "Near miss") + " reported at completion — " + permit.PermitNumber, Description = incidentText,
+                };
+                db.Incidents.Add(incident); incidentId = incident.Id;
+            }
+            report.IncidentId = level == "none" ? null : incidentId;
+            db.PermitCompletionReports.Add(report);
+            for (var i = 0; i < planned.Count; i++)
+            {
+                var worked = given[i].ControlsWorked!.Trim().ToLowerInvariant(); var comment = (given[i].Comment ?? "").Trim();
+                db.PermitCompletionReportHazards.Add(new PermitCompletionReportHazard
+                {
+                    ReportId = report.Id, RiskAssessmentId = planned[i].Id, HazardDescription = planned[i].HazardDescription.Length > 500 ? planned[i].HazardDescription[..500] : planned[i].HazardDescription,
+                    ControlsWorked = worked.ToUpperInvariant(), Comment = comment.Length == 0 ? null : comment,
+                });
+            }
+            audit.Add(reports.Count > 0 ? "COMPLETION_REPORT_RESUBMITTED" : "COMPLETION_REPORT_SUBMITTED", me, "permit", id, JsonSerializer.Serialize(new { revision = report.Revision, incident = report.IncidentLevel }, Json));
+            await db.SaveChangesAsync(cancel);
+            return null;
+        }, cancel);
+        return Ok(await ViewAsync(await db.Permits.AsNoTracking().SingleAsync(p => p.Id == id, cancel), cancel));
+    }
+
+    [HttpPost("{id}/report/withdraw")]
+    public async Task<IActionResult> WithdrawReport(string id, CancellationToken cancel)
+    {
+        var permit = await db.Permits.AsNoTracking().SingleOrDefaultAsync(p => p.Id == id, cancel);
+        if (permit is null || permit.RequestedById != UserId) return NotFound(new ErrorResponse("PERMIT_NOT_FOUND", "No such permit."));
+        var latest = await db.PermitCompletionReports.Where(r => r.PermitId == id).OrderByDescending(r => r.Revision).FirstOrDefaultAsync(cancel);
+        if (latest is null || latest.Status != "SUBMITTED") return Conflict(new ErrorResponse("NOT_WITHDRAWABLE", "Only a submitted report can be withdrawn."));
+        await InTransactionAsync(async () =>
+        {
+            await db.PermitCompletionReportHazards.Where(h => h.ReportId == latest.Id).ExecuteDeleteAsync(cancel);
+            await db.PermitCompletionReports.Where(r => r.Id == latest.Id).ExecuteDeleteAsync(cancel);
+            audit.Add("COMPLETION_REPORT_WITHDRAWN", UserId, "permit", id);
+            await db.SaveChangesAsync(cancel);
+            return null;
+        }, cancel);
+        return Ok(await ViewAsync(permit, cancel));
+    }
+
+    /// <summary>The assigned supervisor acknowledges the report or sends it back with a reason. The Admin can close a task permit only after an acknowledgment (or the explicit exception).</summary>
+    [HttpPost("{id}/report/review")]
+    public async Task<IActionResult> ReviewReport(string id, [FromBody] ReportReviewInput input, CancellationToken cancel)
+    {
+        var permit = await db.Permits.AsNoTracking().SingleOrDefaultAsync(p => p.Id == id, cancel);
+        if (permit is null || !await CanSeeAsync(permit, cancel)) return NotFound(new ErrorResponse("PERMIT_NOT_FOUND", "No such permit."));
+        var scope = await access.SiteScopeAsync(UserId, RoleKeys.Supervisor, cancel);
+        if (permit.SupervisorId != UserId || scope is { Count: 0 } || (scope is not null && !scope.Contains(permit.SiteId)) || !await access.HasPermissionAsync(UserId, PermissionKeys.CompletionReview, false, cancel))
+            return Forbidden("NOT_ASSIGNED_SUPERVISOR", "Only the supervisor assigned to this permit can review its report.");
+        if (permit.Status is not (PermitStatus.Active or PermitStatus.Expired)) return Conflict(new ErrorResponse("NOT_REPORTABLE", "The permit is no longer in a state that allows this."));
+        var decision = (input.Decision ?? "").Trim().ToLowerInvariant();
+        if (decision is not ("acknowledge" or "return")) return Bad("INVALID_DECISION", "Choose acknowledge or return.");
+        var comment = (input.Comment ?? "").Trim();
+        if (decision == "return" && comment.Length < 5) return Bad("RATIONALE_REQUIRED", "Say what the worker should clarify (5 characters or more).");
+        var latest = await db.PermitCompletionReports.Where(r => r.PermitId == id).OrderByDescending(r => r.Revision).FirstOrDefaultAsync(cancel);
+        if (latest is null || latest.Status != "SUBMITTED") return Conflict(new ErrorResponse("NO_SUBMITTED_REPORT", "There is no submitted report to review."));
+        var now = DateTime.UtcNow;
+        latest.Status = decision == "acknowledge" ? "ACKNOWLEDGED" : "RETURNED"; latest.ReviewDecision = decision == "acknowledge" ? "ACKNOWLEDGE" : "RETURN"; latest.ReviewComment = comment.Length == 0 ? null : comment; latest.ReviewedById = UserId; latest.ReviewedAt = now;
+        audit.Add(decision == "acknowledge" ? "COMPLETION_REPORT_ACKNOWLEDGED" : "COMPLETION_REPORT_RETURNED", UserId, "permit", id, JsonSerializer.Serialize(new { reason = comment.Length == 0 ? null : comment }, Json));
+        await db.SaveChangesAsync(cancel);
+        return Ok(await ViewAsync(permit, cancel));
+    }
+
     // ---------------------------------------------------------------- helpers
 
     private async Task<(Permit? Permit, IActionResult? Error)> EditableAsync(string id, int? version, CancellationToken cancel)
@@ -473,8 +590,34 @@ public sealed class PermitsController(SafePermitDbContext db, AccessContext acce
         if (latestResume is not null && (p.Status == PermitStatus.Stopped || latestResume.Status != SafetyStatus.ResumePending)) resume = latestResume;
         return new PermitView(p.Id, p.PermitNumber, p.Status, p.RevisionNumber, p.Version, p.ReviewCycle, p.Title, p.Description, p.TaskId, p.PermitTypeId, type, p.SiteId, site, p.WorkAreaId, area,
             p.PlannedStartAt, p.PlannedEndAt, p.RequestedById, requester, p.SupervisorId, supervisor, p.WorkConditions, p.PlannedWorkerCount, p.ToolsAndEquipment, p.RequiredPpe, p.EmergencyInstructions,
-            hazards, checklist, confirmed, approvals, p.CreatedAt, p.SubmittedAt, p.ApprovedAt, p.ActualStartAt, p.ExpiredAt, p.ClosedAt, p.ClosureNotes, p.ClosedWithoutReport, p.CancellationReason, new PermitSafetyInfo(previousBeforeStop, caseId, resume));
+            hazards, checklist, confirmed, approvals, p.CreatedAt, p.SubmittedAt, p.ApprovedAt, p.ActualStartAt, p.ExpiredAt, p.ClosedAt, p.ClosureNotes, p.ClosedWithoutReport, p.CancellationReason, new PermitSafetyInfo(previousBeforeStop, caseId, resume), await ReportAsync(p.Id, cancel), await TrailAsync(p.Id, cancel));
     }
+
+    private async Task<ReportView?> ReportAsync(string permitId, CancellationToken cancel)
+    {
+        var rows = await (from r in db.PermitCompletionReports.AsNoTracking() where r.PermitId == permitId orderby r.Revision
+                          join u in db.Users on r.SubmittedById equals u.Id
+                          join rv in db.Users on r.ReviewedById equals rv.Id into rr from rv in rr.DefaultIfEmpty()
+                          join i in db.Incidents on r.IncidentId equals i.Id into ii from i in ii.DefaultIfEmpty()
+                          select new { r, Name = u.FullName, Reviewer = rv == null ? null : rv.FullName, IncidentText = i == null ? null : i.Description }).ToListAsync(cancel);
+        if (rows.Count == 0) return null;
+        var ids = rows.Select(x => x.r.Id).ToList();
+        var hazards = await db.PermitCompletionReportHazards.AsNoTracking().Where(h => ids.Contains(h.ReportId)).ToListAsync(cancel);
+        ReportView Build(int index, bool withHistory)
+        {
+            var x = rows[index]; var r = x.r;
+            return new ReportView(r.Id, r.Revision, r.Status, r.WorkCompleted, hazards.Where(h => h.ReportId == r.Id).Select(h => new ReportHazardView(h.HazardDescription, h.ControlsWorked, h.Comment)).ToList(),
+                r.UnplannedHazardDescription is not null, r.UnplannedHazardDescription, r.IncidentLevel, x.IncidentText, r.IncidentId, r.SiteLeftSafe, r.Notes, r.SubmittedById, x.Name, r.SubmittedAt,
+                r.ReviewedAt is null ? null : new ReportReviewView(r.ReviewDecision ?? "", r.ReviewComment, x.Reviewer ?? "", r.ReviewedById ?? "", r.ReviewedAt.Value),
+                withHistory ? Enumerable.Range(0, index).Select(k => Build(k, false)).ToList() : []);
+        }
+        return Build(rows.Count - 1, true);
+    }
+
+    private async Task<IReadOnlyList<AuditEntry>> TrailAsync(string permitId, CancellationToken cancel) =>
+        await (from a in db.AuditLogs.AsNoTracking() where a.EntityType == "permit" && a.EntityId == permitId orderby a.CreatedAt
+               join u in db.Users on a.ActorUserId equals u.Id into uu from u in uu.DefaultIfEmpty()
+               select new AuditEntry(a.Action, a.CreatedAt, u == null ? null : u.FullName, a.NewValues)).ToListAsync(cancel);
 
     private ObjectResult Bad(string code, string message) => StatusCode(StatusCodes.Status400BadRequest, new ErrorResponse(code, message));
     private ObjectResult Forbidden(string code, string message) => StatusCode(StatusCodes.Status403Forbidden, new ErrorResponse(code, message));

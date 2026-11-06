@@ -14,6 +14,7 @@ namespace SafePermit.Web.Security;
 public static class AuthSetup
 {
     public const string LoginRateLimit = "login";
+    public const string ContactRateLimit = "contact";
 
     public static IServiceCollection AddSafePermitAuth(this IServiceCollection services, IConfiguration configuration, IHostEnvironment environment)
     {
@@ -93,6 +94,10 @@ public static class AuthSetup
             options.AddPolicy(LoginRateLimit, httpContext => RateLimitPartition.GetFixedWindowLimiter(
                 httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
                 _ => new FixedWindowRateLimiterOptions { PermitLimit = permits, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+            // The public Contact Us form: a handful of messages per minute from one address.
+            options.AddPolicy(ContactRateLimit, httpContext => RateLimitPartition.GetFixedWindowLimiter(
+                httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                _ => new FixedWindowRateLimiterOptions { PermitLimit = configuration.GetValue("Auth:ContactRateLimitPerMinute", 5), Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
         });
         return services;
     }

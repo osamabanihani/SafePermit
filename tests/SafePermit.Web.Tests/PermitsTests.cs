@@ -783,4 +783,102 @@ public sealed class PermitsApiTests(AppFixture app)
         Assert.Single((await Json(await f.Safety.GetAsync("/api/safety/records/zones"))).EnumerateArray(), r => r.GetProperty("id").GetString() == zone.GetProperty("id").GetString());
         Assert.Empty((await Json(await f.Worker.GetAsync("/api/safety/records/zones"))).EnumerateArray()); // a worker never sees site-level records
     }
+
+    // ---------------------------------------------------------------- final report, audit trail, contact messages (slice 4g)
+
+    private static object Report(int hazards, string level = "none", string work = "yes", bool siteSafe = true, string worked = "yes", string? comment = null) => new
+    {
+        workCompleted = work, hazards = Enumerable.Range(0, hazards).Select(_ => new { controlsWorked = worked, comment }).ToArray(), unplannedHad = "none", unplannedDescription = (string?)null,
+        incidentLevel = level, incidentDescription = level == "none" ? null : "A tool slipped from the platform and landed in the exclusion zone", siteSafe, notes = "All tools removed and the area handed back",
+    };
+
+    [Fact]
+    public async Task The_final_report_is_written_by_the_worker_acknowledged_by_the_supervisor_and_unlocks_closing_with_an_audit_trail()
+    {
+        var f = await ReleasedTaskAsync();
+        var id = await ApprovedAsync(f);
+        var hazardCount = (await Json(await f.Admin.GetAsync($"/api/permits/{id}"))).GetProperty("hazards").GetArrayLength();
+        Assert.Equal("NOT_REPORTABLE", await (await f.Worker.PostJsonAsync($"/api/permits/{id}/report", Report(hazardCount))).ErrorCodeAsync()); // approved is not active yet
+        Assert.Equal(HttpStatusCode.OK, (await f.Admin.PostJsonAsync($"/api/permits/{id}/activate")).StatusCode);
+
+        var (stranger, _) = await SignInAsync(RoleKeys.Worker, "p-rep-stranger");
+        Assert.Equal(HttpStatusCode.NotFound, (await stranger.PostJsonAsync($"/api/permits/{id}/report", Report(hazardCount))).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await f.Supervisor.PostJsonAsync($"/api/permits/{id}/report", Report(hazardCount))).StatusCode);
+        Assert.Equal("HAZARDS_INCOMPLETE", await (await f.Worker.PostJsonAsync($"/api/permits/{id}/report", Report(hazardCount - 1))).ErrorCodeAsync());
+        Assert.Equal("WORK_COMPLETED", await (await f.Worker.PostJsonAsync($"/api/permits/{id}/report", Report(hazardCount, work: "maybe"))).ErrorCodeAsync());
+        Assert.Equal("CONTROLS_COMMENT", await (await f.Worker.PostJsonAsync($"/api/permits/{id}/report", Report(hazardCount, worked: "partly", comment: "no"))).ErrorCodeAsync());
+        Assert.Equal("SITE_SAFE", await (await f.Worker.PostJsonAsync($"/api/permits/{id}/report", Report(hazardCount, siteSafe: false))).ErrorCodeAsync());
+        Assert.Equal("INCIDENT_DESCRIPTION", await (await f.Worker.PostJsonAsync($"/api/permits/{id}/report", new { workCompleted = "yes", hazards = Enumerable.Range(0, hazardCount).Select(_ => new { controlsWorked = "yes" }).ToArray(), unplannedHad = "none", incidentLevel = "near-miss", incidentDescription = "short", siteSafe = true })).ErrorCodeAsync());
+
+        var submitted = await Json(await f.Worker.PostJsonAsync($"/api/permits/{id}/report", Report(hazardCount, level: "near-miss")));
+        var report = submitted.GetProperty("report");
+        Assert.Equal("SUBMITTED", report.GetProperty("status").GetString());
+        Assert.Equal(1, report.GetProperty("revision").GetInt32());
+        Assert.Equal("NEAR_MISS", report.GetProperty("incidentLevel").GetString());
+        Assert.Equal("REPORT_EXISTS", await (await f.Worker.PostJsonAsync($"/api/permits/{id}/report", Report(hazardCount))).ErrorCodeAsync());
+        Assert.Equal(1, (await Json(await f.Safety.GetAsync("/api/safety/records/incidents"))).EnumerateArray().Count(i => i.GetProperty("title").GetString()!.Contains("reported at completion"))); // the incident reached the Safety Officer
+
+        // Closing a task permit needs the acknowledgment (or the explicit exception).
+        Assert.Equal("REPORT_REQUIRED", await (await f.Admin.PostJsonAsync($"/api/permits/{id}/close", new { note = "Closing before the supervisor acknowledged" })).ErrorCodeAsync());
+
+        // Withdraw and file again, the supervisor returns it, the worker rewrites it as revision 2.
+        Assert.Equal(JsonValueKind.Null, (await Json(await f.Worker.PostJsonAsync($"/api/permits/{id}/report/withdraw"))).GetProperty("report").ValueKind);
+        Assert.Equal(HttpStatusCode.OK, (await f.Worker.PostJsonAsync($"/api/permits/{id}/report", Report(hazardCount, level: "near-miss"))).StatusCode);
+        Assert.Equal("RATIONALE_REQUIRED", await (await f.Supervisor.PostJsonAsync($"/api/permits/{id}/report/review", new { decision = "return", comment = "no" })).ErrorCodeAsync());
+        var (otherSupervisor, _) = await SignInAsync(RoleKeys.Supervisor, "p-rep-sup2");
+        Assert.Equal(HttpStatusCode.NotFound, (await otherSupervisor.PostJsonAsync($"/api/permits/{id}/report/review", new { decision = "acknowledge" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await f.Admin.PostJsonAsync($"/api/permits/{id}/report/review", new { decision = "acknowledge" })).StatusCode);
+        Assert.Equal("RETURNED", (await Json(await f.Supervisor.PostJsonAsync($"/api/permits/{id}/report/review", new { decision = "return", comment = "Describe where the tool landed" }))).GetProperty("report").GetProperty("status").GetString());
+        var again = (await Json(await f.Worker.PostJsonAsync($"/api/permits/{id}/report", Report(hazardCount, level: "near-miss")))).GetProperty("report");
+        Assert.Equal(2, again.GetProperty("revision").GetInt32());
+        Assert.Equal(1, again.GetProperty("history").GetArrayLength());
+        Assert.Equal(1, (await Json(await f.Safety.GetAsync("/api/safety/records/incidents"))).EnumerateArray().Count(i => i.GetProperty("title").GetString()!.Contains("reported at completion"))); // not opened a second time
+
+        var acknowledged = (await Json(await f.Supervisor.PostJsonAsync($"/api/permits/{id}/report/review", new { decision = "acknowledge", comment = "Report accepted" }))).GetProperty("report");
+        Assert.Equal("ACKNOWLEDGED", acknowledged.GetProperty("status").GetString());
+        Assert.Equal(HttpStatusCode.Conflict, (await f.Supervisor.PostJsonAsync($"/api/permits/{id}/report/review", new { decision = "acknowledge" })).StatusCode);
+        var closed = await Json(await f.Admin.PostJsonAsync($"/api/permits/{id}/close", new { note = "Report acknowledged and site handed back." }));
+        Assert.Equal("CLOSED", closed.GetProperty("status").GetString());
+        Assert.False(closed.GetProperty("closedWithoutReport").GetBoolean());
+
+        var trail = closed.GetProperty("auditTrail").EnumerateArray().Select(e => e.GetProperty("type").GetString()).ToList();
+        foreach (var expected in new[] { "PERMIT_CREATED", "PERMIT_SUBMITTED", "PERMIT_ACTIVATED", "COMPLETION_REPORT_SUBMITTED", "COMPLETION_REPORT_WITHDRAWN", "COMPLETION_REPORT_RETURNED", "COMPLETION_REPORT_RESUBMITTED", "COMPLETION_REPORT_ACKNOWLEDGED", "PERMIT_CLOSED" })
+            Assert.Contains(expected, trail);
+        Assert.All(closed.GetProperty("auditTrail").EnumerateArray().Where(e => e.GetProperty("type").GetString() == "PERMIT_ACTIVATED"), e => Assert.False(string.IsNullOrEmpty(e.GetProperty("actor").GetString())));
+    }
+
+    [Fact]
+    public async Task A_report_can_still_be_written_after_the_permit_expired()
+    {
+        var f = await ReleasedTaskAsync();
+        var id = await ApprovedAsync(f);
+        Assert.Equal(HttpStatusCode.OK, (await f.Admin.PostJsonAsync($"/api/permits/{id}/activate")).StatusCode);
+        using (var scope = app.Services.CreateScope()) { await scope.ServiceProvider.GetRequiredService<PermitService>().ExpireOverdueAsync(DateTime.UtcNow.AddHours(8)); }
+        Assert.Equal("EXPIRED", await StatusAsync(f.Admin, id));
+        var hazardCount = (await Json(await f.Admin.GetAsync($"/api/permits/{id}"))).GetProperty("hazards").GetArrayLength();
+        Assert.Equal(HttpStatusCode.OK, (await f.Worker.PostJsonAsync($"/api/permits/{id}/report", Report(hazardCount))).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await f.Supervisor.PostJsonAsync($"/api/permits/{id}/report/review", new { decision = "acknowledge" })).StatusCode);
+    }
+
+    [Fact]
+    public async Task Contact_us_messages_are_stored_by_the_server_and_read_only_by_an_admin()
+    {
+        var visitor = app.NewClient();
+        Assert.Equal("INVALID_MESSAGE", await (await visitor.PostJsonAsync("/api/contact", new { name = "Ola", email = "not-an-email", topic = "General question", message = "I would like a demo please" })).ErrorCodeAsync());
+        Assert.Equal("INVALID_MESSAGE", await (await visitor.PostJsonAsync("/api/contact", new { name = "Ola", email = "ola@example.test", topic = "Made up", message = "I would like a demo please" })).ErrorCodeAsync());
+        Assert.Equal("INVALID_MESSAGE", await (await visitor.PostJsonAsync("/api/contact", new { name = "Ola", email = "ola@example.test", topic = "General question", message = "short" })).ErrorCodeAsync());
+        Assert.Equal(HttpStatusCode.BadRequest, (await visitor.PostWithoutTokenAsync("/api/contact", new { name = "Ola", email = "ola@example.test", topic = "General question", message = "I would like a demo please" })).StatusCode);
+        var text = "I would like a demo please " + Guid.NewGuid().ToString("N")[..6];
+        Assert.Equal(HttpStatusCode.Created, (await visitor.PostJsonAsync("/api/contact", new { name = "Ola", email = "ola@example.test", topic = "Technical support", message = text })).StatusCode);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await visitor.GetAsync("/api/admin/messages")).StatusCode);
+        var (worker, _) = await SignInAsync(RoleKeys.Worker, "p-msg-worker");
+        Assert.Equal(HttpStatusCode.Forbidden, (await worker.GetAsync("/api/admin/messages")).StatusCode);
+        var (admin, _) = await SignInAsync(RoleKeys.Admin, "p-msg-admin");
+        var mine = (await Json(await admin.GetAsync("/api/admin/messages"))).EnumerateArray().Single(m => m.GetProperty("message").GetString() == text);
+        Assert.Equal(JsonValueKind.Null, mine.GetProperty("readAt").ValueKind);
+        Assert.Equal(HttpStatusCode.Forbidden, (await worker.PostJsonAsync($"/api/admin/messages/{mine.GetProperty("id").GetString()}/read")).StatusCode);
+        Assert.Equal(JsonValueKind.String, (await Json(await admin.PostJsonAsync($"/api/admin/messages/{mine.GetProperty("id").GetString()}/read"))).GetProperty("readAt").ValueKind);
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.PostJsonAsync("/api/admin/messages/no-such-id/read")).StatusCode);
+    }
 }

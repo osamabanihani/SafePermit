@@ -98,7 +98,7 @@ Verified by `tools/e2e-permits.cjs` (20 real-browser checks: wizard from a relea
 
 Known limits until the next slices:
 - **LOTO / isolation, gates, stop-work and resume are on the server** (slice 4f part 1, below). Risk register, SIMOPS conflicts, passports, incidents and corrective actions are on the server too (part 2).
-- Completion reports (4g) are not on the server; `savePermit` accepts only activate, close and cancel (stop and resume have their own endpoints), and closing a task permit needs the explicit no-report exception until reports are on the server.
+- Completion reports are on the server (slice 4g); `savePermit` accepts only activate, close and cancel (stop, resume and the report have their own endpoints).
 - Some pages still contain bundled sample rows in their HTML (for example PTW-1045 on the admin pending list); they are removed in phase 5.
 - Browsers cache the `.js` files: after an upgrade, hard-refresh once (the page URLs carry a version query).
 
@@ -123,7 +123,7 @@ Pages in server mode: `shared/js/safety-suite-store.js` sends gates, isolations 
 
 Verified by 4 new integration tests (63 in total: roles, blockers at approval / activation / closure, isolation release, stop and resume including reject, re-authorization of Active work and the supervisor-stopped path) and by `tools/e2e-permits.cjs` (27 real-browser checks; the new ones drive the Safety Officer review page, the command center, the worker stop button and the controlled-resume page with a LOTO "Yes" permit).
 
-All safety collections are now on the server (part 2, below); only the completion report with its automatic incident (4g) is not.
+All safety collections are now on the server (part 2, below), and so is the completion report with its automatic incident (4g).
 
 Rules added by the server that the browser prototype did not have, for the owner to confirm: only a Safety Officer verifies gates and isolations and closes a stop-work case; evidence minimums (10 characters, 5 for a resume); a closed case does not resume the permit; an isolation must be released before the permit closes.
 
@@ -147,15 +147,31 @@ Pages in server mode: the whole command center (`safety/risk-command-center`) an
 
 Verified by 5 new integration tests (68 in total) and by 5 more real-browser checks in `tools/e2e-permits.cjs` (32): a risk with high residual score blocks and then clears, a verified passport, an incident, the SIMOPS scan.
 
-Still not on the server: the worker's completion report and its automatic incident (slice 4g, which also covers notifications, the reports and audit pages and contact messages), and an explicit per-site time zone for date rules.
+Still not on the server: an explicit per-site time zone for date rules.
 
-## Not done yet (in the order they depend on each other)
+### Slice 4g: Final report, audit trail, notifications and Contact Us (2026-11-06)
 
-| Slice | What moves to the server | Why this order |
-|---|---|---|
-| 4g | **Final work report** and its review; **notifications**, **reports/audit**, **contact messages** | Depend on permits and tasks. |
+**Final work report** (`POST /api/permits/{id}/report`, `/report/withdraw`, `/report/review`; the report, its revisions and the review are part of every permit record as `report`):
 
-Each slice follows the same pattern as 4a (controller + rules + integration tests + page switch + browser check). When 4b-4g are done: flip the default to `server`, delete the browser-local accounts and sample data (phase 5), convert the 537 browser tests to run against the server.
+| Who | Rule |
+|---|---|
+| The permit's worker | Writes it on an **Active or Expired** permit; one live report at a time; answers for **every** hazard of the permit (controls worked: yes / partly / no, a comment of 5+ characters unless "yes"); says whether an unplanned hazard appeared (description 5+); incident level none / near miss / incident (description 10+); confirms the site was left safe; optional notes (500). May withdraw a submitted report. A returned report is rewritten as the next revision and earlier revisions are kept as history. |
+| The assigned supervisor | Acknowledges the report, or returns it with a reason of 5+ characters. Nobody else can. |
+| The server | An incident or near miss opens an **incident record** automatically (once per permit, even if the report is withdrawn and filed again) that the Safety Officer sees in the command center. Closing a task permit needs an **acknowledged** report or the explicit no-report exception (unchanged, now backed by real reports). |
+
+New column `permit_completion_reports.notes` (migration `AddCompletionReportNotes`).
+
+**Audit trail**: every permit record carries `auditTrail`, built from `audit_logs` (who did what and when: created, submitted, each decision, activated, stopped, resumed, report submitted / withdrawn / returned / acknowledged, closed, cancelled, and the system's expiry with no actor). The permit pages and the Admin reports and audit page read it through the same permit repository as before.
+
+**Notifications**: the notification pages keep deriving their entries from the server's permit records (decisions, returns, activation, stop, closure, report acknowledgments, assignments), so they follow the real data on every device. Only the read / unread marks stay in this browser for each account (a personal convenience, not a record). The `notifications` table is reserved for pushed or e-mailed notifications and is not written yet.
+
+**Contact Us and the Admin inbox**: `POST /api/contact` (public, CSRF-protected, 5 per minute per address) stores the message with the time it arrived; `GET /api/admin/messages` and `POST /api/admin/messages/{id}/read` are for the company-wide Admin. Topics, lengths and the e-mail format are validated by the server.
+
+Verified by 3 new integration tests (71 in total) and by 7 more real-browser checks in `tools/e2e-permits.cjs` (39): the worker files the report on the page, the near miss reaches the Safety Officer, the supervisor acknowledges it, the Admin closes without the exception and the audit trail names the actors, a visitor sends a message that the Admin reads and marks read, and the reports and audit page shows the server permits.
+
+## What is left
+
+Phase 4 (everything that was stored in the browser) is done: accounts, sites, work types, settings, tasks, permits, safety records, reports, audit trail and messages are all stored and enforced by the server. What remains is in `MVC-MIGRATION-PLAN.ar.md`: phase 5 (make `server` the default, remove all demo and sample data, browser-local accounts and the bundled sample rows, and add a test that fails on leftovers), phase 6 (port the 537 browser tests to run against the server), phase 7 (real payment) and phase 8 (QR codes and Zoom).
 
 ## Why not one big switch
 

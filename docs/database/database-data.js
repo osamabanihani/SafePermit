@@ -895,6 +895,7 @@ window.DB_DATA = {
       {"name":"incident_level","type":"nvarchar(20)","def":"N'NONE'","enum":["NONE","NEAR_MISS","INCIDENT"]},
       {"name":"incident_id","type":"char(36)","fk":true,"null":true},
       {"name":"site_left_safe","type":"bit"},
+      {"name":"notes","type":"nvarchar(500)","null":true,"origin":"proposed"},
       {"name":"submitted_by_id","type":"char(36)","fk":true},
       {"name":"submitted_at","type":"datetime2(3)","def":"SYSUTCDATETIME()"},
       {"name":"reviewed_by_id","type":"char(36)","fk":true,"null":true},

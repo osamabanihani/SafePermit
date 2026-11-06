@@ -1,6 +1,6 @@
 # SafePermit database design
 
-SQL Server (T-SQL) reference model: **74 tables, 835 columns, 204 relationships, 9 groups.**
+SQL Server (T-SQL) reference model: **74 tables, 836 columns, 204 relationships, 9 groups.**
 
 This file is generated from [`database-data.js`](database-data.js), the single source of truth. The interactive version (ER diagram, schema diagram, tables explorer, SQL, rules) is [`database.html`](database.html); open it through a local web server. The SQL is in [`database.sql`](database.sql).
 
@@ -2204,7 +2204,7 @@ Referenced by: nothing
 
 #### `permit_completion_reports`
 
-The worker's final work report on an Active or Expired permit, one row per revision, with the supervisor's acknowledgment or return. *(Proposed (prototype stores it); 16 columns; key: id)*
+The worker's final work report on an Active or Expired permit, one row per revision, with the supervisor's acknowledgment or return. *(Proposed (prototype stores it); 17 columns; key: id)*
 
 | Column | Type | Null | Keys | Default / allowed values |
 |---|---|---|---|---|
@@ -2218,6 +2218,7 @@ The worker's final work report on an Active or Expired permit, one row per revis
 | `incident_level` | `nvarchar(20)` | no |  | `N'NONE'`; one of: `NONE`, `NEAR_MISS`, `INCIDENT` |
 | `incident_id` | `char(36)` | yes | FK |  |
 | `site_left_safe` | `bit` | no |  |  |
+| `notes` | `nvarchar(500)` | yes | **new** |  |
 | `submitted_by_id` | `char(36)` | no | FK |  |
 | `submitted_at` | `datetime2(3)` | no |  | `SYSUTCDATETIME()` |
 | `reviewed_by_id` | `char(36)` | yes | FK |  |
@@ -2538,7 +2539,7 @@ Referenced by: nothing
 | 35 | `permit_approvals` | Permits | Prototype + historical DB | 15 | id | One approval step of a review cycle: who must decide and what they decided. |
 | 36 | `permit_checklist_responses` | Permits | Prototype + historical DB | 11 | id | The answers a worker gave to the checklist items of a permit. |
 | 37 | `permit_completion_report_hazards` | Tasks & final reports | Proposed (prototype stores it) | 6 | id | For each planned hazard of the permit: whether its controls worked, with a comment when they did not fully work. |
-| 38 | `permit_completion_reports` | Tasks & final reports | Proposed (prototype stores it) | 16 | id | The worker's final work report on an Active or Expired permit, one row per revision, with the supervisor's acknowledgment or return. |
+| 38 | `permit_completion_reports` | Tasks & final reports | Proposed (prototype stores it) | 17 | id | The worker's final work report on an Active or Expired permit, one row per revision, with the supervisor's acknowledgment or return. |
 | 39 | `permit_extensions` | Permits | Historical DB only | 11 | id | Requests to extend a permit past its planned end, and the decision. |
 | 40 | `permit_isolations` | Safety controls | Prototype + historical DB | 14 | id | Isolation (lock-out / tag-out) records for a permit and their verification. |
 | 41 | `permit_number_sequences` | Permit setup | Historical DB only | 3 | organization_id | The running counter and prefix used to number permits. |

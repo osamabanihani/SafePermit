@@ -13,6 +13,7 @@ public class PermitCompletionReport
     public string IncidentLevel { get; set; } = "NONE";
     public string? IncidentId { get; set; }
     public bool SiteLeftSafe { get; set; }
+    public string? Notes { get; set; }
     public string SubmittedById { get; set; } = string.Empty;
     public DateTime SubmittedAt { get; set; } = DateTime.UtcNow;
     public string? ReviewedById { get; set; }

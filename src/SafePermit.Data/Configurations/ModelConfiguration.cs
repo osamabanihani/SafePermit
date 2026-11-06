@@ -1542,6 +1542,7 @@ internal static class ModelConfiguration
             e.Property(x => x.IncidentLevel).HasColumnName("incident_level").HasColumnType("nvarchar(20)").IsRequired().HasDefaultValueSql("N'NONE'").ValueGeneratedNever();
             e.Property(x => x.IncidentId).HasColumnName("incident_id").HasColumnType("char(36)");
             e.Property(x => x.SiteLeftSafe).HasColumnName("site_left_safe").HasColumnType("bit");
+            e.Property(x => x.Notes).HasColumnName("notes").HasColumnType("nvarchar(500)");
             e.Property(x => x.SubmittedById).HasColumnName("submitted_by_id").HasColumnType("char(36)").IsRequired();
             e.Property(x => x.SubmittedAt).HasColumnName("submitted_at").HasColumnType("datetime2(3)").HasDefaultValueSql("(SYSUTCDATETIME())").ValueGeneratedNever();
             e.Property(x => x.ReviewedById).HasColumnName("reviewed_by_id").HasColumnType("char(36)");

@@ -517,6 +517,19 @@
           entry[FIELD[a.step]] = decision;
         }
       }
+      const lc = value => String(value || '').toLowerCase();
+      const convertReport = r => ({workCompleted:lc(r.workCompleted), hazards:r.hazards.map((h, i) => ({hazard:h.hazard, controls:(riskAssessment.hazards[i] || {}).controls || '', controlsWorked:lc(h.controlsWorked), comment:h.comment || ''})),
+        unplanned:{had:r.unplannedHad, description:r.unplannedDescription || ''}, incident:{level:{NONE:'none', NEAR_MISS:'near-miss', INCIDENT:'incident'}[r.incidentLevel] || 'none', description:r.incidentDescription || ''},
+        siteSafe:r.siteSafe, notes:r.notes || '', status:{SUBMITTED:'Submitted', RETURNED:'Returned', ACKNOWLEDGED:'Acknowledged'}[r.status] || r.status, submittedAt:utc(r.submittedAt), submittedBy:r.submittedByName, submittedById:r.submittedById,
+        revision:r.revision, review:r.review ? {decision:r.review.decision === 'ACKNOWLEDGE' ? 'acknowledge' : 'return', comment:r.review.comment || '', reviewer:r.review.reviewer, reviewerAccountId:r.review.reviewerId, at:utc(r.review.at)} : null});
+      if (view.report) {
+        record.completionReport = {...convertReport(view.report), history:view.report.history.map(convertReport)};
+        if (['SUBMITTED', 'ACKNOWLEDGED'].includes(view.report.status)) {
+          const done = view.report.workCompleted === 'YES' ? 'Work completed' : 'Work partly completed';
+          record.closureRequest = {requestedAt:utc(view.report.submittedAt), requestedBy:view.report.submittedByName, note:view.report.notes ? done + ' · ' + view.report.notes : done};
+        }
+      }
+      record.auditTrail = (view.auditTrail || []).map(e => { let extra = {}; try { extra = e.detail ? JSON.parse(e.detail) : {}; } catch (_) { /* free text */ } return {...extra, type:e.type, at:utc(e.at), actor:e.actor || ''}; });
       const safetyInfo = view.safety;
       if (safetyInfo) {
         if (safetyInfo.previousStatusBeforeStop) record.previousStatusBeforeStop = STATUS[safetyInfo.previousStatusBeforeStop];
