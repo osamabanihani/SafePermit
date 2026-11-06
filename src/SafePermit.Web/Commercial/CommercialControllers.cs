@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.EntityFrameworkCore;
 using SafePermit.Data.Entities;
 using SafePermit.Web.Controllers;
 using SafePermit.Web.Security;
@@ -96,6 +97,25 @@ public sealed class OwnerController(CommercialService commercial, UserManager<Us
     [HttpPost("payments/reconcile")]
     public Task<IActionResult> Reconcile([FromServices] PaymentService payments, CancellationToken cancel) =>
         RunAsync(async () => await payments.ReconcileAsync(null, TimeSpan.Zero, cancel));
+
+    /// <summary>
+    /// Queues the invoice record to the customer contact. Nothing is sent by issuing an invoice: the owner asks for it. The same Idempotency-Key never mails twice; a new key is a deliberate resend.
+    /// The message says it is not a tax invoice.
+    /// </summary>
+    [HttpPost("invoices/{id}/email")]
+    public async Task<IActionResult> EmailInvoice(string id, [FromServices] SafePermit.Web.Email.EmailQueue queue, [FromServices] IConfiguration configuration, CancellationToken cancel)
+    {
+        if (Key.Length is < 16 or > 100 || !System.Text.RegularExpressions.Regex.IsMatch(Key, "^[a-zA-Z0-9-]+$")) return BadRequest(new ErrorResponse("INVALID_IDEMPOTENCY_KEY", "INVALID_IDEMPOTENCY_KEY"));
+        if (!queue.Enabled) return StatusCode(StatusCodes.Status503ServiceUnavailable, new ErrorResponse("EMAIL_NOT_CONFIGURED", "Outgoing email is not configured on this server."));
+        var row = await (from i in db.Invoices.AsNoTracking() join a in db.Agreements on i.AgreementId equals a.Id join c in db.CommercialCustomers on a.CustomerId equals c.Id where i.Id == id select new { Invoice = i, c.Email }).SingleOrDefaultAsync(cancel);
+        if (row is null) return NotFound(new ErrorResponse("RECORD_NOT_FOUND", "RECORD_NOT_FOUND"));
+        var link = configuration["PublicBaseUrl"] is { Length: > 0 } b ? b.TrimEnd('/') + "/admin/subscription/" : "";
+        var (subject, body) = SafePermit.Web.Email.EmailTemplates.InvoiceIssued(row.Invoice.Number, SafePermit.Web.Email.EmailText.Money(row.Invoice.TotalMinor, row.Invoice.Currency), row.Invoice.DueDate.ToString("yyyy-MM-dd"), link);
+        var queued = await queue.AddAsync("INVOICE", row.Email, subject, body, $"invoice-email:{id}:{Key}", cancel);
+        if (queued) commercial.Audit("INVOICE_EMAIL_QUEUED", id, "Invoice record queued for the customer contact (not a tax invoice).");
+        await db.SaveChangesAsync(cancel);
+        return Accepted(new { status = queued ? "queued" : "already-queued" });
+    }
 
     [HttpPost("lead-events")] public Task<IActionResult> Lead([FromBody] LeadUpdateInput input, CancellationToken cancel) => Command(() => commercial.UpdateLeadAsync(input, Key, cancel));
     [HttpPost("companies")] public Task<IActionResult> Company([FromBody] CompanyInput input, CancellationToken cancel) => Command(() => commercial.CreateCompanyAsync(input, Key, cancel));

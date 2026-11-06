@@ -1360,6 +1360,83 @@ namespace SafePermit.Data.Migrations
                     b.ToTable("email_change_verifications", (string)null);
                 });
 
+            modelBuilder.Entity("SafePermit.Data.Entities.EmailOutbox", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasColumnType("char(36)")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("(CONVERT(char(36), NEWID()))");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("int")
+                        .HasColumnName("attempts")
+                        .HasDefaultValueSql("0");
+
+                    b.Property<string>("BodyText")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("body_text");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2(3)")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("(SYSUTCDATETIME())");
+
+                    b.Property<string>("DedupeKey")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(120)")
+                        .HasColumnName("dedupe_key");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(40)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("LastError")
+                        .HasColumnType("nvarchar(60)")
+                        .HasColumnName("last_error");
+
+                    b.Property<DateTime>("NextAttemptAt")
+                        .HasColumnType("datetime2(3)")
+                        .HasColumnName("next_attempt_at");
+
+                    b.Property<DateTime?>("SentAt")
+                        .HasColumnType("datetime2(3)")
+                        .HasColumnName("sent_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(12)")
+                        .HasColumnName("status")
+                        .HasDefaultValueSql("N'PENDING'");
+
+                    b.Property<string>("Subject")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("subject");
+
+                    b.Property<string>("ToAddress")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(254)")
+                        .HasColumnName("to_address");
+
+                    b.HasKey("Id")
+                        .HasName("PK_email_outbox");
+
+                    b.HasIndex("DedupeKey")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_email_outbox_dedupe_key");
+
+                    b.HasIndex("Status", "NextAttemptAt")
+                        .HasDatabaseName("IX_email_outbox_status_next_attempt_at");
+
+                    b.ToTable("email_outbox", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_email_outbox_attempts", "[attempts] >= 0");
+
+                            t.HasCheckConstraint("CK_email_outbox_status", "[status] IN (N'PENDING', N'SENT', N'DEAD')");
+                        });
+                });
+
             modelBuilder.Entity("SafePermit.Data.Entities.Hazard", b =>
                 {
                     b.Property<string>("Id")

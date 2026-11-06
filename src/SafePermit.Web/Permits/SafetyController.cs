@@ -30,7 +30,7 @@ public sealed record ResumeDecisionBody([Required] string Permit, [Required] str
 [Route("api/safety")]
 [AutoValidateAntiforgeryToken]
 [Authorize(Policy = Policies.AnyRole)]
-public sealed class SafetyController(SafePermitDbContext db, AccessContext access, AuditWriter audit, PermitService permits, SafetyService safety) : ControllerBase
+public sealed class SafetyController(SafePermitDbContext db, AccessContext access, AuditWriter audit, PermitService permits, SafetyService safety, SafePermit.Web.Email.EmailNotifier notifier) : ControllerBase
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private string UserId => User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)!.Value;
@@ -148,6 +148,7 @@ public sealed class SafetyController(SafePermitDbContext db, AccessContext acces
             db.PermitSuspensions.Add(suspension);
             db.StopWorkCases.Add(row);
             audit.Add("PERMIT_STOPPED", by, "permit", p.Id, JsonSerializer.Serialize(new { from = previous, caseId = row.Id }, Json));
+            await notifier.PermitAsync(p, PermitStatus.Stopped);
             await db.SaveChangesAsync(cancel);
         }, cancel);
         if (stale) return Stale();
@@ -241,6 +242,7 @@ public sealed class SafetyController(SafePermitDbContext db, AccessContext acces
             pending.Status = decision == "approve" ? SafetyStatus.ResumeApproved : SafetyStatus.ResumeRejected;
             pending.DecidedById = by; pending.DecidedAt = now; pending.DecisionEvidence = evidence; pending.ReviewedPermitVersion = expected; pending.Version += 1; pending.UpdatedAt = now;
             audit.Add("RESUME_" + decision.ToUpperInvariant(), by, "permit", p.Id, JsonSerializer.Serialize(new { from = PermitStatus.Stopped, to = target }, Json));
+            await notifier.PermitAsync(p, target, decision == "approve" ? "Controlled resume approved." : "Resume request rejected: the permit stays stopped.");
             await db.SaveChangesAsync(cancel);
         }, cancel);
         if (conflict) return Stale();

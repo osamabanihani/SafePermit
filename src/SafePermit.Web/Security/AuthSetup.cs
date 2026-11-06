@@ -2,6 +2,7 @@ using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Authorization.Policy;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.AspNetCore.RateLimiting;
@@ -16,6 +17,7 @@ public static class AuthSetup
     public const string LoginRateLimit = "login";
     public const string ContactRateLimit = "contact";
     public const string VerifyRateLimit = "verify";
+    public const string RecoveryRateLimit = "recovery";
 
     public static IServiceCollection AddSafePermitAuth(this IServiceCollection services, IConfiguration configuration, IHostEnvironment environment)
     {
@@ -75,6 +77,15 @@ public static class AuthSetup
         services.AddScoped<SafePermit.Web.Permits.PermitService>();
         services.AddScoped<SafePermit.Web.Permits.SafetyService>();
         services.AddSingleton<SafePermit.Web.Permits.PermitQrService>();
+        services.AddSingleton<SafePermit.Web.Email.IEmailSender, SafePermit.Web.Email.SmtpEmailSender>();
+        services.AddScoped<SafePermit.Web.Email.EmailQueue>();
+        services.AddScoped<SafePermit.Web.Email.EmailNotifier>();
+        services.AddScoped<SafePermit.Web.Email.EmailDispatcher>();
+        services.AddHostedService<SafePermit.Web.Email.EmailDispatchService>();
+        // Reset tokens are data-protection tokens: they must survive restarts and be valid on every instance, so the key ring can be kept in a shared folder.
+        var protection = services.AddDataProtection().SetApplicationName("SafePermit");
+        if (configuration["DataProtection:KeysPath"] is { Length: > 0 } keysPath) protection.PersistKeysToFileSystem(new DirectoryInfo(keysPath));
+        services.Configure<DataProtectionTokenProviderOptions>(o => o.TokenLifespan = TimeSpan.FromMinutes(Math.Max(5, configuration.GetValue("Auth:ResetTokenMinutes", 30))));
         services.AddHttpClient<SafePermit.Web.Controllers.IMeetingGateway, SafePermit.Web.Controllers.ZoomGateway>(c => c.Timeout = TimeSpan.FromSeconds(configuration.GetValue("Zoom:TimeoutSeconds", 20)));
         services.AddScoped<SafePermit.Web.Commercial.CommercialService>();
         services.AddScoped<SafePermit.Web.Commercial.PaymentService>();
@@ -106,6 +117,10 @@ public static class AuthSetup
             options.AddPolicy(ContactRateLimit, httpContext => RateLimitPartition.GetFixedWindowLimiter(
                 httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
                 _ => new FixedWindowRateLimiterOptions { PermitLimit = configuration.GetValue("Auth:ContactRateLimitPerMinute", 5), Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+            // Asking for or using a password reset link: few attempts per address per minute.
+            options.AddPolicy(RecoveryRateLimit, httpContext => RateLimitPartition.GetFixedWindowLimiter(
+                httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                _ => new FixedWindowRateLimiterOptions { PermitLimit = configuration.GetValue("Auth:RecoveryRateLimitPerMinute", 5), Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
             // Public QR scans: generous for a crew at a gate, still bounded per address.
             options.AddPolicy(VerifyRateLimit, httpContext => RateLimitPartition.GetFixedWindowLimiter(
                 httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",

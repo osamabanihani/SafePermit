@@ -89,3 +89,6 @@ See `docs/deployment/BACKUP-RESTORE.md`. Short version: take a verified full bac
 | Stripe events not arriving | webhook URL or signing secret wrong; check the `payment_webhook_events` table and the log for `Payment webhook … rejected` |
 | Meeting creation answers 502 | Zoom credentials or account permissions; check the app logs |
 | Everyone gets rate limited | proxy address not trusted, so all clients appear as the proxy |
+| No "Forgot password?" link on the sign-in page | email or `PublicBaseUrl` not configured (the page asks `/api/auth/capabilities`) |
+| Mails stay pending or go dead | check `GET /api/admin/email/summary` and the log categories (`smtp-auth`, `smtp-error`, `timeout`, `recipient-refused`); fix the SMTP settings, then send a test with `POST /api/admin/email/test` |
+| Reset links stop working after a restart | `DataProtection__KeysPath` not set: the signing keys were lost |

@@ -22,7 +22,7 @@ test('the Content Security Policy blocks nothing the site needs', { timeout: 600
     assert.match(headers.get('content-security-policy'), /default-src 'self'/);
 
     await t.test('public pages', async () => {
-      for (const route of ['/', '/auth/login/', '/pricing/', '/request-demo/', '/contact/', '/resources/', '/roles/', '/permit-verify/?t=x', '/platform-owner/login/']) await visit(route);
+      for (const route of ['/', '/auth/login/', '/pricing/', '/request-demo/', '/contact/', '/resources/', '/roles/', '/permit-verify/?t=x', '/platform-owner/login/', '/auth/reset-password/?mode=forgot']) await visit(route);
     });
 
     await t.test('every role workspace', async () => {

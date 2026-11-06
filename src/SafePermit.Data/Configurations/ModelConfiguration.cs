@@ -1461,6 +1461,30 @@ internal static class ModelConfiguration
             e.HasOne(x => x.Supervisor).WithMany().HasForeignKey(x => x.SupervisorId).HasPrincipalKey(x => x.Id).HasConstraintName("FK_tasks_supervisor_id_users").OnDelete(DeleteBehavior.Restrict);
         });
 
+        b.Entity<EmailOutbox>(e =>
+        {
+            e.ToTable("email_outbox", tb =>
+            {
+                tb.HasCheckConstraint("CK_email_outbox_status", "[status] IN (N'PENDING', N'SENT', N'DEAD')");
+                tb.HasCheckConstraint("CK_email_outbox_attempts", "[attempts] >= 0");
+            });
+            e.HasKey(x => x.Id).HasName("PK_email_outbox");
+            e.Property(x => x.Id).HasColumnName("id").HasColumnType("char(36)").IsRequired().HasDefaultValueSql("(CONVERT(char(36), NEWID()))").ValueGeneratedNever();
+            e.Property(x => x.Kind).HasColumnName("kind").HasColumnType("nvarchar(40)").IsRequired();
+            e.Property(x => x.DedupeKey).HasColumnName("dedupe_key").HasColumnType("nvarchar(120)").IsRequired();
+            e.Property(x => x.ToAddress).HasColumnName("to_address").HasColumnType("nvarchar(254)").IsRequired();
+            e.Property(x => x.Subject).HasColumnName("subject").HasColumnType("nvarchar(200)").IsRequired();
+            e.Property(x => x.BodyText).HasColumnName("body_text").HasColumnType("nvarchar(max)");
+            e.Property(x => x.Status).HasColumnName("status").HasColumnType("nvarchar(12)").IsRequired().HasDefaultValueSql("N'PENDING'").ValueGeneratedNever();
+            e.Property(x => x.Attempts).HasColumnName("attempts").HasColumnType("int").HasDefaultValueSql("0").ValueGeneratedNever();
+            e.Property(x => x.NextAttemptAt).HasColumnName("next_attempt_at").HasColumnType("datetime2(3)");
+            e.Property(x => x.LastError).HasColumnName("last_error").HasColumnType("nvarchar(60)");
+            e.Property(x => x.CreatedAt).HasColumnName("created_at").HasColumnType("datetime2(3)").HasDefaultValueSql("(SYSUTCDATETIME())").ValueGeneratedNever();
+            e.Property(x => x.SentAt).HasColumnName("sent_at").HasColumnType("datetime2(3)");
+            e.HasIndex(x => x.DedupeKey).IsUnique().HasDatabaseName("UQ_email_outbox_dedupe_key");
+            e.HasIndex(x => new { x.Status, x.NextAttemptAt }).HasDatabaseName("IX_email_outbox_status_next_attempt_at");
+        });
+
         b.Entity<TaskMeeting>(e =>
         {
             e.ToTable("task_meetings", tb =>

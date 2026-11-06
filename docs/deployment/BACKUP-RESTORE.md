@@ -14,7 +14,7 @@ The SQL Server database `SafePermit` holds everything (permits, safety records, 
 sqlcmd -S <server> -E -C -b -i restore-verify.sql -v BackupFile="D:\Backups\SafePermit\SafePermit_<timestamp>.bak" -v DataDir="D:\SQLData"
 ```
 (Paths with spaces: put `:setvar BackupFile "…"` and `:setvar DataDir "…"` lines at the top of a copy of the script instead of `-v`.)
-The script restores into `SafePermit_RestoreCheck`, runs `DBCC CHECKDB`, checks 78 tables, at least 5 applied migrations and 6 roles, prints `Restore verification PASSED`, and drops the check database. A non-zero exit code or a missing PASSED line is a failure. Update the expected counts in the script when a migration adds tables. Record date, backup file and result.
+The script restores into `SafePermit_RestoreCheck`, runs `DBCC CHECKDB`, checks 79 tables, at least 6 applied migrations and 6 roles, prints `Restore verification PASSED`, and drops the check database. A non-zero exit code or a missing PASSED line is a failure. Update the expected counts in the script when a migration adds tables. Record date, backup file and result.
 
 **Verified on 2026-11-06** against a throwaway local database (backup, VERIFYONLY, restore, CHECKDB, structure checks, drop): PASSED. This proves the scripts, not your production backups: run it on a real backup in your environment. **PENDING (needs infrastructure).**
 
@@ -34,4 +34,4 @@ The script restores into `SafePermit_RestoreCheck`, runs `DBCC CHECKDB`, checks 
 | Bad configuration | fix the environment file; the host refuses to start with invalid settings |
 
 ## Migration safety rules
-1. Backup first, verify it. 2. Review `dotnet ef migrations script --idempotent`. 3. Apply with the migration login, not the application login. 4. Run `--verify-deployment`. 5. Disable the migration login. Never run `dotnet ef database drop` or `migrations remove` against a real database. The current migrations (`InitialCreate`, `AddPermitTypeControlLevel`, `AddCompletionReportNotes`, `AddOnlinePayments`, `AddTaskMeetings`) only add structure; the only `Drop*` calls are in their `Down` methods.
+1. Backup first, verify it. 2. Review `dotnet ef migrations script --idempotent`. 3. Apply with the migration login, not the application login. 4. Run `--verify-deployment`. 5. Disable the migration login. Never run `dotnet ef database drop` or `migrations remove` against a real database. The current migrations (`InitialCreate`, `AddPermitTypeControlLevel`, `AddCompletionReportNotes`, `AddOnlinePayments`, `AddTaskMeetings`, `AddEmailOutbox`) only add structure; the only `Drop*` calls are in their `Down` methods.

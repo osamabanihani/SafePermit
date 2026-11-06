@@ -1,5 +1,5 @@
 -- SafePermit — SQL Server (T-SQL) schema, generated from database-data.js
--- 78 tables, 868 columns, 207 foreign keys. Tables are ordered so each follows the ones it references.
+-- 79 tables, 880 columns, 207 foreign keys. Tables are ordered so each follows the ones it references.
 -- FOR REVIEW AND DOWNLOAD ONLY: this script has not been executed against any database.
 -- Each table is tagged [historical] (in the existing EF database) or [proposed] (added for the backend; the browser prototype already stores that data).
 -- Columns marked /* proposed */ would be ALTER TABLE additions on an existing table. Composite tenant-consistency keys of the historical schema are not repeated.
@@ -93,6 +93,27 @@ CREATE TABLE [users] (
     CONSTRAINT [PK_users] PRIMARY KEY ([id]),
     CONSTRAINT [UQ_users_email] UNIQUE ([email])
 );
+
+-- email_outbox [proposed]
+CREATE TABLE [email_outbox] (
+    [id] char(36) NOT NULL DEFAULT (CONVERT(char(36), NEWID())),
+    [kind] nvarchar(40) NOT NULL,
+    [dedupe_key] nvarchar(120) NOT NULL,
+    [to_address] nvarchar(254) NOT NULL,
+    [subject] nvarchar(200) NOT NULL,
+    [body_text] nvarchar(max) NULL,
+    [status] nvarchar(12) NOT NULL DEFAULT N'PENDING',
+    [attempts] int NOT NULL DEFAULT 0,
+    [next_attempt_at] datetime2(3) NOT NULL,
+    [last_error] nvarchar(60) NULL,
+    [created_at] datetime2(3) NOT NULL DEFAULT (SYSUTCDATETIME()),
+    [sent_at] datetime2(3) NULL,
+    CONSTRAINT [PK_email_outbox] PRIMARY KEY ([id]),
+    CONSTRAINT [UQ_email_outbox_dedupe_key] UNIQUE ([dedupe_key]),
+    CONSTRAINT [CK_email_outbox_status] CHECK ([status] IN (N'PENDING', N'SENT', N'DEAD')),
+    CONSTRAINT [CK_email_outbox_attempts] CHECK ([attempts] >= 0)
+);
+CREATE INDEX [IX_email_outbox_status_next_attempt_at] ON [email_outbox] ([status], [next_attempt_at]);
 
 -- commercial_requests [proposed]
 CREATE TABLE [commercial_requests] (

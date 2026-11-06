@@ -10,6 +10,19 @@
   const params = new URLSearchParams(location.search);
   let role = (params.get("role") || "").toLowerCase();
   let mode = params.get("mode") || "first";
+  // Server mode: asking for a reset link, and using one. The token arrives in the URL fragment (never sent to a server or logged) and is removed from the address bar at once.
+  const serverMode = /(?:^|;\s*)safepermit_mode=server/.test(document.cookie || "");
+  const fragment = new URLSearchParams((location.hash || "").slice(1));
+  const resetToken = serverMode ? (fragment.get("token") || "") : "", resetEmail = serverMode ? (fragment.get("email") || "") : "";
+  if (resetToken) { mode = "reset"; try { history.replaceState(null, "", location.pathname + location.search); } catch (_) { /* keep going */ } }
+  async function api(method, path, body) {
+    const base = new URL("../../api/", location.href);
+    const csrf = (await (await fetch(new URL("auth/csrf", base), { credentials: "same-origin" })).json()).token;
+    const response = await fetch(new URL(path, base), { method: method, credentials: "same-origin", headers: Object.assign({ Accept: "application/json", "Content-Type": "application/json" }, { "X-CSRF-TOKEN": csrf }), body: JSON.stringify(body) });
+    let data = null; try { data = await response.json(); } catch (_) { /* no body */ }
+    if (!response.ok) { const error = new Error((data && data.message) || "The request failed."); error.code = data && data.code; throw error; }
+    return data;
+  }
   let setupAccount = null, contextError = "", workspaceDestination = "";
   if (window.SafePermitAccounts) {
     try {
@@ -54,6 +67,32 @@
     say(description, "Your administrator created this account. Set your password once to open your workspace.");
     const email = document.getElementById("resetAccountEmail");
     if (email) { email.textContent = setupAccount.email; email.hidden = false; }
+  } else if (serverMode && mode === "reset") {
+    title.textContent = "Choose a new password";
+    description.textContent = "Enter a new password for " + (resetEmail || "your account") + ". This link works once.";
+  } else if (serverMode && mode === "forgot") {
+    title.textContent = "Reset your password";
+    description.textContent = "Enter the email address of your account. If it exists, we will send you a link to choose a new password.";
+    form.hidden = true;
+    const request = document.createElement("form"); request.id = "forgotForm"; request.noValidate = true;
+    const label = document.createElement("label"); label.htmlFor = "forgotEmail"; label.textContent = "Email address";
+    const input = document.createElement("input"); input.id = "forgotEmail"; input.type = "email"; input.autocomplete = "email"; input.required = true; input.maxLength = 254;
+    const send = document.createElement("button"); send.type = "submit"; send.className = "sp-btn sp-btn--primary auth-submit"; send.textContent = "Send reset link";
+    const status = document.createElement("p"); status.id = "forgotStatus"; status.setAttribute("role", "status"); status.tabIndex = -1;
+    request.append(label, input, send, status); form.parentNode.insertBefore(request, form);
+    request.addEventListener("submit", async function (event) {
+      event.preventDefault();
+      if (!input.value.trim()) { status.textContent = "Enter your email address."; status.focus(); return; }
+      send.disabled = true;
+      try {
+        await api("POST", "auth/forgot-password", { email: input.value.trim() });
+        status.textContent = "If an account exists for this address, we have sent a link to choose a new password. It works once and expires soon. Check your spam folder too.";
+      } catch (error) {
+        status.textContent = error.code === "INVALID_REQUEST" ? "Enter a valid email address." : "The request could not be sent. Try again in a moment.";
+        send.disabled = false;
+      }
+      status.focus();
+    });
   } else if (mode === "forgot") {
     title.textContent = "Reset your password";
     description.textContent = "Create a new password for your SafePermit account. Backend identity verification will be connected later.";
@@ -188,7 +227,9 @@
     submitButton.disabled = true;
     // Demo only: remember that setup was completed for this role. The password itself is never stored.
     try {
-      if (setupAccount) {
+      if (serverMode && mode === "reset") {
+        await api("POST", "auth/reset-password", { email: resetEmail, token: resetToken, newPassword: pass.value });
+      } else if (setupAccount) {
         workspaceDestination = await window.SafePermitAccounts.completePasswordSetup(setupAccount.id, pass.value);
       } else if (role) {
         localStorage.setItem("safePermitPasswordReady:" + role, "true");
@@ -197,11 +238,11 @@
     } catch (error) {
       setState("editing");
       submitButton.disabled = false;
-      showMessage("error", error.code === "PASSWORD_REUSED" ? error.message : "Unable to complete password setup. Your entries are still here. Please retry or sign in again.");
+      showMessage("error", error.code === "PASSWORD_REUSED" || error.code === "PASSWORD_REJECTED" ? error.message : error.code === "INVALID_OR_EXPIRED_LINK" ? "This reset link is not valid or has expired. Go back to sign in and ask for a new one." : "Unable to complete password setup. Your entries are still here. Please retry or sign in again.");
       return;
     }
     setState("success");
-    showMessage("success", "Password saved for this frontend demo.");
+    showMessage("success", serverMode && mode === "reset" ? "Your password was changed. You can sign in now." : "Password saved for this frontend demo.");
     if (typeof scene.complete === "function") scene.complete(navigate);
     else navigate();
   });
@@ -215,6 +256,7 @@
     render();
   });
 
+  if (serverMode) { const note = document.getElementById("resetDemoNote"); if (note) note.hidden = true; }
   setState("idle");
   render();
   if (contextError) { showMessage("error", contextError); submitButton.disabled = true; }

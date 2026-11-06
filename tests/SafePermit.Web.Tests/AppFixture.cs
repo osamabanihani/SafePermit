@@ -37,6 +37,11 @@ public class AppFixture : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Auth:Mode", "server");
         builder.UseSetting("Auth:ContactRateLimitPerMinute", "100000"); // many tests post public forms from the same address
         builder.UseSetting("Qr:SigningKey", "fixture-qr-signing-key-0123456789abcdef");
+        builder.UseSetting("Email:FromAddress", "no-reply@safepermit.test"); // with the fake sender below, switches email on for the tests
+        builder.UseSetting("Email:Smtp:Host", "smtp.fixture.invalid");
+        builder.UseSetting("Auth:RecoveryRateLimitPerMinute", "100000"); // the throttle itself is the per-account limit tested in EmailTests
+        builder.UseSetting("Email:DispatchIntervalSeconds", "0"); // tests run the dispatcher themselves
+        builder.UseSetting("PublicBaseUrl", "https://permits.fixture.test");
         builder.UseSetting("Payments:Stripe:SecretKey", "sk_test_fixture");
         builder.UseSetting("Payments:Stripe:WebhookSecret", WebhookSecret);
         builder.ConfigureTestServices(services =>
@@ -44,6 +49,8 @@ public class AppFixture : WebApplicationFactory<Program>, IAsyncLifetime
             // Stripe itself is never called from tests: a fake gateway opens "checkout sessions" and the tests post webhooks signed with the fixture secret.
             foreach (var d in services.Where(d => d.ServiceType == typeof(SafePermit.Web.Commercial.IPaymentGateway)).ToList()) services.Remove(d);
             services.AddSingleton<SafePermit.Web.Commercial.IPaymentGateway, FakePaymentGateway>();
+            foreach (var d in services.Where(d => d.ServiceType == typeof(SafePermit.Web.Email.IEmailSender)).ToList()) services.Remove(d);
+            services.AddSingleton<SafePermit.Web.Email.IEmailSender, FakeEmailSender>();
             foreach (var d in services.Where(d => d.ServiceType == typeof(SafePermit.Web.Controllers.IMeetingGateway)).ToList()) services.Remove(d);
             services.AddSingleton<SafePermit.Web.Controllers.IMeetingGateway, FakeMeetingGateway>();
         });
@@ -242,4 +249,23 @@ public sealed class FakeMeetingGateway : SafePermit.Web.Controllers.IMeetingGate
     }
 
     public Task DeleteAsync(string meetingId, CancellationToken cancel) { Deleted.Add(meetingId); return Task.CompletedTask; }
+}
+
+/// <summary>MOCK mail provider: records what would have been sent and can be told to fail, so delivery, retry and redaction are tested without a real SMTP service.</summary>
+public sealed class FakeEmailSender : SafePermit.Web.Email.IEmailSender
+{
+    public bool Configured => true;
+    public static readonly System.Collections.Concurrent.ConcurrentQueue<SafePermit.Web.Email.EmailMessage> Sent = new();
+    /// <summary>address (lower case) -> failure to raise: "transient", "permanent", "timeout"</summary>
+    public static readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> Failures = new();
+
+    public Task SendAsync(SafePermit.Web.Email.EmailMessage message, CancellationToken cancel)
+    {
+        if (Failures.TryGetValue(message.To.ToLowerInvariant(), out var failure))
+            throw failure switch { "permanent" => new SafePermit.Web.Email.EmailSendException("recipient-refused", true), "timeout" => new SafePermit.Web.Email.EmailSendException("timeout", false), _ => new SafePermit.Web.Email.EmailSendException("smtp-error", false) };
+        Sent.Enqueue(message);
+        return Task.CompletedTask;
+    }
+
+    public static List<SafePermit.Web.Email.EmailMessage> To(string address) => Sent.Where(m => m.To.Equals(address, StringComparison.OrdinalIgnoreCase)).ToList();
 }

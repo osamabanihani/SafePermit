@@ -17,6 +17,10 @@ Every setting can be an environment variable: replace `:` with `__` (for example
 | `Payments:Stripe:SecretKey`, `Payments:Stripe:WebhookSecret` | for online payment | both or neither. `sk_live_…` refused unless `Payments:AllowLiveKeys=true`. Optional: `Payments:Stripe:ToleranceSeconds` (300), `Payments:OnlineCurrencies` (`USD`) |
 | `Payments:ReconcileIntervalSeconds` (300; 0 = off), `Payments:ReconcileAfterMinutes` (10), `Payments:Stripe:TimeoutSeconds` (20) | no | payment reconciliation timer for missed or delayed webhooks, and the provider call timeout |
 | `Zoom:AccountId`, `Zoom:ClientId`, `Zoom:ClientSecret` | for meetings | all or none. Optional `Zoom:UserId` (`me`), `Zoom:AllowedJoinHosts` (`zoom.us,zoomgov.com`), `Zoom:TimeoutSeconds` (20) |
+| `Email:Smtp:Host`, `Email:FromAddress` | for email | both or neither (neither = email off). Optional `Email:FromName` (`SafePermit`), `Email:Smtp:Port` (587), `Email:Smtp:Security` (`starttls`; `none` refused in production), `Email:Smtp:Username` + `Email:Smtp:Password` (secret, set together), `Email:Smtp:TimeoutSeconds` (20) |
+| `Email:DispatchIntervalSeconds` (15; 0 = off), `Email:DispatchBatch` (25) | no | how often and how many queued emails are sent per round |
+| `DataProtection:KeysPath` | recommended with email | persistent protected folder for the key ring that signs password-reset links (warns in production when unset) |
+| `Auth:ResetTokenMinutes` (30), `Auth:RecoveryRateLimitPerMinute` (5) | no | reset link lifetime; per-address limit on reset requests and uses |
 | `Permits:ExpiryCheckSeconds` (60) | no | how often overdue permits are expired |
 | `SAFEPERMIT_FIRST_ADMIN_PASSWORD`, `SAFEPERMIT_PLATFORM_OWNER_PASSWORD` | installer only | read by the installer commands only; unset them afterwards |
 | `SAFEPERMIT_CONNECTION` | migration tooling only | connection string for `dotnet ef`; never set on the running service |

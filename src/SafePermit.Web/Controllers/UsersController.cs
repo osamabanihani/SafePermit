@@ -44,7 +44,7 @@ public sealed record CreatedUserResponse(UserView User, string TemporaryPassword
 [Route("api/admin/users")]
 [AutoValidateAntiforgeryToken]
 [Authorize(Policy = Policies.UserAdmin)]
-public sealed partial class UsersController(UserManager<User> users, SafePermitDbContext db, AccessContext access, OrganizationProvider organizations, AuditWriter audit) : ControllerBase
+public sealed partial class UsersController(UserManager<User> users, SafePermitDbContext db, AccessContext access, OrganizationProvider organizations, AuditWriter audit, SafePermit.Web.Email.EmailNotifier notifier) : ControllerBase
 {
     private static readonly string[] Assignable = [RoleKeys.Worker, RoleKeys.Supervisor, RoleKeys.SafetyOfficer, RoleKeys.Admin];
     private static readonly string[] Statuses = ["ACTIVE", "INACTIVE", "BLOCKED"];
@@ -103,6 +103,7 @@ public sealed partial class UsersController(UserManager<User> users, SafePermitD
             if (!result.Succeeded) return;
             await SetGrantsAsync(user.Id, role, problem.Site, Clean(request.EmployeeNumber), actorId, cancel);
             audit.Add("USER_CREATED", actorId, "user", user.Id, $"{{\"role\":\"{request.Role}\"}}");
+            await notifier.AccountCreatedAsync(user);
             await db.SaveChangesAsync(cancel);
             await transaction.CommitAsync(cancel);
         });
@@ -198,6 +199,7 @@ public sealed partial class UsersController(UserManager<User> users, SafePermitD
         await users.ResetAccessFailedCountAsync(user);
         await users.SetLockoutEndDateAsync(user, null);
         audit.Add("USER_PASSWORD_RESET", users.GetUserId(User), "user", id);
+        await notifier.PasswordChangedAsync(user, "admin");
         await db.SaveChangesAsync(cancel);
         Response.Headers.CacheControl = "no-store";
         return Ok(new CreatedUserResponse(await ViewAsync(user, cancel), password));

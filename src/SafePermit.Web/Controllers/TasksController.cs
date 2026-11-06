@@ -51,7 +51,7 @@ public sealed record WorkerCandidate(string Id, string FullName, string? Employe
 [Route("api/tasks")]
 [AutoValidateAntiforgeryToken]
 [Authorize(Policy = Policies.AnyRole)]
-public sealed class TasksController(SafePermitDbContext db, AccessContext access, AuditWriter audit) : ControllerBase
+public sealed class TasksController(SafePermitDbContext db, AccessContext access, AuditWriter audit, SafePermit.Web.Email.EmailNotifier notifier) : ControllerBase
 {
     private static readonly string[] Editable = ["DRAFT", "RETURNED_FOR_CORRECTION", "REJECTED", "CANCELLED", "EXPIRED"];
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -204,6 +204,10 @@ public sealed class TasksController(SafePermitDbContext db, AccessContext access
         var ok = await AdvanceAsync(task, "RELEASED", cancel, t => t.ReleasedAt = DateTime.UtcNow);
         if (!ok) return Conflict(new ErrorResponse("CONCURRENT_UPDATE", "This task changed meanwhile. Reload and try again."));
         audit.Add("TASK_RELEASED", UserId, "task", id);
+        var named = await db.TaskWorkers.Where(w => w.TaskId == id).Select(w => w.WorkerId).ToListAsync(cancel);
+        var siteName = await db.Sites.Where(s => s.Id == task.SiteId).Select(s => s.Name).FirstOrDefaultAsync(cancel);
+        var areaName = await db.WorkAreas.Where(a => a.Id == task.WorkAreaId).Select(a => a.Name).FirstOrDefaultAsync(cancel);
+        await notifier.TaskReleasedAsync(task, named, siteName + " · " + areaName);
         await db.SaveChangesAsync(cancel);
         return Ok(await ViewAsync(task, cancel));
     }

@@ -151,6 +151,35 @@ public sealed class HardeningTests(AppFixture app)
     }
 
     [Fact]
+    public void Email_configuration_is_validated_and_a_missing_provider_is_a_warning_not_an_error()
+    {
+        Assert.DoesNotContain(ConfigurationCheck.Run(With(), "Production"), i => i.Level == CheckLevel.Error);                                       // email off: allowed
+        Assert.Contains(ConfigurationCheck.Run(With(), "Production"), i => i.Level == CheckLevel.Warning && i.Key == "Email");
+        var ok = With(("Email:Smtp:Host", "smtp.example.com"), ("Email:FromAddress", "no-reply@example.com"), ("Email:Smtp:Username", "u"), ("Email:Smtp:Password", "p"), ("DataProtection:KeysPath", "/var/safepermit/keys"));
+        Assert.DoesNotContain(ConfigurationCheck.Run(ok, "Production"), i => i.Level != CheckLevel.Warning);
+        foreach (var (key, value, expected) in new[]
+        {
+            ("Email:FromAddress", (string?)null, "Email:FromAddress"),            // host without sender
+            ("Email:Smtp:Host", null, "Email:Smtp:Host"),                         // sender without host
+            ("Email:Smtp:Security", "none", "Email:Smtp:Security"),               // no TLS in production
+            ("Email:Smtp:Security", "ssl", "Email:Smtp:Security"),
+            ("Email:Smtp:Port", "99999", "Email:Smtp:Port"),
+            ("Email:Smtp:Password", null, "Email:Smtp:Password"),                 // username without password
+            ("PublicBaseUrl", null, "PublicBaseUrl"),
+        })
+        {
+            var changed = With(("Email:Smtp:Host", "smtp.example.com"), ("Email:FromAddress", "no-reply@example.com"), ("Email:Smtp:Username", "u"), ("Email:Smtp:Password", "p"));
+            var map = new Dictionary<string, string?>();
+            foreach (var k in new[] { "ConnectionStrings:SafePermit", "PublicBaseUrl", "AllowedHosts", "Qr:SigningKey", "Security:TrustedProxies", "Email:Smtp:Host", "Email:FromAddress", "Email:Smtp:Username", "Email:Smtp:Password", "Email:Smtp:Port", "Email:Smtp:Security" }) map[k] = changed[k];
+            if (value is null) map.Remove(key); else map[key] = value;
+            var issues = ConfigurationCheck.Run(Config(map.Select(m => (m.Key, m.Value)).ToArray()), "Production");
+            Assert.Contains(issues, i => i.Level == CheckLevel.Error && i.Key == expected);
+        }
+        Assert.Contains(ConfigurationCheck.Run(With(("Email:Smtp:Host", "smtp.example.com"), ("Email:FromAddress", "no-reply@example.com")), "Production"), i => i.Key == "DataProtection:KeysPath");
+        Assert.DoesNotContain("p@ss", string.Join(" ", ConfigurationCheck.Run(With(("Email:Smtp:Host", "h"), ("Email:FromAddress", "bad"), ("Email:Smtp:Password", "p@ssw0rd-secret")), "Production").Select(i => i.Message)));
+    }
+
+    [Fact]
     public void A_live_Stripe_key_is_refused_unless_live_payments_are_switched_on_deliberately()
     {
         var live = With(("Payments:Stripe:SecretKey", "sk_live_abc123"), ("Payments:Stripe:WebhookSecret", "whsec_abc"));
@@ -251,7 +280,7 @@ public sealed class HardeningTests(AppFixture app)
         // The same fixture is not a production configuration (no public https address, wide-open hosts), and the check says so.
         var production = new StringWriter();
         Assert.Equal(1, await DeploymentChecks.RunAsync(app.Services, configuration, "Production", ["--check-config"], production));
-        Assert.Contains("[FAIL] PublicBaseUrl", production.ToString());
+        Assert.Contains("[FAIL] AllowedHosts", production.ToString());
     }
 }
 

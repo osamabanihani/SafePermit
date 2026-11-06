@@ -66,6 +66,7 @@ public class SafePermitDbContext(DbContextOptions<SafePermitDbContext> options) 
     public DbSet<ZoneRiskObservation> ZoneRiskObservations => Set<ZoneRiskObservation>();
     public DbSet<Zone> Zones => Set<Zone>();
     public DbSet<WorkTask> Tasks => Set<WorkTask>();
+    public DbSet<EmailOutbox> EmailOutbox => Set<EmailOutbox>();
     public DbSet<TaskMeeting> TaskMeetings => Set<TaskMeeting>();
     public DbSet<TaskWorker> TaskWorkers => Set<TaskWorker>();
     public DbSet<TaskHazard> TaskHazards => Set<TaskHazard>();

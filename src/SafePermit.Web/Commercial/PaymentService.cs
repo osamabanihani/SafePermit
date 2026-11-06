@@ -124,7 +124,7 @@ public sealed record PaymentFacts(string SessionId, string PaymentStatus, long? 
 /// Settlement is idempotent three ways: a webhook event id is stored once, a session settles once (OPEN becomes COMPLETED), and the database allows one payment per invoice
 /// and one provider reference per payment, so concurrent webhooks, reconciliations and bank-transfer records can never pay an invoice twice.
 /// </summary>
-public sealed class PaymentService(SafePermitDbContext db, IPaymentGateway gateway, CommercialService commercial, IConfiguration configuration, ILogger<PaymentService> logger)
+public sealed class PaymentService(SafePermitDbContext db, IPaymentGateway gateway, CommercialService commercial, IConfiguration configuration, ILogger<PaymentService> logger, SafePermit.Web.Email.EmailNotifier notifier)
 {
     public const string Actor = "payment-provider:stripe";
     public const string ReconcileActor = "payment-reconciliation";
@@ -304,6 +304,8 @@ public sealed class PaymentService(SafePermitDbContext db, IPaymentGateway gatew
         if (invoice.Agreement.Status == "PENDING_PAYMENT") invoice.Agreement.Status = "PAID_AWAITING_SETUP";
         session.Status = "COMPLETED"; session.CompletedAt = DateTime.UtcNow;
         commercial.Audit("ONLINE_PAYMENT_CONFIRMED", payment.Id, actor == ReconcileActor ? payment.Note + " (found by reconciliation, no webhook had arrived)" : payment.Note, actor);
+        var contact = await db.CommercialCustomers.Where(c => c.Id == invoice.Agreement.CustomerId).Select(c => c.Email).SingleAsync(cancel);
+        await notifier.PaymentConfirmedAsync(contact, invoice.Id, invoice.Number, SafePermit.Web.Email.EmailText.Money(invoice.TotalMinor, invoice.Currency));
         return ("APPLIED", null);
     }
 

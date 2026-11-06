@@ -47,6 +47,22 @@ public static class ConfigurationCheck
         if (string.IsNullOrEmpty(qr)) Warn("Qr:SigningKey", "Not set: permit QR codes and their verification are switched off.");
         else if (qr.Length < 32) Error("Qr:SigningKey", "Must be at least 32 characters (use a random value, for example `openssl rand -base64 48`).");
 
+        var smtpHost = c["Email:Smtp:Host"]; var from = c["Email:FromAddress"];
+        if (string.IsNullOrWhiteSpace(smtpHost) && string.IsNullOrWhiteSpace(from)) Warn("Email", "Not configured: password recovery, notification emails and invoice emails are switched off (users must ask their administrator to reset a password).");
+        else
+        {
+            if (string.IsNullOrWhiteSpace(smtpHost)) Error("Email:Smtp:Host", "Set the SMTP host, or clear Email:FromAddress to keep email off.");
+            if (string.IsNullOrWhiteSpace(from) || !System.Net.Mail.MailAddress.TryCreate(from, out _)) Error("Email:FromAddress", "Must be a valid sender address on a domain you control.");
+            if (c["Email:Smtp:Port"] is { Length: > 0 } port && !(int.TryParse(port, out var number) && number is > 0 and < 65536)) Error("Email:Smtp:Port", "Must be a port number (587 for STARTTLS).");
+            var security = (c["Email:Smtp:Security"] ?? "starttls").ToLowerInvariant();
+            if (security is not ("starttls" or "none")) Error("Email:Smtp:Security", "Use starttls (or none for a local test relay only).");
+            else if (security == "none" && production) Error("Email:Smtp:Security", "Plain SMTP without TLS is not allowed in production: reset links would cross the network unencrypted.");
+            if (!string.IsNullOrEmpty(c["Email:Smtp:Username"]) && string.IsNullOrEmpty(c["Email:Smtp:Password"])) Error("Email:Smtp:Password", "A username is set without a password.");
+            if (production && string.IsNullOrWhiteSpace(c["PublicBaseUrl"])) Error("PublicBaseUrl", "Required for the links in emails.");
+        }
+        if (production && string.IsNullOrWhiteSpace(c["DataProtection:KeysPath"]) && !string.IsNullOrWhiteSpace(smtpHost))
+            Warn("DataProtection:KeysPath", "Not set: password reset links are signed with keys kept in the service account's profile. Set a persistent, protected folder so links survive restarts and work on every instance.");
+
         var stripeKey = c["Payments:Stripe:SecretKey"]; var stripeHook = c["Payments:Stripe:WebhookSecret"];
         if (string.IsNullOrEmpty(stripeKey) != string.IsNullOrEmpty(stripeHook)) Error("Payments:Stripe", "SecretKey and WebhookSecret must be set together, or both left empty to keep online payment off.");
         if (!string.IsNullOrEmpty(stripeKey))

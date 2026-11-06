@@ -27,7 +27,7 @@ public sealed record ResumeInfo(string Id, string Reason, string Status, DateTim
 public sealed record PermitSafetyInfo(string? PreviousStatusBeforeStop, string? StopWorkCaseId, ResumeInfo? ResumeRequest);
 
 /// <summary>The rules every permit write goes through. Nothing the browser sends can skip them.</summary>
-public sealed class PermitService(SafePermitDbContext db, PermitConfiguration configuration, AuditWriterForPermits audit)
+public sealed class PermitService(SafePermitDbContext db, PermitConfiguration configuration, AuditWriterForPermits audit, SafePermit.Web.Email.EmailNotifier notifier)
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -129,6 +129,7 @@ public sealed class PermitService(SafePermitDbContext db, PermitConfiguration co
             var from = permit.Status;
             if (!await TransitionAsync(permit, PermitStatus.Expired, s => s.SetProperty(p => p.ExpiredAt, moment), cancel)) continue;
             audit.Add("PERMIT_EXPIRED", null, "permit", id, JsonSerializer.Serialize(new { from, to = PermitStatus.Expired, system = true }, Json), permit.OrganizationId);
+            await notifier.PermitAsync(permit, PermitStatus.Expired);
             await db.SaveChangesAsync(cancel);
             changed++;
         }

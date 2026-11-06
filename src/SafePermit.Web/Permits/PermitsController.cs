@@ -34,7 +34,7 @@ public sealed record CancelPermitRequest([StringLength(1000)] string? Reason, in
 [Route("api/permits")]
 [AutoValidateAntiforgeryToken]
 [Authorize(Policy = Policies.AnyRole)]
-public sealed class PermitsController(SafePermitDbContext db, AccessContext access, AuditWriter audit, PermitService service, PermitConfiguration configuration, SafetyService safety) : ControllerBase
+public sealed class PermitsController(SafePermitDbContext db, AccessContext access, AuditWriter audit, PermitService service, PermitConfiguration configuration, SafetyService safety, SafePermit.Web.Email.EmailNotifier notifier) : ControllerBase
 {
     // Creating a permit checks "one live permit per worker per task" and then inserts; parallel requests must not both pass the check.
     private static readonly SemaphoreSlim CreateGate = new(1, 1);
@@ -254,6 +254,7 @@ public sealed class PermitsController(SafePermitDbContext db, AccessContext acce
             if (resubmission)
                 db.PermitRevisions.Add(new PermitRevision { PermitId = permit.Id, RevisionNumber = revision, ChangedById = UserId, Reason = "Corrected after return", Changes = snapshot });
             audit.Add(resubmission ? "PERMIT_RESUBMITTED" : "PERMIT_SUBMITTED", UserId, "permit", permit.Id, JsonSerializer.Serialize(new { cycle, revision }, Json));
+            await notifier.PermitAsync(permit, PermitStatus.PendingSupervisor);
             await db.SaveChangesAsync(cancel);
             return null;
         }, cancel);
@@ -311,6 +312,7 @@ public sealed class PermitsController(SafePermitDbContext db, AccessContext acce
             if (decision != "approve" || finalStep)
                 await db.PermitReviewCycles.Where(c => c.PermitId == permit.Id && c.CycleNumber == permit.ReviewCycle).ExecuteUpdateAsync(s => s.SetProperty(c => c.ClosedAt, now), cancel);
             audit.Add("PERMIT_" + decision.ToUpperInvariant(), reviewerId, "permit", permit.Id, JsonSerializer.Serialize(new { step = stage.Step, from = permit.Status, to = target }, Json));
+            await notifier.PermitAsync(permit, target, decision == "approve" ? null : comment);
             await db.SaveChangesAsync(cancel);
             return null;
         }, cancel);
@@ -342,6 +344,7 @@ public sealed class PermitsController(SafePermitDbContext db, AccessContext acce
         var by = UserId;
         if (!await service.TransitionAsync(permit, PermitStatus.Active, s => s.SetProperty(p => p.ActualStartAt, now).SetProperty(p => p.IssuedAt, now).SetProperty(p => p.IssuedById, by), cancel)) return Stale();
         audit.Add("PERMIT_ACTIVATED", by, "permit", permit.Id);
+        await notifier.PermitAsync(permit, PermitStatus.Active);
         await db.SaveChangesAsync(cancel);
         return Ok(await ViewAsync(permit, cancel));
     }
@@ -369,6 +372,7 @@ public sealed class PermitsController(SafePermitDbContext db, AccessContext acce
         var now = DateTime.UtcNow; var by = UserId;
         if (!await service.TransitionAsync(permit, PermitStatus.Closed, s => s.SetProperty(p => p.ClosedAt, now).SetProperty(p => p.ClosedById, by).SetProperty(p => p.ClosureNotes, note).SetProperty(p => p.ActualEndAt, now).SetProperty(p => p.ClosedWithoutReport, withoutReport), cancel)) return Stale();
         audit.Add(withoutReport ? "PERMIT_CLOSED_WITHOUT_REPORT" : "PERMIT_CLOSED", by, "permit", permit.Id);
+        await notifier.PermitAsync(permit, PermitStatus.Closed);
         await db.SaveChangesAsync(cancel);
         return Ok(await ViewAsync(permit, cancel));
     }
@@ -386,6 +390,7 @@ public sealed class PermitsController(SafePermitDbContext db, AccessContext acce
         if (reason.Length < 3) return Bad("REASON_REQUIRED", "Write the reason for cancelling (3 characters or more).");
         if (!await service.TransitionAsync(permit, PermitStatus.Cancelled, s => s.SetProperty(p => p.CancellationReason, reason), cancel)) return Stale();
         audit.Add("PERMIT_CANCELLED", UserId, "permit", permit.Id, JsonSerializer.Serialize(new { reason }, Json));
+        await notifier.PermitAsync(permit, PermitStatus.Cancelled, reason);
         await db.SaveChangesAsync(cancel);
         return Ok(await ViewAsync(permit, cancel));
     }

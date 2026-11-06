@@ -276,6 +276,15 @@
       .catch(function () { failed("error"); });
   });
 
+  // Server mode: offer "Forgot password?" only when the server can actually send the reset email.
+  if (forgotPasswordButton && /(?:^|;\s*)safepermit_mode=server/.test(document.cookie || "")) {
+    forgotPasswordButton.hidden = true;
+    fetch("../../api/auth/capabilities", { credentials: "same-origin", headers: { Accept: "application/json" } })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (c) { if (c && c.passwordRecovery) forgotPasswordButton.hidden = false; })
+      .catch(function () { /* stays hidden */ });
+  }
+
   if (forgotPasswordButton) {
     forgotPasswordButton.addEventListener("click", function () {
       window.location.href = "../reset-password/?mode=forgot";

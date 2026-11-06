@@ -27,10 +27,10 @@ DECLARE @tables int, @migrations int, @roles int;
 EXEC sp_executesql N'SELECT @t = COUNT(*) FROM [SafePermit_RestoreCheck].sys.tables WHERE name <> N''__EFMigrationsHistory''', N'@t int OUTPUT', @t = @tables OUTPUT;
 EXEC sp_executesql N'SELECT @m = COUNT(*) FROM [SafePermit_RestoreCheck].dbo.__EFMigrationsHistory', N'@m int OUTPUT', @m = @migrations OUTPUT;
 EXEC sp_executesql N'SELECT @r = COUNT(*) FROM [SafePermit_RestoreCheck].dbo.roles', N'@r int OUTPUT', @r = @roles OUTPUT;
-PRINT 'Tables: ' + CAST(@tables AS varchar(10)) + ' (expect 78 on the current model)';
-PRINT 'Applied migrations: ' + CAST(@migrations AS varchar(10)) + ' (expect 5)';
+PRINT 'Tables: ' + CAST(@tables AS varchar(10)) + ' (expect 79 on the current model)';
+PRINT 'Applied migrations: ' + CAST(@migrations AS varchar(10)) + ' (expect 6)';
 PRINT 'Roles: ' + CAST(@roles AS varchar(10)) + ' (expect 6)';
-IF ISNULL(@tables, -1) <> 78 OR ISNULL(@migrations, -1) < 5 OR ISNULL(@roles, -1) <> 6 THROW 50001, 'Restore verification FAILED: structure or reference data is not what the current version expects.', 1;
+IF ISNULL(@tables, -1) <> 79 OR ISNULL(@migrations, -1) < 6 OR ISNULL(@roles, -1) <> 6 THROW 50001, 'Restore verification FAILED: structure or reference data is not what the current version expects.', 1;
 PRINT 'Restore verification PASSED.';
 
 EXEC(N'ALTER DATABASE [' + @db + N'] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [' + @db + N']');

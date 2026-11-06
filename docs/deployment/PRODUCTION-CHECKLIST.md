@@ -31,7 +31,9 @@ Legend: **[x]** done and verified in this repository · **[ ]** pending, needs y
 - [ ] Stripe test-mode account: keys, webhook endpoint, scenarios S1-S9 in docs/deployment/INTEGRATION-TESTING.md (script: tools/integration/verify-stripe-testmode.cjs, prepared, not run)
 - [x] Zoom token handling, join-host allow-list, no host link (mocked tests, phase 10 stage A)
 - [ ] Zoom app and scenarios Z1-Z6 (script: tools/integration/verify-zoom.cjs, prepared, not run)
-- [ ] Email provider (password reset, invoices) — not built yet
+- [x] Email outbox, password recovery, notification and invoice mails (mocked provider, phase 11); see docs/deployment/EMAIL.md
+- [ ] Real email provider: SMTP account, SPF/DKIM/DMARC, test mail received, reset flow by hand, failure drills (script: tools/integration/verify-email.cjs, prepared, not run)
+- [ ] `DataProtection:KeysPath` set to a persistent protected folder (password reset links)
 
 ## Not ready for real money or many companies
 - [ ] Tax/legal invoices, refund policy, JOD provider

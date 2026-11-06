@@ -23,8 +23,11 @@ Transitions, dates and money (exact minor units, JOD 3 decimals, USD 2) are vali
 - Provider failures: 502 `PAYMENT_PROVIDER_ERROR`, 504 `PAYMENT_PROVIDER_TIMEOUT` (Zoom: `MEETING_PROVIDER_ERROR`, `MEETING_PROVIDER_TIMEOUT`); a concurrent conflicting change answers 409 `CONCURRENT_UPDATE`. Nothing is saved on these.
 - Tested with mocks only (stage A); not yet against real Stripe test mode or Zoom (stage B).
 
+## Email (phase 11)
+Invoice records are mailed only when the platform owner asks (`POST /api/owner/invoices/{id}/email`, Idempotency-Key) and the text states they are not tax invoices; a confirmed online payment mails the customer contact. See docs/deployment/EMAIL.md.
+
 ## Not done
-Tax invoices, refund policy, email delivery, JOD online payment, real Stripe keys and a live end-to-end test against Stripe.
+Tax invoices, refund policy, JOD online payment, real Stripe keys and a live end-to-end test against Stripe.
 
 ## Tests
 xUnit `CommercialTests` (14) and `Configuration=Release node --test tests/server/commercial-payments.test.cjs`.
