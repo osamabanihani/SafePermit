@@ -14,3 +14,9 @@ Thumbs.db
 
 # Optional tooling dependencies are not part of the frontend delivery.
 node_modules/
+
+# .NET build output
+bin/
+obj/
+*.user
+.vs/
