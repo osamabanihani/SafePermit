@@ -17,11 +17,27 @@ Page: `admin/sites-areas/` in server mode lists, adds, edits, moves and (de)acti
 
 Notes: the schema needs an `organizations` row; the first site creates one named "Company" (neutral, not an invented customer). Deactivating a site does not change its areas (as before). Changes are audited (`SITE_*`, `AREA_*`). Concurrent edits are detected through the row version (`409 CONCURRENT_UPDATE`).
 
+### Slice 4b: Users page (2026-11-06)
+
+Employee API (`/api/admin/users`, company Admin with `user.manage`):
+
+| Method and path | Purpose |
+|---|---|
+| `GET ?q=&role=&status=&page=&pageSize=` | Directory (pageSize up to 500). Search covers name, email and employee ID. Each item: id, fullName, email, status (`ACTIVE`, `INACTIVE`, `BLOCKED`), mustChangePassword, lastLoginAt, roles, employeeNumber, phone, jobTitle, siteId, siteName. |
+| `POST` | `{ fullName (3+), email, role, siteId?, employeeNumber?, phone?, jobTitle?, status? }`. Returns `{ user, temporaryPassword }` once. 409 `EMAIL_IN_USE`, `EMPLOYEE_NUMBER_IN_USE`; 400 `INVALID_PHONE`, `ROLE_NOT_ASSIGNABLE`, `ADMIN_NOT_SITE_SCOPED`, `SITE_NOT_AVAILABLE`. |
+| `PUT /{id}` | Edits profile, role, site and status together in one transaction. The sign-in email is not editable. Role or status changes end the account sessions; a profile-only edit does not. |
+| `PUT /{id}/role`, `PUT /{id}/status`, `POST /{id}/reset-password` | Finer-grained forms of the same changes. |
+
+Mapping of the page fields to the schema (no schema change): Employee ID -> `organization_memberships.employee_number` (unique, checked by the service); Phone -> `users.phone`; Department -> `users.job_title`; Primary site -> a site-scoped `membership_roles` row (or "All Sites" = company-wide `user_roles`); the three account statuses of the page -> `users.status`. Only `ACTIVE` can sign in.
+
+The installer administrator and the caller own account cannot be changed through this API. Because the caller is always an active Admin, the company can never be left without an active Admin through it.
+
+Page: `admin/users/` in server mode loads the directory, adds, edits, blocks, unblocks, activates and resets passwords through the API; the add form has no password field (the server generates the temporary password, shown once in a dialog and cleared when dismissed); site options come from `/api/sites`; no sample employees; no browser copy. Verified by `UsersApiTests`, `UserProfileApiTests` (integration, 31 tests in total) and by `tools/e2e-server-mode.cjs` (33 checks).
+
 ## Not done yet (in the order they depend on each other)
 
 | Slice | What moves to the server | Why this order |
 |---|---|---|
-| 4b | **Users page** (`admin/users/`) onto `/api/admin/users` (API exists and is tested; the page still manages browser-local accounts) | Task forms need the server's worker list. |
 | 4c | **Permit types** and **company settings** (`admin/permit-types`, `admin/settings`) | Tasks and permits read them. The page fields (validity hours, risk-assessment flag, notifications) only partly match the `permit_types` / `organization_settings` columns, so the model needs a decision first. |
 | 4d | **Tasks**: create with named workers and planned hazards, safety recommendation / return / resend / release, worker visibility (`safePermitWorkAssignments:v1`) | Rules in `AGENTS.md` ("Planned hazards on a task"); tables `tasks`, `task_workers`, `task_hazards`, `task_recommendations`. |
 | 4e | **Permits**: create-only with server-issued ids, Basic Info / Risk / Checklist validation, ordered reviews, returns and resubmission (revisions, review cycles), activation, expiry job, close, cancel | The core. Today these rules live in `shared/js/data-adapter.js` and the review pages and must be re-implemented in transactions with optimistic concurrency. |

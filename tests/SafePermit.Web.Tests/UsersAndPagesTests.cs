@@ -211,10 +211,10 @@ public sealed class UsersApiTests(AppFixture app)
 
         var installer = await app.CreateUserAsync(Email("installer"), RoleKeys.SystemAdmin);
         Assert.Equal(HttpStatusCode.Forbidden, (await admin.PutJsonAsync($"/api/admin/users/{installer.Id}/role", new { role = RoleKeys.Worker })).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await admin.PutJsonAsync($"/api/admin/users/{installer.Id}/status", new { status = "DISABLED" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await admin.PutJsonAsync($"/api/admin/users/{installer.Id}/status", new { status = "INACTIVE" })).StatusCode);
 
         var self = await AdminSelfAsync();
-        Assert.Equal("OWN_ACCOUNT", await (await self.client.PutJsonAsync($"/api/admin/users/{self.id}/status", new { status = "DISABLED" })).ErrorCodeAsync());
+        Assert.Equal("OWN_ACCOUNT", await (await self.client.PutJsonAsync($"/api/admin/users/{self.id}/status", new { status = "INACTIVE" })).ErrorCodeAsync());
         Assert.Equal(HttpStatusCode.BadRequest, (await admin.PutJsonAsync($"/api/admin/users/{target.Id}/role", new { role = RoleKeys.SystemAdmin })).StatusCode);
     }
 
@@ -233,7 +233,7 @@ public sealed class UsersApiTests(AppFixture app)
         var target = await app.CreateUserAsync(Email("status-target"), RoleKeys.Worker);
         var session = app.NewClient();
         await session.LoginAsync(target.Email!);
-        Assert.Equal(HttpStatusCode.OK, (await admin.PutJsonAsync($"/api/admin/users/{target.Id}/status", new { status = "DISABLED" })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await admin.PutJsonAsync($"/api/admin/users/{target.Id}/status", new { status = "BLOCKED" })).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await session.GetAsync("/api/auth/me")).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await app.NewClient().LoginAsync(target.Email!)).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await admin.PutJsonAsync($"/api/admin/users/{target.Id}/status", new { status = "ACTIVE" })).StatusCode);

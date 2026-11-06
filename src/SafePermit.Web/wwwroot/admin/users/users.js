@@ -52,6 +52,131 @@
 
   const storageKey = "safePermitAdminUsers";
 
+  // ---- Server mode (cookie set by the ASP.NET host): the employee directory lives in the database and every change goes through
+  // /api/admin/users. The browser keeps no copy. The server checks the rules (unique email and employee ID, roles, protected accounts);
+  // the server also generates the temporary password, which is shown once and never stored here.
+  const serverMode = /(?:^|;\s*)safepermit_mode=server/.test(document.cookie || "");
+  const apiBase = new URL("../../api/", document.currentScript ? document.currentScript.src : location.href).href;
+  const ROLE_KEY = { Worker: "WORKER", Supervisor: "SITE_SUPERVISOR", "Safety Officer": "SAFETY_MANAGER", Admin: "ORG_ADMIN" };
+  const STATUS_LABEL = { ACTIVE: "Active", INACTIVE: "Inactive", BLOCKED: "Blocked" };
+  let pendingStatusAction = "";
+  async function serverCall(method, path, body) {
+    const csrf = method === "GET" ? null : (await (await fetch(apiBase + "auth/csrf", { credentials: "same-origin" })).json()).token;
+    const response = await fetch(apiBase + path, {
+      method, credentials: "same-origin",
+      headers: Object.assign({ Accept: "application/json" }, body === undefined ? {} : { "Content-Type": "application/json" }, csrf ? { "X-CSRF-TOKEN": csrf } : {}),
+      body: body === undefined ? undefined : JSON.stringify(body)
+    });
+    let data = null;
+    try { data = await response.json(); } catch (_) { /* no body */ }
+    if (!response.ok) { const error = new Error((data && data.message) || "The request could not be completed."); error.code = data && data.code; error.status = response.status; throw error; }
+    return data;
+  }
+  function ownServerId() { try { return (window.SafePermitAccounts.sessionAccount() || {}).id || ""; } catch (_) { return ""; } }
+  function relativeTime(iso) {
+    if (!iso) return "Never signed in";
+    const minutes = Math.max(0, Math.round((Date.now() - new Date(iso + (/[zZ]|[+-]\d\d:?\d\d$/.test(iso) ? "" : "Z")).getTime()) / 60000));
+    if (minutes < 1) return "Just now";
+    if (minutes < 60) return minutes + " min ago";
+    if (minutes < 1440) return Math.round(minutes / 60) + " h ago";
+    return Math.round(minutes / 1440) + " d ago";
+  }
+  function mapUser(view) {
+    const role = (view.roles && view.roles[0]) || { key: "", label: "No role" };
+    return { id: view.id, displayId: view.employeeNumber || "", name: view.fullName, email: view.email, phone: view.phone || "", role: role.label,
+      department: view.jobTitle || "", site: view.siteName || "All Sites", siteId: view.siteId || "", status: STATUS_LABEL[view.status] || view.status,
+      lastActivity: relativeTime(view.lastLoginAt), createdAt: view.createdAt, protectedAccount: (view.roles || []).some(item => item.key === "SYSTEM_ADMIN") };
+  }
+  function showServerError(message) {
+    let banner = document.getElementById("serverError");
+    if (!banner) {
+      banner = document.createElement("p");
+      banner.id = "serverError";
+      banner.className = "admin-server-error";
+      banner.setAttribute("role", "alert");
+      const wrap = tableBody.closest(".admin-users-table-wrap") || tableBody;
+      wrap.parentNode.insertBefore(banner, wrap);
+    }
+    banner.textContent = message || "";
+    banner.hidden = !message;
+  }
+  async function reloadUsers() {
+    try {
+      const result = await serverCall("GET", "admin/users?pageSize=500");
+      users = result.items.map(mapUser);
+      showServerError("");
+    } catch (error) {
+      users = [];
+      showServerError(error.status === 401 || error.status === 403 ? "You do not have access to the employee directory." : "The employee directory could not be loaded. Reload the page to try again.");
+    }
+    populateDepartmentFilter();
+    updateSummary();
+    applyFilters();
+  }
+  async function loadSiteOptions() {
+    try {
+      const sites = await serverCall("GET", "sites");
+      const keep = userSite.value;
+      userSite.innerHTML = '<option value="">Select site</option><option value="ALL">All Sites</option>' +
+        sites.map(site => '<option value="' + escapeHTML(site.id) + '">' + escapeHTML(site.name) + '</option>').join("");
+      userSite.value = keep;
+    } catch (_) { /* the form then offers only All Sites */ userSite.innerHTML = '<option value="">Select site</option><option value="ALL">All Sites</option>'; }
+  }
+  function showTemporaryPassword(info) {
+    const old = document.getElementById("tempPasswordModal");
+    if (old) old.remove();
+    const modal = document.createElement("div");
+    modal.className = "admin-user-modal";
+    modal.id = "tempPasswordModal";
+    modal.innerHTML = '<div class="admin-user-modal__backdrop"></div><div class="admin-user-modal__dialog admin-user-modal__dialog--small" role="dialog" aria-modal="true" aria-labelledby="tempPasswordTitle">' +
+      '<h2 id="tempPasswordTitle">Temporary password</h2><p id="tempPasswordText"></p><p class="admin-temp-password"><code id="tempPasswordValue" dir="ltr"></code></p>' +
+      '<div class="admin-user-modal__actions"><button class="sp-btn sp-btn--secondary" type="button" id="tempPasswordCopy">Copy</button><button class="sp-btn sp-btn--primary" type="button" id="tempPasswordDone">Done</button></div></div>';
+    document.body.appendChild(modal);
+    modal.querySelector("#tempPasswordText").textContent = "Give this password to " + info.name + " (" + info.email + "). It is shown only once and cannot be recovered; the user must change it at the first sign-in.";
+    modal.querySelector("#tempPasswordValue").textContent = info.password;
+    function done() { modal.remove(); document.removeEventListener("keydown", onKey); document.body.style.overflow = ""; }
+    function onKey(event) { if (event.key === "Escape") done(); }
+    modal.querySelector("#tempPasswordDone").addEventListener("click", done);
+    modal.querySelector("#tempPasswordCopy").addEventListener("click", function () {
+      const button = modal.querySelector("#tempPasswordCopy");
+      (navigator.clipboard ? navigator.clipboard.writeText(info.password) : Promise.reject()).then(function () { button.textContent = "Copied"; }, function () { button.textContent = "Select and copy it manually"; });
+    });
+    document.addEventListener("keydown", onKey);
+    modal.hidden = false;
+    document.body.style.overflow = "hidden";
+    modal.querySelector("#tempPasswordCopy").focus();
+  }
+  async function saveUserServer() {
+    const body = { fullName: fullName.value.trim(), role: ROLE_KEY[userRole.value], siteId: userSite.value === "ALL" ? undefined : userSite.value,
+      employeeNumber: employeeId.value.trim(), phone: userPhone.value.trim(), jobTitle: userDepartment.value.trim(), status: userStatus.value.toUpperCase() };
+    let created = null;
+    try {
+      if (editingUserId.value) await serverCall("PUT", "admin/users/" + encodeURIComponent(editingUserId.value), body);
+      else created = await serverCall("POST", "admin/users", Object.assign({ email: userEmail.value.trim() }, body));
+    } catch (error) { throw Object.assign(new Error(error.message), { code: "SERVER:" + (error.code || "") }); }
+    await reloadUsers();
+    if (created) setTimeout(function () { showTemporaryPassword({ name: body.fullName, email: created.user.email, password: created.temporaryPassword }); }, 0);
+  }
+  async function confirmServerStatus() {
+    const user = users.find(item => item.id === pendingStatusUserId);
+    if (!user) { closeStatusModal(); return; }
+    try {
+      if (pendingStatusAction === "reset") {
+        const result = await serverCall("POST", "admin/users/" + encodeURIComponent(user.id) + "/reset-password");
+        await reloadUsers();
+        closeStatusModal();
+        setTimeout(function () { showTemporaryPassword({ name: user.name, email: user.email, password: result.temporaryPassword }); }, 0);
+        return;
+      }
+      await serverCall("PUT", "admin/users/" + encodeURIComponent(user.id) + "/status", { status: confirmStatusButton.dataset.nextStatus.toUpperCase() });
+    } catch (error) {
+      statusModalText.textContent = error.message || "Unable to save account. Please retry.";
+      return;
+    }
+    await reloadUsers();
+    closeStatusModal();
+  }
+
   const defaultUsers = [
     {
       id: "WRK-1001",
@@ -218,6 +343,7 @@
 
   // The signed-in Admin and the only remaining active Admin must stay active Admins, or nobody could manage accounts.
   function lockoutRisk(user, nextRole, nextStatus) {
+    if (serverMode) return !!user && (user.protectedAccount === true || user.id === ownServerId()); // the server also refuses both
     if (!user || user.role !== "Admin" || user.status !== "Active") return false;
     if (nextRole === "Admin" && nextStatus === "Active") return false;
     let me = null;
@@ -227,6 +353,10 @@
   }
 
   function getStatusActionButtons(user) {
+    return getStatusActionButtonsBase(user) + (serverMode && !lockoutRisk(user) ? '<button class="admin-user-action" type="button" data-status-action="reset">Reset password</button>' : "");
+  }
+
+  function getStatusActionButtonsBase(user) {
     if (lockoutRisk(user, "Admin", "Inactive")) {
       return '<span class="admin-user-note">Your sign-in account or the only active Admin cannot be deactivated or blocked.</span>';
     }
@@ -263,7 +393,7 @@
           '</div>' +
         '</div>' +
       '</td>' +
-      '<td>' + escapeHTML(user.id) + '</td>' +
+      '<td>' + escapeHTML(user.displayId ?? user.id) + '</td>' +
       '<td><span class="admin-role admin-role--' + roleClass(user.role) + '">' + escapeHTML(user.role) + '</span></td>' +
       '<td>' + escapeHTML(user.department) + '</td>' +
       '<td>' + escapeHTML(user.site) + '</td>' +
@@ -294,7 +424,7 @@
         '<div class="admin-users-mobile-card__top">' +
           '<div class="admin-users-mobile-card__identity">' +
             '<div class="admin-user-avatar">' + escapeHTML(initials(user.name)) + '</div>' +
-            '<div><strong>' + escapeHTML(user.name) + '</strong><span>' + escapeHTML(user.id) + ' · ' + escapeHTML(user.email) + '</span></div>' +
+            '<div><strong>' + escapeHTML(user.name) + '</strong><span>' + escapeHTML(user.displayId ?? user.id) + ' · ' + escapeHTML(user.email) + '</span></div>' +
           '</div>' +
           '<span class="admin-account-status admin-account-status--' + escapeHTML(user.status.toLowerCase()) + '">' + escapeHTML(user.status) + '</span>' +
         '</div>' +
@@ -361,7 +491,7 @@
   function searchableText(user) {
     return (
       user.name + " " +
-      user.id + " " +
+      (user.displayId ?? user.id) + " " +
       user.email + " " +
       user.phone + " " +
       user.role + " " +
@@ -449,6 +579,7 @@
     showInitialPassword.setAttribute("aria-pressed", "false");
     showInitialPassword.textContent = "Show password";
     initialPasswordField.hidden = !!user?.passwordCredential;
+    if (serverMode) { initialPasswordField.hidden = true; userEmail.readOnly = !!user; loadSiteOptions(); }
     if (!initialPasswordField.hidden) {
       try { initialPassword.value = window.SafePermitAccounts.generateInitialPassword(); } catch (_) { initialPassword.value = ""; }
     }
@@ -460,12 +591,12 @@
 
       editingUserId.value = user.id;
       fullName.value = user.name;
-      employeeId.value = user.id;
+      employeeId.value = user.displayId ?? user.id;
       userEmail.value = user.email;
       userPhone.value = user.phone;
       userRole.value = user.role;
       userDepartment.value = user.department;
-      userSite.value = user.site;
+      userSite.value = serverMode ? (user.siteId || "ALL") : user.site;
       userStatus.value = user.status;
     } else {
       userModalEyebrow.textContent = "New account";
@@ -568,6 +699,7 @@
   }
 
   async function saveUserFromForm() {
+    if (serverMode) return saveUserServer();
     const editingId = editingUserId.value;
     const newCredential = initialPasswordField.hidden ? null : await window.SafePermitAccounts.createCredential(initialPassword.value);
     const currentUsers = window.SafePermitAccounts.listUsers();
@@ -649,6 +781,7 @@
 
   function openStatusModal(user, action) {
     pendingStatusUserId = user.id;
+    pendingStatusAction = action;
 
     let nextStatus = user.status;
     let title = "Change account status?";
@@ -657,6 +790,12 @@
     let icon = "!";
     let iconBackground = "var(--sp-warning-bg)";
     let iconColor = "var(--sp-warning)";
+
+    if (action === "reset") {
+      title = "Reset password for " + user.name + "?";
+      text = "A new one-time temporary password is created and shown once. The user is signed out and must set a new password at the next sign-in.";
+      buttonLabel = "Reset password";
+    }
 
     if (action === "activate") {
       nextStatus = "Active";
@@ -749,7 +888,7 @@
       closeUserModal();
     } catch (error) {
       const message = document.getElementById("userFormMessage");
-      message.textContent = error.code === "ADMIN_LOCKOUT" ? "Your own account and the only active Admin must stay an active Admin." : error.code === "ACCOUNT_CHANGED" ? "Account changed. Close this form and reopen the user before saving." : "Unable to save account. Your entries are still here. Please retry.";
+      message.textContent = error.code === "ADMIN_LOCKOUT" ? "Your own account and the only active Admin must stay an active Admin." : error.code === "ACCOUNT_CHANGED" ? "Account changed. Close this form and reopen the user before saving." : (String(error.code || "").startsWith("SERVER:") && error.message) ? error.message : "Unable to save account. Your entries are still here. Please retry.";
       message.hidden = false;
       window.SafePermitI18n?.apply(message);
       message.focus();
@@ -760,6 +899,7 @@
   });
 
   confirmStatusButton.addEventListener("click", function () {
+    if (serverMode) { confirmServerStatus(); return; }
     const user = users.find(function (item) {
       return item.id === pendingStatusUserId;
     });
@@ -807,8 +947,14 @@
     try { users = window.SafePermitAccounts.listUsers(); populateDepartmentFilter(); updateSummary(); applyFilters(); }
     catch (_) { /* Preserve the visible list and editor; save revalidates canonical storage. */ }
   });
-  loadUsers();
-  populateDepartmentFilter();
-  updateSummary();
-  applyFilters();
+  if (serverMode) {
+    users = [];
+    loadSiteOptions();
+    reloadUsers();
+  } else {
+    loadUsers();
+    populateDepartmentFilter();
+    updateSummary();
+    applyFilters();
+  }
 })();

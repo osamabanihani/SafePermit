@@ -56,13 +56,13 @@ In server mode:
 | `GET /api/admin/users?q=&role=&status=&page=` | Directory, 50 per page. |
 | `POST /api/admin/users` | `{ fullName, email, role, siteId? }`. Role is `WORKER`, `SITE_SUPERVISOR`, `SAFETY_MANAGER` or `ORG_ADMIN` (never `SYSTEM_ADMIN`; no company id). Optional active site gives a site-scoped role; its membership is derived from the site. Returns `{ user, temporaryPassword }` once (`Cache-Control: no-store`); the account must change it at first login. 409 for an existing email. |
 | `PUT /api/admin/users/{id}/role` | Replaces the company-wide product role. |
-| `PUT /api/admin/users/{id}/status` | `ACTIVE` or `DISABLED`. |
+| `PUT /api/admin/users/{id}/status` | `ACTIVE`, `INACTIVE` or `BLOCKED` (only `ACTIVE` can sign in). |
 | `POST /api/admin/users/{id}/reset-password` | New one-time temporary password; first-login flag set again. |
 
 ## Not done yet (be explicit)
 
 - **Server mode is not usable for the day-to-day workflows yet.** Tasks, permits, safety records and settings still read the browser-local data (including its local worker list), so with `Auth:Mode=server` the pages open and sign-in works, but assigning workers to tasks and the other local-data features have nothing to work with until phase 4 moves them to the server. That is why the default stays `local`.
-- The Admin **Users page** (`admin/users/`) still manages browser-local accounts; its server-backed version (using the employee API above) is not written yet. The API is tested; the page is not switched.
+- The Admin **Users page** now runs on the employee API in server mode (slice 4b, see `docs/SERVER-DATA-API.md`).
 - Login page placeholders still show demo text (`worker@demo.com`); demo cleanup is phase 5.
 - Resource-level authorization (this company/site/assignment/permit) belongs to the permit services of phase 4. Policies here say which workspace an account may enter.
 - The Platform Owner sign-in is a separate identity and boundary and is not part of this phase.

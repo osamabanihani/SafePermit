@@ -80,16 +80,46 @@ function run(cmd, args, options = {}) { return spawnSync(cmd, args, { cwd: repo,
     check('the locations survive a page reload (no browser copy needed)', await b.eval(() => localStorage.getItem('safePermitAdminSitesAreas') === null), 'a browser copy was written');
     await shot('sites-areas-server-mode');
 
-    // create a worker through the real API from the admin session
-    const created = await b.eval(async () => {
-      const t = (await (await fetch('/api/auth/csrf')).json()).token;
-      const r = await fetch('/api/admin/users', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': t }, body: JSON.stringify({ fullName: 'E2E Worker', email: 'worker@e2e.test', role: 'WORKER' }) });
-      return { status: r.status, body: await r.json() };
-    });
-    check('admin creates a worker and receives a one-time temporary password', created.status === 201 && created.body.temporaryPassword?.length === 12, JSON.stringify(created));
-    const temporary = created.body.temporaryPassword;
+    // Users page backed by the database: create, refuse a duplicate, block, unblock, activate and reset a worker through the page
+    await go('/admin/users/');
+    await until(() => document.getElementById('usersVisibleCount').textContent.trim() === '1 user shown', 'user list loaded');
+    check('Users page shows only the real accounts in server mode (no sample employees)', await b.eval(() => !/Omar Worker|Layla Hassan/.test(document.body.textContent)), '');
+    const fillUser = fields => b.eval(f => { for (const [id, value] of Object.entries(f)) { const n = document.getElementById(id); n.value = value; n.dispatchEvent(new Event('input', { bubbles: true })); n.dispatchEvent(new Event('change', { bubbles: true })); } document.getElementById('userForm').requestSubmit(); }, fields);
+    const openForm = () => b.eval(() => document.getElementById('addUserButton').click());
+    await openForm();
+    await until(() => !document.getElementById('userModal').hidden && document.getElementById('initialPasswordField').hidden, 'add-user form without a password field');
+    check('the add-user form has no password field: the server generates the temporary password', true);
+    await fillUser({ fullName: 'E2E Worker', employeeId: 'WRK-E2E', userEmail: 'worker@e2e.test', userPhone: '0790001111', userRole: 'Worker', userDepartment: 'Maintenance', userSite: 'ALL', userStatus: 'Active' });
+    await until(() => !!document.getElementById('tempPasswordValue'), 'temporary password dialog');
+    const temporary = await b.eval(() => document.getElementById('tempPasswordValue').textContent);
+    check('creating an employee in the page shows a one-time temporary password', temporary.length === 12, temporary);
+    await b.eval(() => document.getElementById('tempPasswordDone').click());
+    check('the temporary password disappears from the page when dismissed', await b.eval(() => !document.getElementById('tempPasswordModal')), '');
+    await until(() => /E2E Worker/.test(document.getElementById('usersTableBody').textContent), 'worker in list');
+    check('the new employee comes from the server (employee ID and department shown)', await b.eval(() => /WRK-E2E/.test(document.getElementById('usersTableBody').textContent) && /Maintenance/.test(document.getElementById('usersTableBody').textContent)), '');
+    await openForm();
+    await fillUser({ fullName: 'Same Employee Id', employeeId: 'WRK-E2E', userEmail: 'third@e2e.test', userPhone: '0790003333', userRole: 'Worker', userDepartment: 'Maintenance', userSite: 'ALL', userStatus: 'Active' });
+    await until(() => /already exists/i.test(document.getElementById('userFormMessage').textContent) || /already exists/i.test(document.getElementById('employeeIdError').textContent), 'duplicate employee id refused');
+    check('a duplicate employee ID is refused and the form stays open', await b.eval(() => !document.getElementById('userModal').hidden), '');
+    await b.eval(() => document.querySelector('[data-close-modal]').click());
+    const statusOf = () => b.eval(async () => (await (await fetch('/api/admin/users?q=worker@e2e.test')).json()).items[0].status);
+    const clickAction = action => b.eval(a => { const row = [...document.querySelectorAll('#usersTableBody tr')].find(r => /worker@e2e.test/.test(r.textContent)); row.querySelector('[data-status-action="' + a + '"]').click(); }, action);
+    const confirmStatus = async () => { await b.eval(() => document.getElementById('confirmStatusButton').click()); await delay(900); };
+    await clickAction('block'); await confirmStatus();
+    check('blocking an employee in the page is stored by the server', await statusOf() === 'BLOCKED', await statusOf());
+    await clickAction('unblock'); await confirmStatus();
+    await clickAction('activate'); await confirmStatus();
+    check('unblock then activate returns the account to ACTIVE', await statusOf() === 'ACTIVE', await statusOf());
+    await clickAction('reset'); await b.eval(() => document.getElementById('confirmStatusButton').click());
+    await until(() => !!document.getElementById('tempPasswordValue'), 'reset password dialog');
+    const reset = await b.eval(() => document.getElementById('tempPasswordValue').textContent);
+    check('resetting a password shows a new one-time temporary password', reset.length === 12 && reset !== temporary, reset);
+    await b.eval(() => document.getElementById('tempPasswordDone').click());
+    check('the protected installer account has no action buttons', await b.eval(() => { const row = [...document.querySelectorAll('#usersTableBody tr')].find(r => /admin@e2e.test/.test(r.textContent)); return !!row && !row.querySelector('[data-status-action]'); }), '');
+    check('no employee list copy is kept in the browser', await b.eval(() => localStorage.getItem('safePermitAdminUsers') === null), 'browser copy exists');
+    await shot('users-server-mode');
+    const temporaryForLogin = reset;
 
-    // sign out through the real sidebar button
     await go('/admin/dashboard/');
     await b.eval(() => { const request = new CustomEvent('safepermit:signout', { cancelable: true, detail: { role: 'admin' } }); document.dispatchEvent(request); });
     await until(() => /\/auth\/login\//.test(location.pathname), 'sign-out redirect');
@@ -99,7 +129,7 @@ function run(cmd, args, options = {}) { return spawnSync(cmd, args, { cwd: repo,
     check('after sign-out the admin workspace is closed again', /^\/auth\/login\//.test(await where()), await where());
 
     // worker: first login
-    await signInThroughPage('worker@e2e.test', temporary);
+    await signInThroughPage('worker@e2e.test', temporaryForLogin);
     await until(() => /reset-password/.test(location.pathname), 'first-login page');
     check('first login is sent to the password page', /mode=first-login/.test(await where()), await where());
     await go('/worker/dashboard/');
