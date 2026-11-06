@@ -246,6 +246,8 @@
   function operationFeedback(text, error) {
     const node = document.getElementById('activationFeedback');
     if (!node) return;
+    // In server mode the change is stored by the server, not in this browser.
+    if (window.SafePermitData && window.SafePermitData.mode === 'server') text = String(text).replace(' The change is saved locally.', ' The change is saved on the server.').replace('Permit update saved locally.', 'Permit update saved.').replace('التغيير محفوظ محليًا', 'التغيير محفوظ على الخادم').replace('تم حفظ تحديث التصريح محليًا.', 'تم حفظ تحديث التصريح.');
     node.dataset.state = error ? 'error' : 'success';
     node.textContent = window.SafePermitI18n?.translateValue ? window.SafePermitI18n.translateValue(text) : text;
   }

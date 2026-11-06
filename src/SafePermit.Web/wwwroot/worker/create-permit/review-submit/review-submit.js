@@ -36,6 +36,8 @@
   const sidebarOpen = document.getElementById("sidebarOpen");
   const sidebarClose = document.getElementById("sidebarClose");
 
+  // In server mode the work type and supervisor come from the assigned task (database rows), not from the fixed demo labels.
+  const assignedTask = basic => (basic && basic.assignmentId && window.SafePermitAssignments && window.SafePermitAssignments.get(basic.assignmentId)) || null;
   const permitTypeLabels = {
     electrical: "Electrical Work",
     "hot-work": "Hot Work",
@@ -330,7 +332,7 @@
     }
 
     document.getElementById("reviewPermitType").textContent =
-      permitTypeLabels[data.permitType] || data.permitType || "—";
+      (assignedTask(data) && assignedTask(data).permitTypeName) || permitTypeLabels[data.permitType] || data.permitType || "—";
 
     document.getElementById("reviewWorkTitle").textContent =
       data.workTitle || "—";
@@ -355,7 +357,7 @@
       formatDateTime(data.endDate, data.endTime);
 
     document.getElementById("reviewSupervisor").textContent =
-      supervisorLabels[data.supervisor] || data.supervisor || "—";
+      (window.SafePermitAssignments && window.SafePermitAssignments.serverMode && assignedTask(data) && assignedTask(data).supervisorName) || supervisorLabels[data.supervisor] || data.supervisor || "—";
 
     document.getElementById("reviewWorkerCount").textContent =
       data.workerCount || "—";
@@ -781,7 +783,7 @@
     const hazards = bundle.riskAssessment && Array.isArray(bundle.riskAssessment.hazards)
       ? bundle.riskAssessment.hazards
       : [];
-    const permitType = permitTypeLabels[basic.permitType] || basic.permitType || "—";
+    const permitType = (assignedTask(basic) && assignedTask(basic).permitTypeName) || permitTypeLabels[basic.permitType] || basic.permitType || "—";
     const site = siteLabels[basic.site] || basic.site || "—";
     const area = basic.area ? basic.area.replaceAll("-", " ").replace(/\b\w/g, function (letter) { return letter.toUpperCase(); }) : "—";
 

@@ -68,6 +68,13 @@
       // different workflow and locks the form behind a "Start fresh" prompt. Keep only the draft fields and stamp this correction's context.
       const draftFields = ["permitType", "workTitle", "description", "site", "area", "startDate", "startTime", "endDate", "endTime", "supervisor", "workerCount", "assignmentId", "supervisorAccountId", "supervisorAccountCreatedAt"];
       const draft = Object.fromEntries(Object.entries(permit.basicInfo || {}).filter(([key, value]) => draftFields.includes(key) && typeof value === "string"));
+      // Server permits show names; the wizard form works with the ids and slugs of its options.
+      if (permit.basicInfo && permit.basicInfo.permitTypeId) {
+        draft.permitType = String(permit.basicInfo.permitTypeId);
+        draft.area = String(permit.basicInfo.area || '').toLowerCase().replaceAll(' ', '-');
+        if (permit.basicInfo.supervisorId) draft.supervisor = String(permit.basicInfo.supervisorId);
+        draft.workerCount = String(permit.basicInfo.workerCount || 1);
+      }
       localStorage.setItem("safePermitDraftBasicInfo", JSON.stringify({...draft, _draftMeta: {version: 1, context: "correction:" + permit.id, savedAt: new Date().toISOString()}}));
       localStorage.setItem("safePermitDraftRiskAssessment", JSON.stringify(permit.riskAssessment || { hazards: [] }));
       localStorage.setItem("safePermitDraftSafetyChecklist", JSON.stringify(permit.safetyChecklist || { answers: [], confirmed: false }));

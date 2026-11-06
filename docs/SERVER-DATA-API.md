@@ -71,13 +71,13 @@ Verified by `TasksApiTests` (integration; 42 tests in total) and `tools/e2e-task
 
 Not on the server yet and therefore empty or inactive in server mode: the permit pages themselves (the permit API exists, see slice 4e), and the notification badge counts.
 
-### Slice 4e: Permits (2026-11-06) - API and rules; the permit pages still use the browser module
+### Slice 4e: Permits (2026-11-06) - API, rules and the permit pages
 
 | Method and path | Who | Purpose |
 |---|---|---|
 | `GET /api/permits[?status=]`, `GET /api/permits/{id}` | worker (own), assigned supervisor, Safety Officer (their sites, never other people's drafts), Admin | Role-filtered list and detail: details, hazards (BASELINE copied from the task and WORKER added), checklist answers, approval steps of every cycle. Anyone else gets 404. |
 | `POST /api/permits` `{ taskId }` | worker named on a released task | Creates a DRAFT. The server issues the number (`PTW-` + next value of `permit_number_sequences`, starting at 1201), copies the task's planned hazards as baseline risk rows and links the checklist template. 409 `PERMIT_EXISTS` while the worker has a live permit for the task (rejected, cancelled and expired permits free it); 404 if the task is not released or the worker is not named; 400 `SCHEDULE_PASSED`. |
-| `PUT /api/permits/{id}/details` | the permit's worker, DRAFT or RETURNED | Work details (10+ chars), worker count 1-50, required PPE, emergency instructions, tools. |
+| `PUT /api/permits/{id}/details` | the permit's worker, DRAFT or RETURNED | Worker count 1-50; work details, required PPE, emergency instructions and tools are optional (the wizard has no such fields; the checklist covers them). |
 | `PUT /api/permits/{id}/risk` `{ hazards }` | same | Replaces the worker-added hazards (0-20) with the same scoring rules as planned hazards (ratings 1-5, residual below 10 and below the starting score). The server computes scores and levels from the default 5x5 matrix. |
 | `PUT /api/permits/{id}/checklist` `{ answers }` | same | Exactly the ten items; Yes / No / Not applicable; a mandatory item cannot be No; No needs a comment. |
 | `POST /api/permits/{id}/submit` | same | Re-validates everything (details, acceptable risk, complete checklist, task still released, work type active), starts review cycle N (snapshot of the submission and of the configuration), creates the three approval steps, status `PENDING_SUPERVISOR_REVIEW`. A resubmission after a return raises the revision and writes a `permit_revisions` row. |
@@ -88,11 +88,19 @@ Not on the server yet and therefore empty or inactive in server mode: the permit
 
 Every state change is a version-checked update in one transaction, so two simultaneous decisions leave one winner (the other gets 409 `CONCURRENT_UPDATE`); a client may also send the `version` it read. A background service (`PermitExpiryService`, every minute) turns APPROVED, ACTIVE and STOPPED permits past their scheduled end into EXPIRED with a system audit entry (no actor). Every action is audited.
 
-Server rules that are new and need confirmation from the owner (the browser module had no equivalent): details minimums (work details 10 chars, PPE and emergency instructions 3 chars), one live permit per worker per task, cancel and close restricted to the company-wide Admin.
+Server rules that are new and need confirmation from the owner (the browser module had no equivalent): one live permit per worker per task, cancel and close restricted to the company-wide Admin.
 
 Verified by `PermitsApiTests` (17 integration tests, 59 in total): the full journey, numbering, visibility, every validation code, role and order of reviews, return and resubmission with history, rejection, simultaneous decisions, schedule rules, activation, cancel, close with and without a report, and system expiry.
 
-Not done yet for permits: the permit pages in server mode (worker wizard, review pages, active permits) still read the browser module; stop-work, resume, LOTO and safety blockers (4f) and completion reports and notifications (4g) are not on the server, so close uses the explicit exception until 4g.
+Permit pages in server mode: `shared/js/data-adapter.js` binds the same repository the pages already use (`SafePermitData.repository`, `readKnownPermits`, `getPermit`, `applyDecision`, `savePermit`, `createPermit`, `resubmitPermit`) to this API and translates between the page shape (`basicInfo`, `riskAssessment`, `safetyChecklist`, `supervisorDecision`, status labels such as "Pending Supervisor Review") and the server record. The first copy of the permit list is fetched once, synchronously, when the page starts (pages read it while they are being built); every change is an API call followed by a refresh. The permit keys in `localStorage` (`safePermitSubmittedPermits` and friends) answer from the server's copy and ignore writes, so no page can keep a permit the server does not have. The wizard keeps its working draft in the browser (account-scoped, never a permit); only the final submit reaches the server: the page creates (or reuses) the draft permit for the task, writes details, worker-added hazards and checklist, then submits. Permit numbers shown to people are the server's `PTW-` numbers. Admin Activate / Close / Cancel on `admin/active-permits` call `activate`, `close` and `cancel`.
+
+Verified by `tools/e2e-permits.cjs` (20 real-browser checks: wizard from a released task, submit, another worker cannot see it, supervisor returns, worker corrects and resubmits (cycle 2, revision 1, history kept), the three approvals through the real review pages, activation checks, activate, close) plus the 59 integration tests, the 13 task checks and the 537 legacy browser tests (local mode unchanged).
+
+Known limits until the next slices:
+- **LOTO / isolation and other safety blockers are still browser-local.** The integrated safety review (`safety-workflow.js`) requires a verified isolation record when the checklist answers LOTO "Yes". Those records are not on the server yet (slice 4f), so in server mode a permit with LOTO "Yes" cannot pass the Safety and Admin review pages or activation. Answering LOTO "Not applicable" works end to end. Moving isolations, gates, passports, SIMOPS, stop-work and resume to the server (4f) removes this limit.
+- Stop-work, resume and completion reports (4f, 4g) are not on the server; `savePermit` refuses any status change other than activate, close and cancel, and closing a task permit needs the explicit no-report exception until reports are on the server.
+- Some pages still contain bundled sample rows in their HTML (for example PTW-1045 on the admin pending list); they are removed in phase 5.
+- Browsers cache the `.js` files: after an upgrade, hard-refresh once (the page URLs carry a version query).
 
 ## Not done yet (in the order they depend on each other)
 

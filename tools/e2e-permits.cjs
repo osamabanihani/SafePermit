@@ -1,0 +1,226 @@
+/* End-to-end check of the permit workflow in a real browser: the worker prepares a permit from a released task through the four wizard pages,
+   the supervisor returns it, the worker corrects and resubmits, then supervisor, safety officer and admin approve and the admin activates and closes it.
+   Real Kestrel host, real SQL Server, real installer command, THROWAWAY database (SafePermit_E2E_xxxxxxxx, dropped at the end). Never touches
+   SafePermit_Dev. All accounts are synthetic. Usage: node tools/e2e-permits.cjs */
+const path = require('path'), fs = require('fs'), crypto = require('crypto');
+const { spawn, spawnSync } = require('child_process');
+const repo = path.resolve(__dirname, '..');
+const { launch } = require(path.join(repo, 'tests/helpers/browser.cjs'));
+const database = 'SafePermit_E2E_' + crypto.randomBytes(4).toString('hex');
+const connection = `Server=${process.env.SAFEPERMIT_TEST_SERVER || 'localhost'};Database=${database};Integrated Security=True;TrustServerCertificate=True`;
+const port = 5294, origin = `http://127.0.0.1:${port}`;
+const outDir = path.join(repo, 'docs/qa/server-mode'); fs.mkdirSync(outDir, { recursive: true });
+const results = []; const check = (name, ok, detail) => { results.push({ name, ok: !!ok }); console.log((ok ? 'PASS ' : 'FAIL ') + name + (ok ? '' : '  -> ' + detail)); };
+const delay = ms => new Promise(r => setTimeout(r, ms));
+let host;
+const run = (cmd, args, options = {}) => spawnSync(cmd, args, { cwd: repo, encoding: 'utf8', shell: process.platform === 'win32', ...options });
+
+// A small API client with its own cookie jar, used only for setup (the browser does the real work).
+function session() {
+  const jar = new Map();
+  const keep = response => { for (const c of response.headers.getSetCookie()) { const [pair] = c.split(';'); const [k, ...v] = pair.split('='); if (/expires=Thu, 01 Jan 1970/i.test(c)) jar.delete(k); else jar.set(k, v.join('=')); } };
+  const cookie = () => [...jar].map(([k, v]) => k + '=' + v).join('; ');
+  async function call(method, url, body) {
+    const csrfResponse = await fetch(origin + '/api/auth/csrf', { headers: { cookie: cookie() } }); keep(csrfResponse);
+    const token = (await csrfResponse.json()).token;
+    const response = await fetch(origin + url, { method, headers: { cookie: cookie(), 'Content-Type': 'application/json', 'X-CSRF-TOKEN': token }, body: body === undefined ? undefined : JSON.stringify(body) });
+    keep(response);
+    let data = null; try { data = await response.json(); } catch (_) { /* no body */ }
+    if (!response.ok) throw Error(method + ' ' + url + ' -> ' + response.status + ' ' + JSON.stringify(data));
+    return data;
+  }
+  return { call, get: async url => { const r = await fetch(origin + url, { headers: { cookie: cookie() } }); return r.json(); } };
+}
+
+(async () => {
+  let b;
+  try {
+    let r = run('dotnet', ['build', 'src/SafePermit.Web', '-nologo', '-v', 'q']); if (r.status) throw Error('build failed\n' + r.stdout);
+    r = run('dotnet', ['tool', 'run', 'dotnet-ef', 'database', 'update', '--project', 'src/SafePermit.Data', '--no-build'], { env: { ...process.env, SAFEPERMIT_CONNECTION: connection } }); if (r.status) throw Error('migrate failed\n' + r.stdout + r.stderr);
+    const env = { ...process.env, ConnectionStrings__SafePermit: connection, Auth__Mode: 'server', ASPNETCORE_ENVIRONMENT: 'Development', ASPNETCORE_URLS: origin, Auth__LoginRateLimitPerMinute: '1000', SAFEPERMIT_FIRST_ADMIN_PASSWORD: 'E2e-Admin-Pass-1' };
+    r = run('dotnet', ['run', '--no-build', '--no-launch-profile', '--project', 'src/SafePermit.Web', '--', '--create-first-admin'], { env, input: 'admin@e2e.test\nE2E Admin\n' });
+    check('installer creates the first admin', r.status === 0, r.stdout + r.stderr);
+    host = spawn('dotnet', ['run', '--no-build', '--no-launch-profile', '--project', 'src/SafePermit.Web'], { cwd: repo, env, shell: process.platform === 'win32', stdio: 'ignore' });
+    for (let i = 0; i < 60; i++) { try { if ((await fetch(origin + '/healthz')).ok) break; } catch (_) {} await delay(500); }
+
+    // ---- setup through the API: company data, four employees and a released task (it started an hour ago, so an approved permit can be activated)
+    const admin = session();
+    await admin.call('POST', '/api/auth/login', { email: 'admin@e2e.test', password: 'E2e-Admin-Pass-1' });
+    const site = await admin.call('POST', '/api/sites', { name: 'Plant E2E', code: 'PLANT' });
+    const area = await admin.call('POST', `/api/sites/${site.id}/areas`, { name: 'Pump House', code: 'PUMP' });
+    await admin.call('POST', '/api/permit-types', { name: 'Hot Work', code: 'HOT', controlLevel: 'HIGH', validityHours: 8, description: 'Welding, cutting and grinding work.' });
+    const type = (await admin.get('/api/permit-types')).find(t => t.code === 'HOT');
+    const people = {}, own = {};
+    for (const [key, name, role] of [['supervisor', 'Sam Supervisor', 'SITE_SUPERVISOR'], ['safety', 'Sara Safety', 'SAFETY_MANAGER'], ['worker', 'Wael Worker', 'WORKER'], ['other', 'Omar Other', 'WORKER']]) {
+      const created = await admin.call('POST', '/api/admin/users', { fullName: name, email: key + '@e2e.test', role, employeeNumber: key.toUpperCase(), phone: '0790001111', jobTitle: 'Operations' });
+      const s = session();
+      await s.call('POST', '/api/auth/login', { email: key + '@e2e.test', password: created.temporaryPassword });
+      const password = 'Chosen-Pass-' + key.length + '9';
+      await s.call('POST', '/api/auth/set-initial-password', { newPassword: password });
+      people[key] = { id: created.user.id, email: key + '@e2e.test', password }; own[key] = s;
+    }
+    const task = await own.supervisor.call('POST', '/api/tasks', {
+      title: 'Weld pump bracket', description: 'Weld the cracked pump bracket in the pump house.', permitTypeId: type.id, siteId: site.id, areaId: area.id,
+      plannedStartAt: new Date(Date.now() - 3600000).toISOString(), plannedEndAt: new Date(Date.now() + 5 * 3600000).toISOString(), workerIds: [people.worker.id],
+      hazards: [{ hazard: 'Sparks and fire', controls: 'Fire watch, blankets and an extinguisher at the bracket', initialLikelihood: 4, initialSeverity: 4, residualLikelihood: 2, residualSeverity: 2 }],
+    });
+    await own.safety.call('POST', `/api/tasks/${task.id}/recommendation`, { hazards: task.hazards.map(h => ({ hazard: h.hazard, controls: h.controls, initialLikelihood: h.initialLikelihood, initialSeverity: h.initialSeverity, residualLikelihood: h.residualLikelihood, residualSeverity: h.residualSeverity })) });
+    await own.supervisor.call('POST', `/api/tasks/${task.id}/release`);
+    check('setup: company data, four employees and a released task created through the API', true);
+
+    b = await launch(repo);
+    await b.command('Emulation.setDeviceMetricsOverride', { width: 1280, height: 1000, deviceScaleFactor: 1, mobile: false });
+    const go = async url => { await b.command('Page.navigate', { url: origin + url }); await delay(1500); };
+    const shot = async name => { const s = await b.command('Page.captureScreenshot', { format: 'png' }); fs.writeFileSync(path.join(outDir, name + '.png'), Buffer.from(s.data, 'base64')); };
+    async function until(fn, label, arg) { for (let i = 0; i < 60; i++) { if (await b.eval(fn, arg)) return true; await delay(250); } throw Error('timeout: ' + label); }
+    async function signIn(email, password) {
+      await go('/auth/login/');
+      await b.eval(({ email, password }) => { const e = document.getElementById('email'), p = document.getElementById('password'); e.value = email; p.value = password; e.dispatchEvent(new Event('input', { bubbles: true })); p.dispatchEvent(new Event('input', { bubbles: true })); document.getElementById('loginForm').requestSubmit(); }, { email, password });
+      await until(() => /dashboard/.test(location.pathname), 'dashboard after sign-in');
+    }
+    async function signOut() { await b.eval(() => document.dispatchEvent(new CustomEvent('safepermit:signout', { cancelable: true, detail: {} }))); await until(() => /\/auth\/login\//.test(location.pathname), 'sign-out'); }
+    const permits = async () => b.eval(async () => await (await fetch('/api/permits')).json());
+    const statusIs = status => until(async s => (await (await fetch('/api/permits')).json())[0]?.status === s, 'status ' + status, status);
+    const decide = async (radioName, commentId, wantConfirm) => {
+      await until(radio => !!document.querySelector('input[name=' + radio + ']'), 'decision form', radioName);
+      await b.eval(({ radioName, commentId, wantConfirm }) => {
+        [...document.querySelectorAll('input[name=' + radioName + ']')].find(r => /approve/i.test(r.value)).click();
+        const c = document.getElementById(commentId); c.value = 'Reviewed and acceptable for this work.'; c.dispatchEvent(new Event('input', { bubbles: true }));
+        if (wantConfirm) { const k = document.getElementById(wantConfirm); if (!k.checked) k.click(); }
+        document.getElementById('submitDecisionButton').click();
+      }, { radioName, commentId, wantConfirm });
+    };
+    const continueChecklist = () => b.eval(() => {
+      for (const n of new Set([...document.querySelectorAll('input[type=radio]')].map(r => r.name))) { const radios = [...document.querySelectorAll('input[type=radio][name=' + n + ']')]; if (!radios.some(x => x.checked)) radios.find(x => x.value === (n === 'loto' ? 'na' : 'yes')).click(); }
+      const c = document.getElementById('workerConfirmation'); if (!c.checked) c.click();
+      [...document.querySelectorAll('button')].find(x => /Continue to Review/.test(x.textContent)).click();
+    });
+
+    // ---- the worker prepares a permit through the four wizard pages (LOTO is "not applicable": isolation records are not on the server yet)
+    await signIn('worker@e2e.test', people.worker.password);
+    await go('/worker/tasks/');
+    await until(() => !!document.querySelector('#taskList a[href*="create-permit"]'), 'prepare link');
+    await b.eval(() => document.querySelector('#taskList a[href*="create-permit"]').click());
+    await until(() => /basic-info/.test(location.pathname) && document.getElementById('workTitle').value === 'Weld pump bracket', 'basic info prefilled from the task');
+    check('the wizard prefills work type, site, area and schedule from the released task (read from the server)', await b.eval(() => document.getElementById('site').value === 'Plant E2E' && /Hot Work/.test(document.getElementById('permitType').selectedOptions[0].textContent)), '');
+    await b.eval(() => document.querySelector('form').requestSubmit());
+    await until(() => /risk-assessment/.test(location.pathname) && document.querySelectorAll('.hazard-card').length >= 1, 'risk page with the planned hazard');
+    check('the supervisor planned hazard appears locked as the baseline', await b.eval(() => document.querySelector('.hazard-card').dataset.baseline === 'true'), '');
+    await b.eval(() => [...document.querySelectorAll('button')].find(x => /Continue to Safety/.test(x.textContent)).click());
+    await until(() => /safety-checklist/.test(location.pathname) && document.querySelectorAll('input[type=radio]').length === 30, 'checklist page');
+    await continueChecklist();
+    await until(() => /review-submit/.test(location.pathname) && !!document.getElementById('submitPermitButton'), 'review page');
+    await delay(1500);
+    check('the review page shows the work type and supervisor by name, not by id', await b.eval(() => /Hot Work/.test(document.body.innerText) && /Sam Supervisor/.test(document.body.innerText)), '');
+    await shot('permits-wizard-review-server-mode');
+    await b.eval(() => { const c = document.getElementById('submitConfirmation'); if (!c.checked) c.click(); document.getElementById('submitPermitButton').click(); });
+    await statusIs('PENDING_SUPERVISOR_REVIEW');
+    let list = await permits();
+    check('submitting stores the permit on the server with a server-issued number, awaiting the supervisor', list.length === 1 && /^PTW-12\d\d$/.test(list[0].permitNumber) && list[0].status === 'PENDING_SUPERVISOR_REVIEW' && list[0].hazards.length === 1 && list[0].checklist.every(c => c.answer), JSON.stringify(list[0]).slice(0, 300));
+    check('no permit copy is kept in the browser storage', await b.eval(() => Object.keys(localStorage).every(k => !/^safePermit(SubmittedPermits?|Permits)$/.test(k))), '');
+    const number = list[0].permitNumber;
+    await go('/worker/permits/');
+    await until(n => document.body.innerText.includes(n), 'permit in the worker list', number);
+    check('the worker list shows the server permit', true);
+    await signOut();
+
+    // ---- another worker cannot see it
+    await signIn('other@e2e.test', people.other.password);
+    await go('/worker/permits/');
+    await delay(1000);
+    check('a worker who does not own the permit does not see it', await b.eval(n => !document.body.innerText.includes(n), number), '');
+    await signOut();
+
+    // ---- the supervisor returns it with a reason; the worker corrects and resubmits
+    await signIn('supervisor@e2e.test', people.supervisor.password);
+    await go('/supervisor/review-queue/');
+    await until(n => document.body.innerText.includes(n), 'permit in the supervisor queue', number);
+    await go('/supervisor/review-permit/?id=' + number);
+    await until(() => !!document.querySelector('input[name=decision]'), 'review form');
+    await b.eval(() => {
+      [...document.querySelectorAll('input[name=decision]')].find(r => /return/i.test(r.value)).click();
+      const c = document.getElementById('reviewComment'); c.value = 'Add the hot work fire watch details.'; c.dispatchEvent(new Event('input', { bubbles: true }));
+      document.getElementById('submitDecisionButton').click();
+    });
+    await statusIs('RETURNED_FOR_CORRECTION');
+    check('the supervisor returns the permit with a reason and the server stores it', true);
+    await signOut();
+    await signIn('worker@e2e.test', people.worker.password);
+    await go('/worker/permit-details/?id=' + number);
+    await until(() => /Returned for Correction/.test(document.body.innerText), 'returned status shown to the worker');
+    check('the worker sees the permit returned for correction with the reason', await b.eval(() => /fire watch details/.test(document.body.innerText)), '');
+    check('the page offers the correction flow', await b.eval(() => !!document.getElementById('correctionAction') && !document.getElementById('correctionAction').hidden), '');
+    await b.eval(() => document.getElementById('correctionAction').click());
+    await until(() => /basic-info/.test(location.pathname), 'correction opens basic info');
+    await delay(1200);
+    // the page asks the worker to confirm the recovered working copy of the correction before editing
+    await b.eval(() => { const panel = document.getElementById('draftRecovery'); if (panel && !panel.hidden) document.getElementById('recoverDraft').click(); });
+    await delay(500);
+    await b.eval(() => document.querySelector('form').requestSubmit());
+    await until(() => /risk-assessment/.test(location.pathname), 'risk page (correction)'); await delay(800);
+    await b.eval(() => [...document.querySelectorAll('button')].find(x => /Continue to Safety/.test(x.textContent)).click());
+    await until(() => /safety-checklist/.test(location.pathname), 'checklist page (correction)'); await delay(800);
+    await continueChecklist();
+    await until(() => /review-submit/.test(location.pathname) && !!document.getElementById('submitPermitButton'), 'review page (correction)');
+    await b.eval(() => { const c = document.getElementById('submitConfirmation'); if (!c.checked) c.click(); document.getElementById('submitPermitButton').click(); });
+    await statusIs('PENDING_SUPERVISOR_REVIEW');
+    list = await permits();
+    check('the resubmission starts review cycle 2, revision 1, and keeps the first decision as history', list[0].reviewCycle === 2 && list[0].revision === 1 && list[0].approvals.length === 6 && list[0].approvals.some(a => a.cycle === 1 && a.decision === 'RETURNED'), JSON.stringify(list[0].approvals));
+    await signOut();
+
+    // ---- the three reviews, in order, through the real review pages
+    await signIn('supervisor@e2e.test', people.supervisor.password);
+    await go('/supervisor/review-permit/?id=' + number);
+    await decide('decision', 'reviewComment');
+    await statusIs('PENDING_SAFETY_REVIEW');
+    check('the supervisor approves and the permit moves to Safety Review', true);
+    await signOut();
+    await signIn('safety@e2e.test', people.safety.password);
+    await go('/safety/review-permit/?id=' + number);
+    await decide('safetyDecision', 'safetyComment', 'safetyConfirmation');
+    await statusIs('PENDING_ADMIN_APPROVAL');
+    check('the safety officer approves and the permit moves to Admin Approval', true);
+    await signOut();
+    await signIn('admin@e2e.test', 'E2e-Admin-Pass-1');
+    await go('/admin/review-permit/?id=' + number);
+    await decide('adminDecision', 'adminComment', 'adminConfirmation');
+    await statusIs('APPROVED');
+    check('the admin approves; the permit is Approved but not active', true);
+
+    // ---- activation and closing on the active-permits page
+    await go('/admin/active-permits/');
+    await until(n => [...document.querySelectorAll('.active-card')].some(c => c.innerText.includes(n) && c.querySelector('[data-action=activate]') && !/Pending activation checks/.test(c.innerText)), 'approved permit card with activation checks', number);
+    await shot('permits-active-card-server-mode');
+    check('every activation check passes from the server records', await b.eval(n => { const card = [...document.querySelectorAll('.active-card')].find(c => c.innerText.includes(n)); return card.querySelectorAll('[data-check=blocked]').length === 0 && card.querySelectorAll('[data-check=passed]').length >= 9; }, number), '');
+    await b.eval(n => [...document.querySelectorAll('.active-card')].find(c => c.innerText.includes(n)).querySelector('[data-action=activate]').click(), number);
+    await statusIs('ACTIVE');
+    check('the admin activates the permit and the server records it as Active', true);
+    await delay(800);
+    await b.eval(n => { const card = [...document.querySelectorAll('.active-card')].find(c => c.innerText.includes(n)); card.querySelector('[data-action=close]').click(); }, number);
+    await delay(400);
+    await b.eval(n => {
+      const card = [...document.querySelectorAll('.active-card')].find(c => c.innerText.includes(n));
+      const t = card.querySelector('textarea'); t.value = 'Bracket welded, area cleaned and handed back.'; t.dispatchEvent(new Event('input', { bubbles: true }));
+      const x = card.querySelector('input[name=withoutReport]'); if (x && !x.checked) x.click();
+      card.querySelector('[data-action=confirm-close]').click();
+    }, number);
+    await statusIs('CLOSED');
+    list = await permits();
+    check('the admin closes the permit with a note (explicit no-report exception until reports are on the server)', list[0].status === 'CLOSED' && list[0].closedWithoutReport === true && /Bracket welded/.test(list[0].closureNotes), JSON.stringify(list[0]).slice(0, 200));
+    check('no page errors', b.errors.length === 0, JSON.stringify(b.errors.slice(0, 3)));
+  } catch (error) {
+    check('script completed', false, error.stack || String(error));
+    try { if (b) console.log('PAGE: ' + JSON.stringify(await b.eval(() => location.href + ' :: ' + [...document.querySelectorAll('.wizard-message,[role=alert],[aria-invalid=true],#draftState,#draftRecovery')].map(e => (e.id || e.className) + ':' + (e.innerText || e.value)).join(' | ') + ' FORM ' + JSON.stringify(Object.fromEntries([...(document.querySelector('form') || {elements: []}).elements].filter(e => e.name).map(e => [e.name, e.value])))))); } catch (_) {}
+  } finally {
+    if (b) await b.close();
+    if (host) spawnSync('taskkill', ['/F', '/T', '/PID', String(host.pid)], { shell: true });
+    await delay(800);
+    if (database.startsWith('SafePermit_E2E_')) {
+      const r = run('dotnet', ['tool', 'run', 'dotnet-ef', 'database', 'drop', '--force', '--project', 'src/SafePermit.Data', '--no-build'], { env: { ...process.env, SAFEPERMIT_CONNECTION: connection } });
+      console.log('dropped ' + database + ': ' + (r.status === 0));
+    }
+    const failed = results.filter(x => !x.ok).length;
+    console.log(`${results.length - failed}/${results.length} checks passed`);
+    process.exit(failed ? 1 : 0);
+  }
+})();

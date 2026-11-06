@@ -50,12 +50,85 @@
       }catch(error){cache.tasks=[];cache.queue=[];throw error;}
     }
     const fire=()=>root.dispatchEvent(new CustomEvent('safepermit:assignments-updated'));
-    const ready=load().catch(()=>{});
+    // The first copy is fetched synchronously (same origin, once per page): the permit wizard reads the task while the page is still being built.
+    (function firstLoad(){
+      const who=role();if(!who)return;
+      const read=path=>{try{const request=new XMLHttpRequest();request.open('GET',apiBase+path,false);request.setRequestHeader('Accept','application/json');request.withCredentials=true;request.send();return request.status===200?JSON.parse(request.responseText):null;}catch(_){return null;}};
+      if(who==='safety'){const rows=read('tasks?queue=safety');if(rows)cache.queue=rows.map(legacy);}
+      else if(who==='worker'||who==='supervisor'){const rows=read('tasks');if(rows)cache.tasks=rows.map(legacy);}
+      if(who==='supervisor'){const sites=read('sites'),types=read('permit-types');if(sites)cache.sites=sites.map(s=>({id:s.id,name:s.name,areas:s.areas.map(a=>({id:a.id,name:a.name}))}));if(types)cache.types=types;}
+    })();
+    const ready=Promise.resolve();
     async function mutate(request){const result=await request();await load();fire();return result;}
     const hazardsOf=list=>(list||[]).map(h=>({hazard:h.hazard,controls:h.controls,initialLikelihood:Number(h.initialLikelihood),initialSeverity:Number(h.initialSeverity),residualLikelihood:Number(h.residualLikelihood),residualSeverity:Number(h.residualSeverity)}));
     const scopeBody=input=>({title:input.title,description:input.description,permitTypeId:input.permitType,siteId:input.siteId,areaId:input.areaId,plannedStartAt:toIso(input.startDate,input.startTime),plannedEndAt:toIso(input.endDate,input.endTime)});
     const EDITABLE_PERMIT=['DRAFT','RETURNED_FOR_CORRECTION','REJECTED','CANCELLED','EXPIRED'];
     const permitFor=(task,worker)=>{const mine=(task.permits||[]).filter(p=>p.workerId===String((worker||{}).id));const p=mine.find(x=>!['REJECTED','CANCELLED','EXPIRED'].includes(x.status))||mine[0];return p?{id:p.permitId,permitNumber:p.permitNumber,status:p.status}:null;};
+    const activePermitOf=(task,worker)=>{const p=permitFor(task,worker);return p&&!['REJECTED','CANCELLED','EXPIRED'].includes(p.status)?p:null;};
+    // ---- The wizard keeps its working copy in this browser (account-scoped drafts, never a permit); only the final submit reaches the server.
+    const fingerprint=basic=>JSON.stringify(Object.fromEntries(Object.keys(basic||{}).filter(key=>!['_draftMeta','workerName'].includes(key)).sort().map(key=>[key,basic[key]])));
+    const storageOf=()=>root.SafePermitAccountData?.storage||root.localStorage;
+    const evidenceContext=()=>{const basic=JSON.parse(storageOf().getItem('safePermitDraftBasicInfo')||'null');return basic?.assignmentId?{assignmentId:basic.assignmentId,basicFingerprint:fingerprint(basic)}:{};};
+    const evidenceIsCurrent=evidence=>{const current=evidenceContext();return !current.assignmentId||(evidence?.assignmentId===current.assignmentId&&evidence.basicFingerprint===current.basicFingerprint);};
+    const taskById=id=>cache.tasks.concat(cache.queue).find(t=>t.id===text(id))||null;
+    const evidenceMatches=(basic,risk,checklist)=>!basic?.assignmentId||([risk,checklist].every(e=>e?.assignmentId===basic.assignmentId&&e.basicFingerprint===fingerprint(basic))&&!baselineMissing(taskById(basic.assignmentId),risk?.hazards).length);
+    const draftKeys=['safePermitDraftBasicInfo','safePermitDraftBasicInfo:recovery:v1','safePermitDraftRiskAssessment','safePermitDraftSafetyChecklist','safePermitCorrectionContext','safePermitCompleteDraft','safePermitWorkerAiSafetyReview','safePermitSubmittedDraftReceipt','safePermitAiPendingSuggestion'];
+    const shelfKey='safePermitDraftTaskShelf:v1';
+    const shelf=storage=>{const value=JSON.parse(storage.getItem(shelfKey)||'{}');if(!value||typeof value!=='object'||Array.isArray(value))throw Error('Saved task drafts cannot be read. Existing data was preserved.');return value;};
+    function preserveDraft(){
+      const storage=root.SafePermitAccountData.storage,values=Object.fromEntries(draftKeys.map(key=>[key,storage.getItem(key)]));
+      const basic=JSON.parse(values.safePermitDraftBasicInfo||'null');if(!basic&&!values['safePermitDraftBasicInfo:recovery:v1'])return;
+      const correction=JSON.parse(values.safePermitCorrectionContext||'null'),recovered=JSON.parse(values['safePermitDraftBasicInfo:recovery:v1']||'null');
+      const id=correction?.id?'correction:'+correction.id:basic?.assignmentId||recovered?.data?.assignmentId||'legacy';
+      const saved=shelf(storage);saved[id]={savedAt:new Date().toISOString(),values};storage.setItem(shelfKey,JSON.stringify(saved));
+    }
+    function correctionDraft(permit){
+      const value=shelf(root.SafePermitAccountData.storage)['correction:'+permit.id];if(!value?.values)return null;
+      const previous=JSON.parse(value.values.safePermitCorrectionContext||'null')?.originalPermit;
+      return previous?.id===permit.id&&previous?.revision===permit.revision?value.values:null;
+    }
+    function switchDraft(taskId){
+      const task=taskById(taskId);if(!task||!task.workers.some(w=>w.id===String(account()?.id)))throw Error('Task is not assigned to this account.');
+      const storage=root.SafePermitAccountData.storage,before=Object.fromEntries(draftKeys.map(key=>[key,storage.getItem(key)]));
+      const correction=JSON.parse(before.safePermitCorrectionContext||'null'),current=JSON.parse(before.safePermitDraftBasicInfo||'null'),recovered=JSON.parse(before['safePermitDraftBasicInfo:recovery:v1']||'null');
+      const currentId=current?.assignmentId||recovered?.data?.assignmentId;
+      if(currentId===taskId&&!correction)return;
+      if((current||recovered)&&!currentId&&!correction)throw Error('Review the existing draft before switching tasks.');
+      const saved=shelf(storage),target=saved[taskId];
+      if(currentId||correction?.id)saved[correction?.id?'correction:'+correction.id:currentId]={savedAt:new Date().toISOString(),values:before};
+      const next=target?.values||Object.fromEntries(draftKeys.map(key=>[key,null]));
+      storage.setItem(shelfKey,JSON.stringify(saved));
+      draftKeys.forEach(key=>next[key]==null?storage.removeItem(key):storage.setItem(key,next[key]));
+    }
+    function drafts(){
+      const storage=root.SafePermitAccountData.storage,current=root.SafePermitAccountData.readDraft(),saved=shelf(storage),rows=[];
+      if(current)rows.push(current);
+      Object.entries(saved).forEach(([id,entry])=>{
+        const task=taskById(id);if(current?.assignmentId===id||!task||activePermitOf(task,account()))return;
+        const basic=JSON.parse(entry.values?.safePermitDraftBasicInfo||'null')||JSON.parse(entry.values?.['safePermitDraftBasicInfo:recovery:v1']||'null')?.data;
+        if(basic?.assignmentId===id)rows.push(basic);
+      });return rows;
+    }
+    function wizardReadiness(){
+      const storage=storageOf(),basic=JSON.parse(storage.getItem('safePermitDraftBasicInfo')||'null'),risk=JSON.parse(storage.getItem('safePermitDraftRiskAssessment')||'null'),checklist=JSON.parse(storage.getItem('safePermitDraftSafetyChecklist')||'null');
+      const basicReady=!!basic&&!Object.keys(root.SafePermitData.validateBasicInfo(basic)).length;
+      const task=basicReady&&basic.assignmentId?taskById(basic.assignmentId):null;
+      return [basicReady,basicReady&&evidenceIsCurrent(risk)&&root.SafePermitData.hasAcceptableRisk({riskAssessment:risk})&&!baselineMissing(task,risk?.hazards).length,
+        basicReady&&evidenceIsCurrent(checklist)&&root.SafePermitData.hasCompleteChecklist({id:'draft',safetyChecklist:{...checklist,permitId:'draft'}})];
+    }
+    function paintWizardProgress(){
+      const match=root.location.pathname.match(/worker\/create-permit\/(risk-assessment|safety-checklist|review-submit)\//);if(!match)return;
+      let ready;try{ready=wizardReadiness();}catch(_){ready=[false,false,false];}
+      const prefix={'risk-assessment':'risk','safety-checklist':'checklist','review-submit':'review'}[match[1]],limit={'risk-assessment':1,'safety-checklist':2,'review-submit':3}[match[1]];
+      root.document.querySelectorAll('.'+prefix+'-step').forEach((el,index)=>{
+        if(index>=limit)return;el.classList.toggle('is-complete',ready[index]);
+        const label=el.querySelector('small'),number=el.querySelector('span');
+        if(label){label.removeAttribute('data-i18n-text');label.textContent=root.document.documentElement.lang==='ar'?(ready[index]?'محفوظة ومكتملة':'تحتاج مراجعة'):(ready[index]?'Saved and complete':'Needs review');}
+        if(number)number.textContent=ready[index]?'✓':String(index+1);
+      });
+    }
+    root.document.addEventListener('DOMContentLoaded',paintWizardProgress);
+    root.document.addEventListener('safepermit:languagechange',paintWizardProgress);
     root.SafePermitAssignments=Object.freeze({serverMode:true,ready,refresh:()=>load().then(fire),
       locations:()=>cache.sites,read:()=>cache.tasks,list:()=>cache.tasks,get:id=>cache.tasks.concat(cache.queue).find(t=>t.id===text(id))||null,
       safetyQueue:()=>cache.queue,stageOf:t=>t.stage||'released',baselineMissing,cleanHazards,
@@ -70,9 +143,9 @@
       // The permit workflow is not on the server yet (slice 4e): these report no permit, no drafts and no evidence.
       scopeLock:task=>(task.permits||[]).some(p=>!EDITABLE_PERMIT.includes(p.status))?'The scope cannot be changed: a permit under review or approved exists for this task. Return it for correction or reject it first.':'',
       workerPermit:permitFor,activePermit:(task,worker)=>{const p=permitFor(task,worker);return p&&!['REJECTED','CANCELLED','EXPIRED'].includes(p.status)?p:null;},rejectedPermit:()=>null,
-      drafts:()=>[],switchDraft:()=>{},preserveDraft:()=>{},correctionDraft:()=>null,wizardReadiness:()=>[false,false,false],
-      isWorker:(task,user)=>!!user&&task.workers.some(w=>w.id===String(user.id)),isSupervisor:(task,user)=>!!user&&task.supervisorId===String(user.id),canReview:()=>false,
-      areaName:basic=>text(basic&&basic.area),supervisorName:()=>'',validateBasic:()=>{},fingerprint:()=>'',evidenceContext:()=>({}),evidenceMatches:()=>true,evidenceIsCurrent:()=>true});
+      drafts,switchDraft,preserveDraft,correctionDraft,wizardReadiness,
+      isWorker:(task,user)=>!!user&&task.workers.some(w=>w.id===String(user.id)),isSupervisor:(task,user)=>!!user&&task.supervisorId===String(user.id),canReview:(permit,user)=>{const u=user||account();return !!u&&String((permit&&permit.basicInfo&&permit.basicInfo.supervisorAccountId)||'')===String(u.id);},
+      areaName:basic=>text(basic&&basic.area),supervisorName:()=>'',validateBasic:()=>{},fingerprint,evidenceContext,evidenceMatches,evidenceIsCurrent});
   }
   function locations(){
     const raw=root.localStorage.getItem('safePermitAdminSitesAreas');if(raw===null)return [];

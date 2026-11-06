@@ -461,6 +461,7 @@
       const task=assignedTask;
       if(!storedBasic){try{window.SafePermitAssignments.switchDraft(task.id);const restored=storage.getItem('safePermitDraftBasicInfo');if(restored){location.reload();return;}}catch(error){formMessage.textContent=error.message;return;}}
       // Keep the original four-step form; assignment fields identify the approved work scope.
+      if(task.permitTypeName)permitType.replaceChildren(new Option(task.permitTypeName,task.permitType));
       site.replaceChildren(new Option(task.site,task.site));areasBySite[task.site]=[task.area];updateAreaOptions();
       supervisor.replaceChildren(new Option(task.supervisorName,task.supervisorId));
       const fixed={permitType:task.permitType,workTitle:task.title,site:task.site,area:task.area.toLowerCase().replaceAll(' ','-'),startDate:task.startDate,startTime:task.startTime,endDate:task.endDate,endTime:task.endTime,supervisor:task.supervisorId,workerCount:'1'};

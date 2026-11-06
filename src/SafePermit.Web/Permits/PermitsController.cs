@@ -118,10 +118,9 @@ public sealed class PermitsController(SafePermitDbContext db, AccessContext acce
         var (permit, error) = await EditableAsync(id, request.Version, cancel);
         if (error is not null) return error;
         if (request.PlannedWorkerCount is < 1 or > 50) return Bad("WORKER_COUNT", "The number of workers must be between 1 and 50.");
-        var ppe = (request.RequiredPpe ?? "").Trim(); var emergency = (request.EmergencyInstructions ?? "").Trim(); var work = (request.WorkDetails ?? "").Trim();
-        if (ppe.Length < 3) return Bad("PPE_REQUIRED", "List the required PPE.");
-        if (emergency.Length < 3) return Bad("EMERGENCY_REQUIRED", "Write the emergency instructions.");
-        if (work.Length < 10) return Bad("WORK_DETAILS_REQUIRED", "Describe the work (10 characters or more).");
+        // The wizard of the browser module has no PPE, emergency or work-detail fields (the checklist covers them), so they are optional here.
+        var ppe = (request.RequiredPpe ?? "").Trim(); var emergency = string.IsNullOrWhiteSpace(request.EmergencyInstructions) ? null : request.EmergencyInstructions.Trim();
+        var work = string.IsNullOrWhiteSpace(request.WorkDetails) ? null : request.WorkDetails.Trim();
         var tools = string.IsNullOrWhiteSpace(request.ToolsAndEquipment) ? null : request.ToolsAndEquipment.Trim();
         var expected = permit!.Version; var now = DateTime.UtcNow;
         var rows = await db.Permits.Where(p => p.Id == permit.Id && p.Version == expected).ExecuteUpdateAsync(s => s
@@ -378,8 +377,6 @@ public sealed class PermitsController(SafePermitDbContext db, AccessContext acce
     private async Task<IActionResult?> ReadinessAsync(Permit permit, CancellationToken cancel)
     {
         if (permit.PlannedWorkerCount is < 1 or > 50) return Bad("WORKER_COUNT", "The number of workers must be between 1 and 50.");
-        if (permit.RequiredPpe.Trim().Length < 3 || (permit.EmergencyInstructions ?? "").Trim().Length < 3 || (permit.WorkConditions ?? "").Trim().Length < 10)
-            return Bad("DETAILS_INCOMPLETE", "Complete the work details, required PPE and emergency instructions.");
         if (!await service.RiskAcceptableAsync(permit.Id, cancel)) return Bad("RISK_NOT_ACCEPTABLE", "The recorded risk is not acceptable (residual risk must be below 10 and below the starting score).");
         if (!await service.ChecklistCompleteAsync(permit.Id, cancel)) return Bad("CHECKLIST_INCOMPLETE", "Answer the safety checklist before submitting.");
         return null;

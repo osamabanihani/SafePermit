@@ -472,9 +472,155 @@
     }
     return changed;
   }
-  root.SafePermitData = Object.freeze({ expireOverdue, mode:"demo", validateWorkerCount, validateBasicInfo, validateSubmission, readPermits, readKnownPermits, getPermit, savePermit, applyDecision:repository.applyDecision, validateTransition, hasApprovalEvidence, hasCoherentApprovalTrail, hasCompleteChecklist, hasAcceptableRisk, endHasPassed, repository });
+
+  // ---- Server mode (cookie set by the ASP.NET host): permits live in the database (/api/permits). The pages keep the repository API and permit
+  // shape they already use; this block translates between that shape and the API. The server owns numbers, scores, review order, who may decide and
+  // every status change; nothing here approves or activates anything. Reads come from an in-memory copy of what the server returned (never localStorage).
+  function serverBindings() {
+    const script = root.document && root.document.currentScript;
+    const apiBase = new URL('../../api/', script ? script.src : root.location.href).href;
+    const STATUS = {DRAFT:'Draft',PENDING_SUPERVISOR_REVIEW:'Pending Supervisor Review',PENDING_SAFETY_REVIEW:'Pending Safety Review',PENDING_ADMIN_APPROVAL:'Pending Admin Approval',
+      APPROVED:'Approved',ACTIVE:'Active',RETURNED_FOR_CORRECTION:'Returned for Correction',REJECTED:'Rejected',STOPPED:'Stopped',EXPIRED:'Expired',CLOSED:'Closed',CANCELLED:'Cancelled'};
+    const ROLE = {1:'Supervisor',2:'Safety Officer',3:'Admin'};
+    const NEXT = {1:'Pending Safety Review',2:'Pending Admin Approval',3:'Approved'};
+    const FIELD = {1:'supervisorDecision',2:'safetyDecision',3:'adminDecision'};
+    const PREVIOUS = {1:'Pending Supervisor Review',2:'Pending Safety Review',3:'Pending Admin Approval'};
+    const pad = n => String(n).padStart(2, '0');
+    const utc = iso => iso ? (/[zZ]|[+-]\d\d:?\d\d$/.test(iso) ? iso : iso + 'Z') : null;
+    const parts = iso => { const d = new Date(utc(iso)); return {date:d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()), time:pad(d.getHours())+':'+pad(d.getMinutes())}; };
+    let permits = [];
+    const byAnyId = new Map();
+
+    function toLegacy(view) {
+      const start = parts(view.plannedStartAt), end = parts(view.plannedEndAt), id = view.permitNumber, account = root.SafePermitAccounts && root.SafePermitAccounts.sessionAccount && root.SafePermitAccounts.sessionAccount();
+      const basicInfo = {permitType:view.permitTypeName, permitTypeId:view.permitTypeId, permitTypeName:view.permitTypeName, workTitle:view.title, description:view.description, workerName:view.requestedByName, workerId:view.requestedById,
+        site:view.siteName, siteId:view.siteId, area:view.areaName, areaId:view.areaId, startDate:start.date, startTime:start.time, endDate:end.date, endTime:end.time, workerCount:view.plannedWorkerCount,
+        supervisor:view.supervisorName || '', supervisorId:view.supervisorId || '', supervisorAccountId:view.supervisorId || '', ...(view.taskId ? {assignmentId:view.taskId} : {})};
+      const riskAssessment = {hazards:view.hazards.map(h => ({hazard:h.hazard, controls:h.controls, initialLikelihood:h.initialLikelihood, initialSeverity:h.initialSeverity, initialScore:h.initialScore,
+        residualLikelihood:h.residualLikelihood, residualSeverity:h.residualSeverity, residualScore:h.residualScore, source:String(h.source).toLowerCase()}))};
+      const answered = view.checklist.filter(c => c.answer);
+      const safetyChecklist = {permitId:id, confirmed:view.checklistConfirmed === true, answers:answered.map(c => ({item:c.item, label:c.prompt, required:c.required, answer:String(c.answer).toLowerCase(), comment:c.comment || ''}))};
+      const record = {id, serverId:view.id, version:view.version, status:STATUS[view.status] || view.status, workTitle:view.title, workerName:view.requestedByName, workerId:view.requestedById, location:view.siteName + ' - ' + view.areaName,
+        permitType:view.permitTypeName, permitTypeId:view.permitTypeId, permitTypeName:view.permitTypeName, basicInfo, riskAssessment, safetyChecklist, revision:view.revision + 1, submittedAt:utc(view.submittedAt), createdAt:utc(view.createdAt),
+        resubmittedAt:view.revision > 0 ? utc(view.submittedAt) : null, activatedAt:utc(view.activatedAt), closedAt:utc(view.closedAt), closureNote:view.closureNotes || undefined, closedWithoutReport:view.closedWithoutReport || undefined,
+        cancelReason:view.cancellationReason || undefined, expiredAt:utc(view.expiredAt), approvedAt:utc(view.approvedAt), auditTrail:[], workflowHistory:[], supervisorDecision:null, safetyDecision:null, adminDecision:null,
+        ownerAccountId:view.requestedById, ownerAccountCreatedAt:account && String(account.id) === String(view.requestedById) ? String(account.createdAt || 'legacy') : undefined};
+      for (const a of view.approvals) {
+        if (a.decision === 'PENDING') continue;
+        const decision = {decision:a.decision === 'APPROVED' ? 'approve' : a.decision === 'RETURNED' ? 'return' : 'reject', permitId:id, role:ROLE[a.step], previousStatus:PREVIOUS[a.step],
+          newStatus:a.decision === 'APPROVED' ? NEXT[a.step] : a.decision === 'RETURNED' ? 'Returned for Correction' : 'Rejected', reviewer:a.decidedBy || '', comment:a.comments || (a.decision === 'APPROVED' ? 'Approved.' : ''),
+          reviewedAt:new Date(utc(a.decidedAt)).toISOString()};
+        if (a.cycle === view.reviewCycle) record[FIELD[a.step]] = decision;
+        else {
+          let entry = record.workflowHistory.find(h => h.cycle === a.cycle);
+          if (!entry) record.workflowHistory.push(entry = {cycle:a.cycle, revision:a.cycle, status:'Returned for Correction', supervisorDecision:null, safetyDecision:null, adminDecision:null});
+          entry[FIELD[a.step]] = decision;
+        }
+      }
+      return record;
+    }
+    function adopt(views) {
+      permits = views.map(toLegacy);
+      byAnyId.clear();
+      permits.forEach(p => { byAnyId.set(p.id, p); byAnyId.set(p.serverId, p); });
+    }
+    function syncLoad() {
+      try {
+        const request = new XMLHttpRequest();
+        request.open('GET', apiBase + 'permits', false);
+        request.setRequestHeader('Accept', 'application/json');
+        request.withCredentials = true;
+        request.send();
+        adopt(request.status === 200 ? JSON.parse(request.responseText) : []);
+      } catch (_) { adopt([]); }
+    }
+    async function call(method, path, body) {
+      const csrf = method === 'GET' ? null : (await (await root.fetch(apiBase + 'auth/csrf', {credentials:'same-origin'})).json()).token;
+      const response = await root.fetch(apiBase + path, {method, credentials:'same-origin', headers:Object.assign({Accept:'application/json'}, body === undefined ? {} : {'Content-Type':'application/json'}, csrf ? {'X-CSRF-TOKEN':csrf} : {}), body:body === undefined ? undefined : JSON.stringify(body)});
+      let data = null; try { data = await response.json(); } catch (_) { /* no body */ }
+      if (!response.ok) { const error = Error((data && data.message) || 'The request could not be completed.'); error.code = data && data.code; error.status = response.status; throw error; }
+      return data;
+    }
+    async function refresh(announce) {
+      try { adopt(await call('GET', 'permits')); } catch (_) { /* keep the last copy; the next call retries */ }
+      if (announce) root.dispatchEvent && root.dispatchEvent(new CustomEvent('safepermit:permits-updated'));
+    }
+    const get = id => { const p = byAnyId.get(String(id)); return p ? clone(p) : null; };
+    const findOrThrow = id => { const p = byAnyId.get(String(id)); if (!p) throw Error('Permit not found.'); return p; };
+    const hazardBody = h => ({hazard:h.hazard, controls:h.controls, initialLikelihood:Number(h.initialLikelihood), initialSeverity:Number(h.initialSeverity), residualLikelihood:Number(h.residualLikelihood), residualSeverity:Number(h.residualSeverity)});
+    // Writes every part the server stores, then submits. The server repeats each rule and answers with the first one that fails.
+    async function prepareAndSubmit(serverId, input) {
+      await call('PUT', 'permits/' + serverId + '/details', {plannedWorkerCount:Number(input.basicInfo && input.basicInfo.workerCount)});
+      await call('PUT', 'permits/' + serverId + '/risk', {hazards:(input.riskAssessment.hazards || []).filter(h => h.source !== 'baseline').map(hazardBody)});
+      await call('PUT', 'permits/' + serverId + '/checklist', {answers:input.safetyChecklist.answers.map(a => ({item:a.item, answer:a.answer, comment:a.comment || null}))});
+      return call('POST', 'permits/' + serverId + '/submit');
+    }
+    async function submitNew(input) {
+      const taskId = input && input.basicInfo && input.basicInfo.assignmentId;
+      if (!taskId) throw Error('Choose a task assigned to you before preparing a permit.');
+      validateSubmission(input);
+      await refresh(false);
+      const draft = permits.find(p => p.basicInfo.assignmentId === taskId && p.status === 'Draft' && String(p.workerId) === String(root.SafePermitAccounts && root.SafePermitAccounts.sessionAccount().id));
+      const serverId = draft ? draft.serverId : (await call('POST', 'permits', {taskId})).id;
+      const view = await prepareAndSubmit(serverId, input);
+      await refresh(true);
+      return clone(byAnyId.get(view.permitNumber));
+    }
+    const repository = Object.freeze({
+      listPermits: async () => { await refresh(false); return clone(permits); },
+      listKnownPermits: async () => { await refresh(false); return clone(permits); },
+      listForReview: async role => { const required = prerequisites[role]; if (!required) throw Error('Unknown review role'); await refresh(false); return clone(permits.filter(p => p.status === required)); },
+      getPermit: async id => { await refresh(false); return get(id); },
+      createPermit: submitNew,
+      resubmitPermit: async item => {
+        const live = findOrThrow(item.id);
+        if (live.status !== 'Returned for Correction') throw Error('Permit no longer awaits correction');
+        validateSubmission(item, live);
+        await prepareAndSubmit(live.serverId, item);
+        await refresh(true);
+        return get(item.id);
+      },
+      // Only the status changes an Admin can make exist on the server so far: activate, close, cancel. Stop-work and resume are not on the server yet.
+      savePermit: async item => {
+        const live = findOrThrow(item.id), next = item.status;
+        if (next === live.status) return get(item.id);
+        let path, body;
+        if (next === 'Active') path = 'activate';
+        else if (next === 'Closed') { path = 'close'; body = {note:item.closureNote, withoutReport:item.closedWithoutReport === true}; }
+        else if (next === 'Cancelled') { path = 'cancel'; body = {reason:item.cancelReason}; }
+        else throw Error('This change is not available on the server yet.');
+        await call('POST', 'permits/' + live.serverId + '/' + path, body === undefined ? {version:live.version} : Object.assign({version:live.version}, body));
+        await refresh(true);
+        return get(item.id);
+      },
+      applyDecision: async (record, role) => {
+        const live = findOrThrow(record.permitId);
+        await call('POST', 'permits/' + live.serverId + '/decision', {decision:record.decision, comment:record.comment || null, version:live.version});
+        await refresh(true);
+        return get(record.permitId);
+      }
+    });
+    syncLoad();
+    // Many pages still read the permit list straight from localStorage. In server mode those keys answer from the server's copy, and writes to them are
+    // ignored (the server already holds the real record), so no page can show or keep a permit the server does not have.
+    (function bridgeStorage() {
+      const proto = root.Storage && root.Storage.prototype; if (!proto) return;
+      const list = ['safePermitSubmittedPermits', 'safePermitPermits'], latest = 'safePermitSubmittedPermit';
+      const nativeGet = proto.getItem, nativeSet = proto.setItem, nativeRemove = proto.removeItem;
+      proto.getItem = function (key) { if (this === root.localStorage) { if (list.includes(key)) return JSON.stringify(permits); if (key === latest) return null; } return nativeGet.call(this, key); };
+      proto.setItem = function (key, value) { if (this === root.localStorage && (list.includes(key) || key === latest)) return; return nativeSet.call(this, key, value); };
+      proto.removeItem = function (key) { if (this === root.localStorage && (list.includes(key) || key === latest)) return; return nativeRemove.call(this, key); };
+    })();
+    const readAll = () => clone(permits);
+    return {repository, readPermits:readAll, readKnownPermits:readAll, getPermit:get, savePermit:repository.savePermit, applyDecision:repository.applyDecision, expireOverdue:async () => 0};
+  }
+  const serverBound = /(?:^|;\s*)safepermit_mode=server/.test((root.document && root.document.cookie) || '') ? serverBindings() : null;
+  root.SafePermitData = Object.freeze({ expireOverdue:serverBound ? serverBound.expireOverdue : expireOverdue, mode:serverBound ? "server" : "demo", validateWorkerCount, validateBasicInfo, validateSubmission,
+    readPermits:serverBound ? serverBound.readPermits : readPermits, readKnownPermits:serverBound ? serverBound.readKnownPermits : readKnownPermits, getPermit:serverBound ? serverBound.getPermit : getPermit,
+    savePermit:serverBound ? serverBound.savePermit : savePermit, applyDecision:serverBound ? serverBound.applyDecision : repository.applyDecision, validateTransition, hasApprovalEvidence, hasCoherentApprovalTrail,
+    hasCompleteChecklist, hasAcceptableRisk, endHasPassed, repository:serverBound ? serverBound.repository : repository });
   // Sweep when a page opens, when it regains focus, and once a minute while it stays open.
-  if (typeof document !== 'undefined' && typeof root.addEventListener === 'function' && typeof root.setInterval === 'function') {
+  if (!serverBound && typeof document !== 'undefined' && typeof root.addEventListener === 'function' && typeof root.setInterval === 'function') {
     const sweep = () => { try { root.SafePermitData.expireOverdue(); } catch (_) { /* never block a page on the sweep */ } };
     document.addEventListener('DOMContentLoaded', () => root.setTimeout(sweep, 400));
     root.addEventListener('focus', sweep);

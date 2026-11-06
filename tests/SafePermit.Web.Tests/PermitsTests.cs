@@ -236,9 +236,6 @@ public sealed class PermitsApiTests(AppFixture app)
         async Task<string> Code(HttpResponseMessage r) => await r.ErrorCodeAsync();
         Assert.Equal("WORKER_COUNT", await Code(await PutAsync(f.Worker, $"/api/permits/{id}/details", Details(workers: 0))));
         Assert.Equal("WORKER_COUNT", await Code(await PutAsync(f.Worker, $"/api/permits/{id}/details", Details(workers: 51))));
-        Assert.Equal("PPE_REQUIRED", await Code(await PutAsync(f.Worker, $"/api/permits/{id}/details", Details(ppe: ""))));
-        Assert.Equal("EMERGENCY_REQUIRED", await Code(await PutAsync(f.Worker, $"/api/permits/{id}/details", Details(emergency: ""))));
-        Assert.Equal("WORK_DETAILS_REQUIRED", await Code(await PutAsync(f.Worker, $"/api/permits/{id}/details", Details(work: "short"))));
 
         Assert.Equal("HAZARD_RESIDUAL", await Code(await PutAsync(f.Worker, $"/api/permits/{id}/risk", new { hazards = new[] { Hazard(il: 5, isv: 5, rl: 4, rs: 3) } })));
         Assert.Equal("HAZARD_RATINGS", await Code(await PutAsync(f.Worker, $"/api/permits/{id}/risk", new { hazards = new[] { Hazard(il: 0) } })));
@@ -259,7 +256,6 @@ public sealed class PermitsApiTests(AppFixture app)
     {
         var f = await ReleasedTaskAsync();
         var id = await DraftAsync(f);
-        Assert.Equal("DETAILS_INCOMPLETE", await (await f.Worker.PostJsonAsync($"/api/permits/{id}/submit")).ErrorCodeAsync());
         await PutAsync(f.Worker, $"/api/permits/{id}/details", Details());
         Assert.Equal("CHECKLIST_INCOMPLETE", await (await f.Worker.PostJsonAsync($"/api/permits/{id}/submit")).ErrorCodeAsync());
         await PutAsync(f.Worker, $"/api/permits/{id}/checklist", new { answers = Answers() });
