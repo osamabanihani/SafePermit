@@ -1,5 +1,5 @@
 -- SafePermit — SQL Server (T-SQL) schema, generated from database-data.js
--- 74 tables, 834 columns, 204 foreign keys. Tables are ordered so each follows the ones it references.
+-- 74 tables, 835 columns, 204 foreign keys. Tables are ordered so each follows the ones it references.
 -- FOR REVIEW AND DOWNLOAD ONLY: this script has not been executed against any database.
 -- Each table is tagged [historical] (in the existing EF database) or [proposed] (added for the backend; the browser prototype already stores that data).
 -- Columns marked /* proposed */ would be ALTER TABLE additions on an existing table. Composite tenant-consistency keys of the historical schema are not repeated.
@@ -474,6 +474,7 @@ CREATE TABLE [permit_types] (
     [id] char(36) NOT NULL DEFAULT (CONVERT(char(36), NEWID())),
     [code] nvarchar(40) NOT NULL,
     [color_hex] nchar(7) NULL,
+    [control_level] nvarchar(20) NOT NULL DEFAULT N'STANDARD' /* proposed */,
     [created_at] datetime2(3) NOT NULL DEFAULT (SYSUTCDATETIME()),
     [default_validity_hours] int NOT NULL DEFAULT 8,
     [description] nvarchar(1000) NULL,
@@ -487,6 +488,7 @@ CREATE TABLE [permit_types] (
     [updated_at] datetime2(3) NOT NULL DEFAULT (SYSUTCDATETIME()),
     CONSTRAINT [PK_permit_types] PRIMARY KEY ([id]),
     CONSTRAINT [UQ_permit_types_organization_id_code] UNIQUE ([organization_id], [code]),
+    CONSTRAINT [CK_permit_types_control_level] CHECK ([control_level] IN (N'STANDARD', N'HIGH')),
     CONSTRAINT [FK_permit_types_organization_id_organizations] FOREIGN KEY ([organization_id]) REFERENCES [organizations] ([id]),
     CONSTRAINT [FK_permit_types_risk_matrix_id_risk_matrices] FOREIGN KEY ([risk_matrix_id]) REFERENCES [risk_matrices] ([id])
 );

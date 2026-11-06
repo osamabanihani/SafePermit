@@ -6,6 +6,7 @@ public class PermitType
     public string Id { get; set; } = Guid.NewGuid().ToString();
     public string Code { get; set; } = string.Empty;
     public string? ColorHex { get; set; }
+    public string ControlLevel { get; set; } = "STANDARD";
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public int DefaultValidityHours { get; set; } = 8;
     public string? Description { get; set; }

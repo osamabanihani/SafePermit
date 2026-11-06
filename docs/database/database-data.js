@@ -520,6 +520,7 @@ window.DB_DATA = {
       {"name":"id","type":"char(36)","pk":true,"def":"CONVERT(char(36), NEWID())"},
       {"name":"code","type":"nvarchar(40)"},
       {"name":"color_hex","type":"nchar(7)","null":true},
+      {"name":"control_level","type":"nvarchar(20)","def":"N'STANDARD'","enum":["STANDARD","HIGH"],"origin":"proposed"},
       {"name":"created_at","type":"datetime2(3)","def":"SYSUTCDATETIME()"},
       {"name":"default_validity_hours","type":"int","def":"8"},
       {"name":"description","type":"nvarchar(1000)","null":true},

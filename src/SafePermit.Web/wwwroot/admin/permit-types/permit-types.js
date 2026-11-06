@@ -39,6 +39,59 @@
 
   const storageKey = "safePermitAdminPermitTypes";
 
+  // ---- Server mode (cookie set by the ASP.NET host): permit types live in the database and every change goes through /api/permit-types.
+  // The browser keeps no copy; the server checks the rules (unique code, allowed validity and control level, who may change).
+  const serverMode = /(?:^|;\s*)safepermit_mode=server/.test(document.cookie || "");
+  const apiBase = new URL("../../api/", document.currentScript ? document.currentScript.src : location.href).href;
+  const labelOf = status => (status === "ACTIVE" ? "Active" : "Inactive");
+  const wireOf = status => (status === "Active" ? "ACTIVE" : "INACTIVE");
+  async function serverCall(method, path, body) {
+    const csrf = method === "GET" ? null : (await (await fetch(apiBase + "auth/csrf", { credentials: "same-origin" })).json()).token;
+    const response = await fetch(apiBase + path, {
+      method, credentials: "same-origin",
+      headers: Object.assign({ Accept: "application/json" }, body === undefined ? {} : { "Content-Type": "application/json" }, csrf ? { "X-CSRF-TOKEN": csrf } : {}),
+      body: body === undefined ? undefined : JSON.stringify(body)
+    });
+    let data = null;
+    try { data = await response.json(); } catch (_) { /* no body */ }
+    if (!response.ok) { const error = new Error((data && data.message) || "The request could not be completed."); error.code = data && data.code; error.status = response.status; throw error; }
+    return data;
+  }
+  function showServerError(message) {
+    let banner = document.getElementById("serverError");
+    if (!banner) {
+      banner = document.createElement("p");
+      banner.id = "serverError";
+      banner.className = "admin-server-error";
+      banner.setAttribute("role", "alert");
+      permitTypesList.parentNode.insertBefore(banner, permitTypesList);
+    }
+    banner.textContent = message || "";
+    banner.hidden = !message;
+  }
+  async function reloadFromServer() {
+    try {
+      const rows = await serverCall("GET", "permit-types?includeInactive=true");
+      permitTypes = rows.map(row => ({ id: row.id, name: row.name, code: row.code, status: labelOf(row.status), controlLevel: row.controlLevel === "HIGH" ? "High" : "Standard",
+        validityHours: row.validityHours, safetyReview: row.safetyReview, checklistRequired: row.checklistRequired, riskAssessmentRequired: row.riskAssessmentRequired,
+        description: row.description, createdAt: row.createdAt }));
+      showServerError("");
+    } catch (error) {
+      permitTypes = [];
+      showServerError(error.status === 401 || error.status === 403 ? "You do not have access to permit types." : "Permit types could not be loaded. Reload the page to try again.");
+    }
+    updateSummary();
+    applyFilters();
+  }
+  async function serverMutation(action, codeField) {
+    try { await action(); showServerError(""); await reloadFromServer(); return true; }
+    catch (error) {
+      if (error.code === "PERMIT_TYPE_CODE_IN_USE") setError(codeField, "permitTypeCodeError", "This Permit Type Code already exists.");
+      else showServerError(error.message);
+      return false;
+    }
+  }
+
   const defaultPermitTypes = [
     {
       id: "electrical",
@@ -295,6 +348,7 @@
     });
 
     card.querySelector("[data-toggle-type]").addEventListener("click", function () {
+      if (serverMode) { serverMutation(function () { return serverCall("PUT", "permit-types/" + encodeURIComponent(item.id) + "/status", { status: wireOf(item.status === "Active" ? "Inactive" : "Active") }); }, permitTypeCode); return; }
       item.status = item.status === "Active" ? "Inactive" : "Active";
       savePermitTypes();
       updateSummary();
@@ -531,6 +585,14 @@
 
     if (!validateForm()) return;
 
+    if (serverMode) {
+      const body = { name: permitTypeName.value.trim(), code: permitTypeCode.value.trim(), status: wireOf(permitTypeStatus.value), controlLevel: permitTypeControl.value === "High" ? "HIGH" : "STANDARD",
+        validityHours: Number(permitTypeValidity.value), description: permitTypeDescription.value.trim() };
+      serverMutation(function () {
+        return editingPermitTypeId.value ? serverCall("PUT", "permit-types/" + encodeURIComponent(editingPermitTypeId.value), body) : serverCall("POST", "permit-types", body);
+      }, permitTypeCode).then(function (ok) { if (ok) closePermitTypeModal(); });
+      return;
+    }
     savePermitTypeFromForm();
     closePermitTypeModal();
   });
@@ -546,7 +608,12 @@
     }
   });
 
-  loadPermitTypes();
-  updateSummary();
-  applyFilters();
+  if (serverMode) {
+    permitTypes = [];
+    reloadFromServer();
+  } else {
+    loadPermitTypes();
+    updateSummary();
+    applyFilters();
+  }
 })();

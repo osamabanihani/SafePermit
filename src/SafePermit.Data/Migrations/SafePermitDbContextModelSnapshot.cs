@@ -3401,6 +3401,12 @@ namespace SafePermit.Data.Migrations
                         .HasColumnType("nchar(7)")
                         .HasColumnName("color_hex");
 
+                    b.Property<string>("ControlLevel")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(20)")
+                        .HasColumnName("control_level")
+                        .HasDefaultValueSql("N'STANDARD'");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2(3)")
                         .HasColumnName("created_at")
@@ -3463,7 +3469,10 @@ namespace SafePermit.Data.Migrations
                         .IsUnique()
                         .HasDatabaseName("UQ_permit_types_organization_id_code");
 
-                    b.ToTable("permit_types", (string)null);
+                    b.ToTable("permit_types", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_permit_types_control_level", "[control_level] IN (N'STANDARD', N'HIGH')");
+                        });
                 });
 
             modelBuilder.Entity("SafePermit.Data.Entities.PermitTypeApprovalStep", b =>

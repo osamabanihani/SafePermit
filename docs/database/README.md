@@ -1,6 +1,6 @@
 # SafePermit database design
 
-SQL Server (T-SQL) reference model: **74 tables, 834 columns, 204 relationships, 9 groups.**
+SQL Server (T-SQL) reference model: **74 tables, 835 columns, 204 relationships, 9 groups.**
 
 This file is generated from [`database-data.js`](database-data.js), the single source of truth. The interactive version (ER diagram, schema diagram, tables explorer, SQL, rules) is [`database.html`](database.html); open it through a local web server. The SQL is in [`database.sql`](database.sql).
 
@@ -1087,13 +1087,14 @@ Referenced by: nothing
 
 #### `permit_types`
 
-Kinds of work permit (code, validity hours, whether isolation or gas test is required). *(Prototype + historical DB; 14 columns; key: id)*
+Kinds of work permit (code, validity hours, whether isolation or gas test is required). *(Prototype + historical DB; 15 columns; key: id)*
 
 | Column | Type | Null | Keys | Default / allowed values |
 |---|---|---|---|---|
 | `id` | `char(36)` | no | PK | `CONVERT(char(36), NEWID())` |
 | `code` | `nvarchar(40)` | no |  |  |
 | `color_hex` | `nchar(7)` | yes |  |  |
+| `control_level` | `nvarchar(20)` | no | **new** | `N'STANDARD'`; one of: `STANDARD`, `HIGH` |
 | `created_at` | `datetime2(3)` | no |  | `SYSUTCDATETIME()` |
 | `default_validity_hours` | `int` | no |  | `8` |
 | `description` | `nvarchar(1000)` | yes |  |  |
@@ -2549,7 +2550,7 @@ Referenced by: nothing
 | 47 | `permit_status_transitions` | Permit setup | Historical DB only | 2 | from_status + to_status | The allowed moves from one permit status to the next. |
 | 48 | `permit_suspensions` | Safety controls | Prototype + historical DB | 10 | id | Times a permit was suspended, why, and when it resumed. |
 | 49 | `permit_type_approval_steps` | Permit setup | Historical DB only | 8 | id | The ordered approval steps and required role for each permit type. |
-| 50 | `permit_types` | Permit setup | Prototype + historical DB | 14 | id | Kinds of work permit (code, validity hours, whether isolation or gas test is required). |
+| 50 | `permit_types` | Permit setup | Prototype + historical DB | 15 | id | Kinds of work permit (code, validity hours, whether isolation or gas test is required). |
 | 51 | `permit_workers` | Permits | Prototype + historical DB | 10 | id | Workers named on a permit, with briefing acknowledgement and attendance. briefing_review_cycle records which review cycle the briefing belongs to (a composite link to permit_review_cycles, not drawn as a single-column key). |
 | 52 | `permits` | Permits | Prototype + historical DB | 45 | id | The work permit itself: scope, schedule, people, status and closure. |
 | 53 | `quotations` | Platform Owner (commercial) | Proposed (prototype stores it) | 12 | id | A price offer. Money is stored in integer minor units with an ISO currency. Pilot terms, if any, are written in the scope text. |

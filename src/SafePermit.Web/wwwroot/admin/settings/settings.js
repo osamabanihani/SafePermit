@@ -32,6 +32,58 @@
 
   const storageKey = "safePermitAdminSettings";
 
+  // ---- Server mode (cookie set by the ASP.NET host): the settings live in the database (/api/settings). The browser keeps no copy.
+  // Auto-expiry, decision confirmation, activation recheck and the closure note are fixed safety rules the server always reports as on.
+  const serverMode = /(?:^|;\s*)safepermit_mode=server/.test(document.cookie || "");
+  const apiBase = new URL("../../api/", document.currentScript ? document.currentScript.src : location.href).href;
+  let serverVersion = null;
+  async function serverCall(method, path, body) {
+    const csrf = method === "GET" ? null : (await (await fetch(apiBase + "auth/csrf", { credentials: "same-origin" })).json()).token;
+    const response = await fetch(apiBase + path, {
+      method, credentials: "same-origin",
+      headers: Object.assign({ Accept: "application/json" }, body === undefined ? {} : { "Content-Type": "application/json" }, csrf ? { "X-CSRF-TOKEN": csrf } : {}),
+      body: body === undefined ? undefined : JSON.stringify(body)
+    });
+    let data = null;
+    try { data = await response.json(); } catch (_) { /* no body */ }
+    if (!response.ok) { const error = new Error((data && data.message) || "The request could not be completed."); error.code = data && data.code; error.status = response.status; throw error; }
+    return data;
+  }
+  function fromServer(view) {
+    serverVersion = view.version;
+    return { supportEmail: view.supportEmail || "", defaultPermitValidity: view.defaultPermitValidity, maximumPermitDuration: view.maximumPermitDuration,
+      requireActivationConfirmation: true, requireClosureComment: true, notifications: view.notifications };
+  }
+  function paintServerSettings(view) {
+    applySettings(fromServer(view));
+    supportEmail.value = view.supportEmail || "";
+    settingsStatusTitle.textContent = view.isDefault ? "Default settings active" : "Custom settings loaded";
+    settingsStatusText.textContent = view.isDefault ? "No custom Admin Settings have been saved yet." : "Saved Admin Settings were loaded from the server.";
+  }
+  async function loadServerSettings() {
+    try { paintServerSettings(await serverCall("GET", "settings")); }
+    catch (_) { setMessage("Settings could not be loaded. Reload the page to try again.", "error"); }
+  }
+  async function saveServerSettings() {
+    const form = readForm();
+    try {
+      const view = await serverCall("PUT", "settings", { supportEmail: form.supportEmail, defaultPermitValidity: form.defaultPermitValidity, maximumPermitDuration: form.maximumPermitDuration,
+        notifications: form.notifications, version: serverVersion === 0 ? null : serverVersion });
+      paintServerSettings(view);
+      settingsStatusTitle.textContent = "Settings saved";
+      settingsStatusText.textContent = "Custom Admin Settings are active.";
+      setMessage("Settings saved successfully.", "success");
+    } catch (error) { setMessage(error.message || "Settings could not be saved.", "error"); }
+  }
+  async function resetServerSettings() {
+    try {
+      paintServerSettings(await serverCall("POST", "settings/reset"));
+      clearValidation();
+      setMessage("Settings reset to defaults.", "success");
+    } catch (error) { setMessage(error.message || "Settings could not be reset.", "error"); }
+    closeResetModal();
+  }
+
   const defaults = {
     supportEmail: "support@safepermit.com",
     defaultPermitValidity: 8,
@@ -242,6 +294,8 @@
       return;
     }
 
+    if (serverMode) { saveServerSettings(); return; }
+
     const settings = readForm();
 
     localStorage.setItem(
@@ -270,6 +324,7 @@
   }
 
   function resetSettings() {
+    if (serverMode) { resetServerSettings(); return; }
     localStorage.removeItem(storageKey);
     applySettings(defaults);
     clearValidation();
@@ -343,5 +398,6 @@
     }
   );
 
-  loadSettings();
+  if (serverMode) loadServerSettings();
+  else loadSettings();
 })();

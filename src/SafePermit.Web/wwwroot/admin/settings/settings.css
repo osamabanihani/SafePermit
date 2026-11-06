@@ -69,3 +69,6 @@
   .admin-settings-header,.admin-settings-card__header{align-items:stretch;flex-direction:column}.admin-settings-header__actions{display:grid;grid-template-columns:1fr}.admin-settings-header__actions .sp-btn{width:100%}
   .admin-settings-fields{grid-template-columns:1fr}.admin-setting-switch{align-items:flex-start}.admin-settings-modal__actions{flex-direction:column-reverse}.admin-settings-modal__actions .sp-btn{width:100%}
 }
+
+.admin-server-error { margin: 0 0 14px; padding: 12px 14px; border: 1px solid var(--color-danger, #b3261e); border-radius: var(--radius-card, 8px); background: var(--color-danger-bg, rgba(179, 38, 30, .08)); color: var(--color-danger-text, #8c1d18); font-size: .92rem; }
+.admin-server-error[hidden] { display: none; }

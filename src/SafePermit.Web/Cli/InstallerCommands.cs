@@ -10,11 +10,13 @@ namespace SafePermit.Web.Cli;
 /// One-time installer commands, run from the console only (never a public endpoint):
 ///   dotnet run --project src/SafePermit.Web -- --seed-reference-data
 ///   dotnet run --project src/SafePermit.Web -- --create-first-admin
+///   dotnet run --project src/SafePermit.Web -- --seed-standard-permit-types   (optional: the six standard categories)
 /// No account is ever created by default.
 /// </summary>
 public static class InstallerCommands
 {
-    public static bool IsInstallerRun(string[] args) => args.Contains("--seed-reference-data") || args.Contains("--create-first-admin");
+    public static bool IsInstallerRun(string[] args) =>
+        args.Contains("--seed-reference-data") || args.Contains("--create-first-admin") || args.Contains("--seed-standard-permit-types");
 
     public static async Task<int> RunAsync(IServiceProvider services, string[] args)
     {
@@ -29,6 +31,14 @@ public static class InstallerCommands
         {
             var (roles, permissions, links) = await seeder.SeedAsync();
             Console.WriteLine($"Reference data ready. Added {roles} role(s), {permissions} permission(s), {links} link(s).");
+            if (!args.Contains("--create-first-admin") && !args.Contains("--seed-standard-permit-types")) return 0;
+        }
+        if (args.Contains("--seed-standard-permit-types"))
+        {
+            // Optional: the six standard categories (electrical, hot work, height, confined space, excavation, general). Existing codes are left alone.
+            var organization = await scope.ServiceProvider.GetRequiredService<Security.OrganizationProvider>().GetOrCreateAsync();
+            var added = await StandardPermitTypes.SeedAsync(scope.ServiceProvider.GetRequiredService<SafePermitDbContext>(), organization.Id);
+            Console.WriteLine($"Standard permit types ready. Added {added} type(s).");
             if (!args.Contains("--create-first-admin")) return 0;
         }
         return await CreateFirstAdminAsync(scope.ServiceProvider, Console.In, Console.Out, ReadPasswordHidden, Environment.GetEnvironmentVariable("SAFEPERMIT_FIRST_ADMIN_PASSWORD"));

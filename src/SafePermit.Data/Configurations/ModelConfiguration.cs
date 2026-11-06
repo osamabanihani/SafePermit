@@ -888,11 +888,13 @@ internal static class ModelConfiguration
         {
             e.ToTable("permit_types", tb =>
             {
+                tb.HasCheckConstraint("CK_permit_types_control_level", "[control_level] IN (N'STANDARD', N'HIGH')");
             });
             e.HasKey(x => x.Id).HasName("PK_permit_types");
             e.Property(x => x.Id).HasColumnName("id").HasColumnType("char(36)").IsRequired().HasDefaultValueSql("(CONVERT(char(36), NEWID()))").ValueGeneratedNever();
             e.Property(x => x.Code).HasColumnName("code").HasColumnType("nvarchar(40)").IsRequired();
             e.Property(x => x.ColorHex).HasColumnName("color_hex").HasColumnType("nchar(7)");
+            e.Property(x => x.ControlLevel).HasColumnName("control_level").HasColumnType("nvarchar(20)").IsRequired().HasDefaultValueSql("N'STANDARD'").ValueGeneratedNever();
             e.Property(x => x.CreatedAt).HasColumnName("created_at").HasColumnType("datetime2(3)").HasDefaultValueSql("(SYSUTCDATETIME())").ValueGeneratedNever();
             e.Property(x => x.DefaultValidityHours).HasColumnName("default_validity_hours").HasColumnType("int").HasDefaultValueSql("8").ValueGeneratedNever();
             e.Property(x => x.Description).HasColumnName("description").HasColumnType("nvarchar(1000)");

@@ -34,11 +34,27 @@ The installer administrator and the caller own account cannot be changed through
 
 Page: `admin/users/` in server mode loads the directory, adds, edits, blocks, unblocks, activates and resets passwords through the API; the add form has no password field (the server generates the temporary password, shown once in a dialog and cleared when dismissed); site options come from `/api/sites`; no sample employees; no browser copy. Verified by `UsersApiTests`, `UserProfileApiTests` (integration, 31 tests in total) and by `tools/e2e-server-mode.cjs` (33 checks).
 
+### Slice 4c: Permit types and company settings (2026-11-06)
+
+| Method and path | Who | Purpose |
+|---|---|---|
+| `GET /api/permit-types?includeInactive=` | any product role | Active types (all of them for an Admin with `settings.manage` who asks). Each: id, name, code, status, controlLevel (`STANDARD`/`HIGH`), validityHours, and the fixed rules (`safetyReview: "Required"`, checklist and risk assessment always required). |
+| `POST /api/permit-types`, `PUT /{id}`, `PUT /{id}/status` | Admin + `settings.manage` | name 3-70, code 1-20 (upper-case, unique), description 10+, validity 4/8/12/24 hours, control level, status. |
+| `GET /api/settings` | any product role | Company settings; defaults while nothing is saved (`isDefault: true`). |
+| `PUT /api/settings`, `POST /api/settings/reset` | Admin + `settings.manage` | `{ supportEmail, defaultPermitValidity (4/8/12/24), maximumPermitDuration (8/12/24/48), notifications { reviewAssignment, returnedRejected, finalApproval, permitExpiry, expiryAlertMinutes (15/30/60/120) }, version? }`. Default may not exceed maximum; a stale `version` is a 409. |
+
+Decisions made here (no schema surprises): the page "control level" needed a column, so `permit_types.control_level` (`STANDARD`/`HIGH`, CHECK) was added through the model and a migration (`AddPermitTypeControlLevel`, applied to `SafePermit_Dev`, verified). The maximum validity stored is `max(12, default)`. Safety review, checklist and risk assessment are fixed rules, so they are returned as constants and not stored. Settings map to `organization_settings` (task length hours, notification options JSON, alert lead minutes, support contact). Auto-expiry, decision confirmation, activation recheck and the closure note are reported as always on and never stored.
+
+The six standard categories (electrical, hot work, height, confined space, excavation, general) are **reference data, not demo records**. They are inserted only by the installer: `dotnet run --project src/SafePermit.Web -- --seed-standard-permit-types` (idempotent by code). Without it a new installation starts with no permit types and the Admin defines its own.
+
+Pages: `admin/permit-types/` and `admin/settings/` in server mode load, add, edit, (de)activate and save through the API; both start empty/default (no sample data), show server errors, keep no browser copy. Verified by `PermitTypesApiTests` and `SettingsApiTests` (integration, 36 tests in total) and `tools/e2e-server-mode.cjs` (42 checks).
+
+Not yet switched: the consumers of these values (the account menu support link, task and permit forms) still read the browser-local keys; they move with slices 4d and 4e.
+
 ## Not done yet (in the order they depend on each other)
 
 | Slice | What moves to the server | Why this order |
 |---|---|---|
-| 4c | **Permit types** and **company settings** (`admin/permit-types`, `admin/settings`) | Tasks and permits read them. The page fields (validity hours, risk-assessment flag, notifications) only partly match the `permit_types` / `organization_settings` columns, so the model needs a decision first. |
 | 4d | **Tasks**: create with named workers and planned hazards, safety recommendation / return / resend / release, worker visibility (`safePermitWorkAssignments:v1`) | Rules in `AGENTS.md` ("Planned hazards on a task"); tables `tasks`, `task_workers`, `task_hazards`, `task_recommendations`. |
 | 4e | **Permits**: create-only with server-issued ids, Basic Info / Risk / Checklist validation, ordered reviews, returns and resubmission (revisions, review cycles), activation, expiry job, close, cancel | The core. Today these rules live in `shared/js/data-adapter.js` and the review pages and must be re-implemented in transactions with optimistic concurrency. |
 | 4f | **Safety records**: gates, isolations (LOTO), passports, SIMOPS, stop-work cases, resume requests, incidents, corrective actions, risk register | Blockers feed activation (4e). |

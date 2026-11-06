@@ -80,6 +80,43 @@ function run(cmd, args, options = {}) { return spawnSync(cmd, args, { cwd: repo,
     check('the locations survive a page reload (no browser copy needed)', await b.eval(() => localStorage.getItem('safePermitAdminSitesAreas') === null), 'a browser copy was written');
     await shot('sites-areas-server-mode');
 
+    // Permit types page backed by the database
+    await go('/admin/permit-types/');
+    await until(() => document.getElementById('permitTypesEmpty') && !document.getElementById('permitTypesEmpty').hidden, 'empty permit types');
+    check('Permit types start empty in server mode (no sample types)', await b.eval(() => document.getElementById('totalPermitTypes').textContent.trim() === '0' && !/Electrical Work|Hot Work/.test(document.body.textContent)), '');
+    const submitType = (name, code) => b.eval(({ name, code }) => { document.getElementById('addPermitTypeButton').click(); const set = (id, v) => { const n = document.getElementById(id); n.value = v; n.dispatchEvent(new Event('input', { bubbles: true })); }; set('permitTypeName', name); set('permitTypeCode', code); set('permitTypeStatus', 'Active'); set('permitTypeControl', 'High'); set('permitTypeValidity', '8'); set('permitTypeDescription', 'Pressure testing of vessels and pipework.'); document.getElementById('permitTypeForm').requestSubmit(); }, { name, code });
+    await submitType('Pressure Test', 'prs');
+    await until(() => /Pressure Test/.test(document.getElementById('permitTypesList').textContent) && document.getElementById('permitTypeModal').hidden, 'permit type saved');
+    check('a permit type added in the page is stored by the server', await b.eval(async () => { const t = (await (await fetch('/api/permit-types?includeInactive=true')).json()).find(x => x.code === 'PRS'); return !!t && t.controlLevel === 'HIGH' && t.validityHours === 8; }), '');
+    await submitType('Duplicate Code', 'PRS');
+    await until(() => /already exists/i.test(document.getElementById('permitTypeCodeError').textContent), 'duplicate type code message');
+    check('a duplicate permit type code is refused by the server and the form stays open', await b.eval(() => !document.getElementById('permitTypeModal').hidden), '');
+    await b.eval(() => document.querySelector('[data-close-type-modal]').click());
+    await b.eval(() => document.querySelector('[data-toggle-type]').click());
+    await until(() => document.getElementById('activePermitTypes').textContent.trim() === '0', 'type deactivated');
+    check('deactivating a permit type is stored by the server', await b.eval(async () => (await (await fetch('/api/permit-types?includeInactive=true')).json()).find(x => x.code === 'PRS').status === 'INACTIVE'), '');
+    await go('/admin/permit-types/');
+    await until(() => /Pressure Test/.test(document.getElementById('permitTypesList').textContent), 'permit type after reload');
+    check('permit types survive a reload with no browser copy', await b.eval(() => localStorage.getItem('safePermitAdminPermitTypes') === null), '');
+    await shot('permit-types-server-mode');
+
+    // Company settings page backed by the database
+    await go('/admin/settings/');
+    await until(() => /Default settings active/.test(document.getElementById('settingsStatusTitle').textContent), 'default settings');
+    await b.eval(() => { const set = (id, v) => { const n = document.getElementById(id); n.value = v; n.dispatchEvent(new Event('input', { bubbles: true })); n.dispatchEvent(new Event('change', { bubbles: true })); }; set('supportEmail', 'help@e2e.test'); set('defaultPermitValidity', '12'); set('maximumPermitDuration', '24'); set('expiryAlertMinutes', '60'); document.getElementById('saveSettingsButton').click(); });
+    await until(() => /saved successfully/i.test(document.getElementById('settingsMessage').textContent), 'settings saved');
+    check('settings saved in the page are stored by the server', await b.eval(async () => { const v = await (await fetch('/api/settings')).json(); return v.supportEmail === 'help@e2e.test' && v.defaultPermitValidity === 12 && v.notifications.expiryAlertMinutes === 60 && v.isDefault === false; }), '');
+    await b.eval(() => { const n = document.getElementById('defaultPermitValidity'); n.value = '24'; document.getElementById('maximumPermitDuration').value = '12'; document.getElementById('saveSettingsButton').click(); });
+    await until(() => /cannot be longer/i.test(document.getElementById('settingsMessage').textContent), 'default above maximum');
+    check('a default longer than the maximum is refused', true);
+    await go('/admin/settings/');
+    await until(() => /Custom settings loaded/.test(document.getElementById('settingsStatusTitle').textContent), 'custom settings after reload');
+    check('the saved settings are shown after a reload (from the server)', await b.eval(() => document.getElementById('supportEmail').value === 'help@e2e.test' && document.getElementById('defaultPermitValidity').value === '12' && localStorage.getItem('safePermitAdminSettings') === null), '');
+    await b.eval(() => { document.getElementById('resetSettingsButton').click(); document.getElementById('confirmResetButton').click(); });
+    await until(() => /Default settings active/.test(document.getElementById('settingsStatusTitle').textContent), 'reset to defaults');
+    check('resetting the settings removes the stored row', await b.eval(async () => (await (await fetch('/api/settings')).json()).isDefault === true), '');
+    await shot('settings-server-mode');
+
     // Users page backed by the database: create, refuse a duplicate, block, unblock, activate and reset a worker through the page
     await go('/admin/users/');
     await until(() => document.getElementById('usersVisibleCount').textContent.trim() === '1 user shown', 'user list loaded');
