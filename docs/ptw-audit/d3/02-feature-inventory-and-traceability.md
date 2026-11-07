@@ -20,7 +20,7 @@ Columns: Feature | Current function | Current location | New workflow stage | Re
 | Feature | Current function | Current location | New stage | Required integration changes | Regression tests | Status |
 |---|---|---|---|---|---|---|
 | Permit approvals and review cycles | Supervisor, Safety, Admin steps; return, reject; immutable snapshots | `PermitsController.Decide`, `permit_approvals`, `permit_review_cycles`, `permit_revisions`; pages `*/review-permit`, `*/review-queue`, `admin/pending-permits` | 1 | result status `APPROVED` keeps its name; tiering of the final step is D3-4 | `PermitsTests` (chain, roles, self-review, concurrency) | Preserved |
-| Audit trail | `audit_logs` rows for every action, shown on permit details and in audit reports | `AuditWriter*`, `admin/reports-audit` | every stage | new actions listed in 01 section 7; `permit_status_transitions` (unused) gets each transition | `PermitsTests` audit asserts, `HardeningTests` | Preserved |
+| Audit trail | `audit_logs` rows for every action, shown on permit details and in audit reports | `AuditWriter*`, `admin/reports-audit` | every stage | new actions listed in 01 section 7; each transition is audited with from and to status | `PermitsTests` audit asserts, `HardeningTests` | Preserved |
 | Gates (safety evidence) | Named evidence verified by the Safety Officer; unverified gates block approval and activation | `SafetyController` gates, `permit_safety_gates` | 3 (gas test and similar become mandatory per type, D2) | blockers re-evaluated at issue, start authorisation and start | `PermitsTests` | Preserved |
 | LOTO and isolation management | Isolation records, verification, release; applied isolations block closure; flag per work type | `SafetyController` isolations, `permit_isolations`, `requires_isolation` | 3 (verified before start) and 6 (released by owner) | start authorisation requires verified isolation where required; handback requires release | `PermitsTests`, `PermitsTests.WorkflowRules` | Preserved |
 | SIMOPS conflict detection | Overlapping live permits in one area need review before approval and activation | `SafetyService.OverlappingPairs`, `SafetyRecordsController` conflicts/scan, `simops_conflicts`, pages `safety/*` | 1, 2, 4, 5 | add `ISSUED`, `PRESTART_VERIFIED`, `READY_TO_START` to the live statuses; re-scan at each | `PermitsTests` (two live permits) | Preserved |
@@ -69,7 +69,7 @@ Columns: Feature | Current function | Current location | New workflow stage | Re
 | Table or entity | Today | Proposed use in D3 |
 |---|---|---|
 | `permit_workers` (briefing acknowledged, time, review cycle, attendance, assigned role) | unused | the per-worker briefing acknowledgement and attendance of stage 3; the performing authority at stage 5 |
-| `permit_status_transitions` (from, to) | unused | the lifecycle history written by every transition |
+| `permit_status_transitions` (from, to) | unused: a reference table of allowed status pairs, not a history | optionally seeded from `PermitLifecycle` per lifecycle model (needs an additive model column); the code model stays authoritative |
 | `inspections`, `inspection_findings` | unused | pre-start verification and active check-ins |
 | `permit_extensions` | unused | extension requests and decisions |
 | `attachments` (links to isolation, gate, stop-work, permit, inspection...) | unused | evidence files (photos, certificates), with retention rules D3-9 |

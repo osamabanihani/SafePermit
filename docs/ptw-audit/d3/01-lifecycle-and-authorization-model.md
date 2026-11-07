@@ -56,7 +56,7 @@ stateDiagram-v2
     ACTIVE --> EXPIRED: window ends (work must stop; see recovery)
 ```
 
-Rules that apply to every transition: it is one server transaction with an optimistic version check; it writes an audit row and a `permit_status_transitions` row (table exists, unused today); it re-evaluates the live safety blockers (gates, isolations, SIMOPS, stop-work, competence, high residual risk); any change to permit content after approval returns it to review, which invalidates issue, verification and authorisation.
+Rules that apply to every transition: it is one server transaction with an optimistic version check; it writes an audit row (the audit log is the history; `permit_status_transitions` is a reference table of allowed from/to pairs, empty and unused today, which `PermitLifecycle` can later seed); it re-evaluates the live safety blockers (gates, isolations, SIMOPS, stop-work, competence, high residual risk); any change to permit content after approval returns it to review, which invalidates issue, verification and authorisation.
 
 ## 3. Stage definitions
 
@@ -73,7 +73,7 @@ For each stage: who, what, evidence, preconditions and blocks, acknowledgements,
 * **Role:** an *authorised issuer*: a person holding a new permission `permit.issue`. Not the requester and, for high tiers, not a reviewer of the same permit (D3-1). **SYSTEM_ADMIN / ORG_ADMIN do not hold it by default.**
 * **Actions and evidence:** confirms scope, validity window (within the type's maximum), special conditions and required pre-start checks; records an issue statement.
 * **Preconditions and blocks:** status `APPROVED`; start time reached or within the allowed early-issue limit; end not passed; live safety blockers clear; competence valid.
-* **DB:** `permits.status = ISSUED`, `issued_at`, `issued_by` (columns exist; today they are set at activation), new nullable `valid_from`, `valid_until`, `issue_conditions`; one `permit_status_transitions` row.
+* **DB:** `permits.status = ISSUED`, `issued_at`, `issued_by` (columns exist; today they are set at activation), new nullable `valid_from`, `valid_until`, `issue_conditions`.
 * **UI:** issuer queue "Permits to issue".
 * **Audit:** `PERMIT_ISSUED`. **Notifications:** supervisor and workers: "Permit issued, pre-start verification required".
 * **Failure and recovery:** the issuer may **withdraw issue** (back to `APPROVED`, reason required, audited); `CANCELLED` if the job is abandoned.
@@ -150,7 +150,7 @@ See `02-feature-inventory-and-traceability.md`. In short: AI suggestions stay ad
 
 * **Stop work** (existing) keeps its case, evidence and Safety Officer resume authority; resume now returns to `ISSUED` (re-verification) rather than directly to `ACTIVE`. *This changes today's behaviour (active goes back to Safety review and then, on approval, is re-activated by an Admin); it is part of D3-5.*
 * **Planned suspension** (shift end, weather): a distinct event, reversible by the Supervisor after re-checking conditions; not a stop-work case.
-* **Handover:** outgoing and incoming performing authority both acknowledge; isolation ownership transfers by name (OSHA 1910.147 (f)(4) principle); stored with `permit_workers` and `permit_status_transitions`.
+* **Handover:** outgoing and incoming performing authority both acknowledge; isolation ownership transfers by name (OSHA 1910.147 (f)(4) principle); stored with `permit_workers` and the audit log.
 * **Expiry:** at the end of the window an `ACTIVE` permit becomes `EXPIRED`; the Supervisor must make the work safe; continuation needs an **extension** (`permit_extensions`, exists unused): request, re-verification of controls, re-issue by the issuer.
 
 ## 7. Notifications and audit events

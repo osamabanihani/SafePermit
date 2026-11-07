@@ -7,7 +7,7 @@
 | Statuses | new string values (`ISSUED`, `PRESTART_VERIFIED`, `READY_TO_START`, `COMPLETED`); status is a string column, so no schema break | all existing rows keep their values |
 | `permits` | nullable columns `lifecycle_model` (default `LEGACY`), `valid_from`, `valid_until`, `issue_conditions`, `prestart_verified_at/by`, `start_authorized_at/by`, `completed_at`; `issued_at/by` and `actual_start_at` already exist | existing rows get `lifecycle_model = LEGACY`; `issued_at/by` stay as written (issue and start were one act); nothing rewritten |
 | `organization_settings` | key `lifecycle_model` (default `LEGACY`) | none |
-| Reused unused tables | `permit_workers` (acknowledgements), `permit_status_transitions` (history), `inspections` and `inspection_findings` (pre-start, check-ins), `permit_extensions`, `attachments` | empty today; no data to migrate |
+| Reused unused tables | `permit_workers` (acknowledgements), `permit_status_transitions` (allowed-transition reference, optional), `inspections` and `inspection_findings` (pre-start, check-ins), `permit_extensions`, `attachments` | empty today; no data to migrate |
 | New table, only if reuse proves insufficient | `permit_prestart_checks` (permit, check code, result, note, verifier, time, permit version) | n/a |
 | Permissions | new keys `permit.issue`, `permit.authorize.start`, `prestart.verify`; added to the reference data, **granted to nobody by default** | existing role-permission links untouched |
 | Audit | new action names; old ones unchanged | history untouched |
@@ -23,7 +23,7 @@ For each change: list affected features and API contracts (use the traceability 
 | Phase | Content | Needs approval | Acceptance |
 |---|---|---|---|
 | **D3-P0 (done in this step)** | design documents; **feature-surface guards** that fail if any API endpoint, sidebar destination, permit status, permission or audit action recorded in the baseline disappears | none (no behaviour change) | guards pass; every existing suite passes |
-| **D3-P1** | foundation, no policy: a `PermitLifecycle` model (states, display names, allowed transitions, live and terminal sets) used by tests; writing each transition to `permit_status_transitions` under LEGACY (observational only); client status maps tolerate unknown statuses | none (observational) | existing behaviour byte-for-byte; every existing transition produces exactly one history row |
+| **D3-P1** | foundation, no policy: a `PermitLifecycle` model (states, display names, allowed transitions, live and terminal sets) used by tests; tests that prove every transition the server performs is known to the model; client status maps tolerate unknown statuses | none (observational) | existing behaviour byte-for-byte; every transition in complete real-API journeys is in the model |
 | **D3-P2** | reference data for the new permissions and the `lifecycle_model` setting (default LEGACY); admin setting screen that is read-only until approved | D3-0, D3-1 | no role gains any power; setting visible and audited |
 | **D3-P3** | STAGED model server side: issue, withdraw, pre-start checks, briefing and acknowledgements, start authorisation, start, completion, handback; QR and reports and email extended | D3-1 to D3-11 | the acceptance tests in section 4 |
 | **D3-P4** | screens for the new roles' queues in both languages; navigation additions for STAGED only | as P3 | layout, asset and browser journey tests pass for each role in Arabic and English |
