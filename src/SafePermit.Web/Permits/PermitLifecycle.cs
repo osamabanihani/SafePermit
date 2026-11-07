@@ -1,8 +1,15 @@
 namespace SafePermit.Web.Permits;
 
+/// <summary>A permit status change the lifecycle model does not allow. It signals a bug, never a user action: no known path raises it, and nothing is written when it is thrown.</summary>
+public sealed class InvalidPermitTransitionException(string from, string to) : InvalidOperationException($"The permit lifecycle does not allow {from} to {to}.")
+{
+    public string From { get; } = from;
+    public string To { get; } = to;
+}
+
 /// <summary>
-/// The permit lifecycle as DATA: which status leads to which. This describes the LEGACY model exactly as the server behaves today (docs/ptw-audit/C, part 1); it does not decide or change any rule and
-/// no runtime code depends on it yet. It exists so tests can prove that every transition the server performs is a known one and that the sets of statuses used across the code (live, stoppable,
+/// The permit lifecycle as DATA: which status leads to which. This describes the LEGACY model exactly as the server behaves today (docs/ptw-audit/C, part 1); it does not decide or change any rule. The only runtime use is the guard in
+/// <see cref="PermitService.TransitionAsync"/>, which refuses a status change the model does not list. It also exists so tests can prove that every transition the server performs is a known one and that the sets of statuses used across the code (live, stoppable,
 /// finished...) agree with each other, and so that the staged model (docs/ptw-audit/d3) can be added beside it, never silently replacing it.
 /// </summary>
 public static class PermitLifecycle
@@ -44,6 +51,12 @@ public static class PermitLifecycle
     }
 
     public static bool IsAllowed(string from, string to) => Legacy.Contains((from, to));
+
+    /// <summary>The guard every permit status write passes through (see <see cref="PermitService.TransitionAsync"/>): a move the model does not know is refused before anything is written.</summary>
+    public static void Require(string from, string to)
+    {
+        if (!IsAllowed(from, to)) throw new InvalidPermitTransitionException(from, to);
+    }
 
     public static IReadOnlyCollection<(string From, string To)> LegacyTransitions => Legacy;
 }

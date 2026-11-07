@@ -1,4 +1,7 @@
 using System.Net;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using SafePermit.Data;
 using SafePermit.Web.Permits;
 
 namespace SafePermit.Web.Tests;
@@ -69,5 +72,32 @@ public sealed partial class PermitsApiTests
         Assert.Equal(HttpStatusCode.OK, (await early.Worker.PostJsonAsync("/api/safety/resume/request", new { permit = earlyId, reason = "Scaffold inspected and tagged" })).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await early.Safety.PostJsonAsync("/api/safety/resume/decide", new { permit = earlyId, decision = "approve", evidence = "Inspection record seen" })).StatusCode); await t3.Mark();
         Assert.Equal(["PENDING_SAFETY_REVIEW", "STOPPED", "PENDING_SAFETY_REVIEW"], t3.Seen); t3.AssertAllKnown("stop before activation");
+    }
+
+    [Fact]
+    public async Task The_guarded_path_refuses_an_unknown_transition_without_writing_anything_and_still_serves_every_known_one()
+    {
+        var f = await ReleasedTaskAsync();
+        var id = await DraftAsync(f);
+        using var scope = app.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<SafePermitDbContext>();
+        var service = scope.ServiceProvider.GetRequiredService<PermitService>();
+        var permit = await db.Permits.SingleAsync(p => p.Id == id);
+        var versionBefore = permit.Version;
+
+        // DRAFT cannot jump to ACTIVE, APPROVED or CLOSED by any route.
+        foreach (var target in new[] { PermitStatus.Active, PermitStatus.Approved, PermitStatus.Closed, PermitStatus.Stopped })
+            await Assert.ThrowsAsync<InvalidPermitTransitionException>(() => service.TransitionAsync(permit, target, _ => { }, default));
+        db.ChangeTracker.Clear();
+        var after = await db.Permits.AsNoTracking().SingleAsync(p => p.Id == id);
+        Assert.Equal(PermitStatus.Draft, after.Status); Assert.Equal(versionBefore, after.Version);     // nothing was written
+
+        // A known move works through the same function and bumps the version.
+        var fresh = await db.Permits.SingleAsync(p => p.Id == id);
+        Assert.True(await service.TransitionAsync(fresh, PermitStatus.PendingSupervisor, _ => { }, default));
+        Assert.Equal(PermitStatus.PendingSupervisor, fresh.Status); Assert.Equal(versionBefore + 1, fresh.Version);
+
+        // And through the HTTP API a stale or out-of-order request is still refused as before (no new error type reaches a user).
+        Assert.Equal(HttpStatusCode.Conflict, (await f.Admin.PostJsonAsync($"/api/permits/{id}/activate")).StatusCode);
     }
 }

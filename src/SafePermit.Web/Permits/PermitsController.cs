@@ -231,10 +231,8 @@ public sealed class PermitsController(SafePermitDbContext db, AccessContext acce
         var conflict = false;
         var response = await InTransactionAsync(async () =>
         {
-            var rows = await db.Permits.Where(p => p.Id == permit.Id && p.Version == expected).ExecuteUpdateAsync(s => s
-                .SetProperty(p => p.Status, PermitStatus.PendingSupervisor).SetProperty(p => p.ReviewCycle, cycle).SetProperty(p => p.RevisionNumber, revision)
-                .SetProperty(p => p.SubmittedAt, now).SetProperty(p => p.Version, expected + 1).SetProperty(p => p.UpdatedAt, now), cancel);
-            if (rows == 0) { conflict = true; return null; }
+            if (!await service.TransitionAsync(permit!, PermitStatus.PendingSupervisor, s => s.SetProperty(p => p.ReviewCycle, cycle).SetProperty(p => p.RevisionNumber, revision).SetProperty(p => p.SubmittedAt, now), cancel, reload: false))
+            { conflict = true; return null; }
             var record = new PermitReviewCycle
             {
                 OrganizationId = permit.OrganizationId, PermitId = permit.Id, CycleNumber = cycle, PermitVersion = expected + 1,
@@ -301,10 +299,8 @@ public sealed class PermitsController(SafePermitDbContext db, AccessContext acce
         var now = DateTime.UtcNow; var expected = permit.Version; var conflict = false; var reviewerId = UserId;
         var failure = await InTransactionAsync(async () =>
         {
-            var rows = await db.Permits.Where(p => p.Id == permit.Id && p.Version == expected).ExecuteUpdateAsync(s => s
-                .SetProperty(p => p.Status, target).SetProperty(p => p.Version, expected + 1).SetProperty(p => p.UpdatedAt, now)
-                .SetProperty(p => p.ApprovedAt, finalStep ? now : (DateTime?)null), cancel);
-            if (rows == 0) { conflict = true; return null; }
+            if (!await service.TransitionAsync(permit, target, s => s.SetProperty(p => p.ApprovedAt, finalStep ? now : (DateTime?)null), cancel, reload: false))
+            { conflict = true; return null; }
             step.Decision = decision switch { "approve" => "APPROVED", "return" => "RETURNED", _ => "REJECTED" };
             step.DecidedById = reviewerId; step.DecidedAt = now; step.Comments = string.IsNullOrEmpty(comment) ? null : comment; step.ReviewedPermitVersion = expected;
             if (decision == "reject") step.RejectionReason = comment;

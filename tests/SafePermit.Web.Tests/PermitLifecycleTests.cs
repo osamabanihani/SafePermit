@@ -1,4 +1,6 @@
 using System.Reflection;
+using System.Text.RegularExpressions;
+using static SafePermit.Web.Tests.AiAdapterTests;
 using SafePermit.Web.Permits;
 
 namespace SafePermit.Web.Tests;
@@ -62,5 +64,31 @@ public sealed class PermitLifecycleTests
         Assert.All(resumeTargets, t => Assert.Contains(t, SafetyStatus.Resumable));                // everything a resume can reach is resumable
         var expiring = PermitLifecycle.LegacyTransitions.Where(e => e.To == PermitStatus.Expired).Select(e => e.From).Order().ToArray();
         Assert.Equal(new[] { PermitStatus.Approved, PermitStatus.Active, PermitStatus.Stopped }.Order().ToArray(), expiring);   // what the expiry job touches
+    }
+
+    [Fact]
+    public void Every_permit_status_write_in_the_server_goes_through_the_guarded_path()
+    {
+        // The only code allowed to write permits.status is PermitService.TransitionAsync (the guard) and the creation of a new draft. A new direct write would bypass the lifecycle model.
+        var root = RepoFile("src/SafePermit.Web");
+        var offenders = new List<string>();
+        foreach (var file in Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories).Where(f => !f.Contains(Path.DirectorySeparatorChar + "bin" + Path.DirectorySeparatorChar) && !f.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar)))
+        {
+            var name = Path.GetFileName(file); var text = File.ReadAllText(file);
+            if (name == "PermitService.cs") continue;
+            foreach (Match m in Regex.Matches(text, @"db\.Permits[^;]{0,600}?SetProperty\(\s*\w+\s*=>\s*\w+\.Status\s*,", RegexOptions.Singleline)) offenders.Add($"{name}: direct ExecuteUpdate of permits.status near '{m.Value[..Math.Min(60, m.Value.Length)]}'");
+            foreach (Match m in Regex.Matches(text, @"\b(permit|p)\.Status\s*=\s*(?!=)")) offenders.Add($"{name}: assignment '{m.Value}'");
+        }
+        Assert.True(offenders.Count == 0, "Permit status must only change through PermitService.TransitionAsync:" + Environment.NewLine + string.Join(Environment.NewLine, offenders));
+        Assert.Contains("PermitLifecycle.Require(permit.Status, status);", File.ReadAllText(Path.Combine(root, "Permits/PermitService.cs")));
+    }
+
+    [Fact]
+    public void An_unknown_transition_is_refused_with_a_clear_error()
+    {
+        var error = Assert.Throws<InvalidPermitTransitionException>(() => PermitLifecycle.Require(PermitStatus.Approved, PermitStatus.Closed));
+        Assert.Equal((PermitStatus.Approved, PermitStatus.Closed), (error.From, error.To));
+        Assert.Contains("APPROVED to CLOSED", error.Message);
+        PermitLifecycle.Require(PermitStatus.Approved, PermitStatus.Active);      // a known one passes silently
     }
 }

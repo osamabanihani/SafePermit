@@ -158,7 +158,7 @@ The full traceability matrix is `02-feature-inventory-and-traceability.md`. The 
 | # | Item | Status | Behaviour change |
 |---|---|---|---|
 | S1 | `PermitLifecycle` model as data (legacy transitions, terminal and live sets) with consistency tests and real-API journey characterisation (return, stop, resume, reject, cancel, close) | **done in this step** (`PermitLifecycle.cs`, `PermitLifecycleTests`, `PermitsTests.Lifecycle`) | none; no runtime code uses it |
-| S2 | one server function through which every permit status write passes, asserting the transition is in the model (fails closed on an unknown one) | next | none for any known path; the guard only trips on a bug |
+| S2 | one server function through which every permit status write passes, asserting the transition is in the model (fails closed on an unknown one) | **done** (`PermitService.TransitionAsync` is the only writer; Submit and Decide now use it; static test fails on any new direct write) | none for any known path (verified by 612 tests, 104 browser tests and the 3 end-to-end scripts); the guard only trips on a bug |
 | S3 | client status maps and report lists tolerate unknown statuses and carry labels for the staged statuses | next | none under LEGACY |
 | S4 | policy-record infrastructure (`policy_documents`, approval workflow, hash and approvals), inert | after S2 | none |
 | S5 | reference data: new permission keys (granted to nobody), `lifecycle_model` setting (LEGACY), read-only admin display | after S4 | none |
@@ -183,7 +183,7 @@ Set the company back to LEGACY (new permits only). Permits keep the model they w
 
 ## 7. Which safe phase begins first
 
-**D3-P1, the foundation.** S1 is done in this step. **Begin with S2 (the single guarded status-write path), then S3 (client status tolerance).** Both are non-policy and change no behaviour; they make the later staged model safe to add because every transition will pass through one checked place and every client will cope with new statuses. S4 and S5 follow. No HSE decision is needed for any of them. D3-P3 (the staged lifecycle and the issuer model) starts only when the blocking decisions in section 3 are approved and recorded.
+**D3-P1, the foundation.** S1 and S2 are done. **Next is S3 (client status tolerance), then S4 and S5.** Both are non-policy and change no behaviour; they make the later staged model safe to add because every transition will pass through one checked place and every client will cope with new statuses. S4 and S5 follow. No HSE decision is needed for any of them. D3-P3 (the staged lifecycle and the issuer model) starts only when the blocking decisions in section 3 are approved and recorded.
 
 ## 8. Honest limits
 

@@ -99,11 +99,13 @@ public sealed class PermitService(SafePermitDbContext db, PermitConfiguration co
     // ---------------------------------------------------------------- state changes
 
     /// <summary>
-    /// Optimistic transition: succeeds only when nobody changed the permit since it was read (version check in the same UPDATE). The caller sets the columns
-    /// that belong to the transition; status, version and updated_at are always set here.
+    /// THE ONE PATH for changing a permit's status. The move must be a transition of the lifecycle model (<see cref="PermitLifecycle"/>, otherwise <see cref="InvalidPermitTransitionException"/> and nothing is
+    /// written), and it is optimistic: it succeeds only when nobody changed the permit since it was read (version check in the same UPDATE). The caller sets the columns that belong to the transition; status,
+    /// version and updated_at are always set here. <paramref name="reload"/> false keeps the caller's in-memory permit as it was read (for callers that go on using the previous status or hold an untracked copy).
     /// </summary>
-    public async Task<bool> TransitionAsync(Permit permit, string status, Action<UpdateSettersBuilder<Permit>> columns, CancellationToken cancel)
+    public async Task<bool> TransitionAsync(Permit permit, string status, Action<UpdateSettersBuilder<Permit>> columns, CancellationToken cancel, bool reload = true)
     {
+        PermitLifecycle.Require(permit.Status, status);
         var expected = permit.Version; var now = DateTime.UtcNow;
         var rows = await db.Permits.Where(p => p.Id == permit.Id && p.Version == expected).ExecuteUpdateAsync(setters =>
         {
@@ -111,7 +113,7 @@ public sealed class PermitService(SafePermitDbContext db, PermitConfiguration co
             columns(setters);
         }, cancel);
         if (rows == 0) return false;
-        await db.Entry(permit).ReloadAsync(cancel);
+        if (reload) await db.Entry(permit).ReloadAsync(cancel);
         return true;
     }
 
