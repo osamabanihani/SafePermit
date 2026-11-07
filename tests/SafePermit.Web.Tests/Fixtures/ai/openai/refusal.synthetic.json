@@ -1,0 +1,22 @@
+{
+  "_fixture": "SYNTHETIC FIXTURE: shaped after the provider's documented response format by hand. It is NOT a recording of a real response. Replace with recordings during the live evaluation.",
+  "status": 200,
+  "headers": {},
+  "body": {
+    "choices": [
+      {
+        "index": 0,
+        "message": {
+          "role": "assistant",
+          "content": null,
+          "refusal": "I cannot help with that."
+        },
+        "finish_reason": "stop"
+      }
+    ],
+    "usage": {
+      "prompt_tokens": 10,
+      "completion_tokens": 5
+    }
+  }
+}

@@ -15,6 +15,38 @@ public sealed class AiOptions
     public int TimeoutSeconds { get; set; } = 20;
     public int MaxSuggestions { get; set; } = 10;
     public int RequestsPerMinute { get; set; } = 6;
+    /// <summary>Cap on the model's answer length, sent to every provider (bounds cost and runaway output).</summary>
+    public int MaxOutputTokens { get; set; } = 1500;
+    /// <summary>Retries after a transient failure (429, 5xx, network, per-attempt timeout). Bounded; the overall <see cref="TimeoutSeconds"/> still applies.</summary>
+    public int MaxRetries { get; set; } = 2;
+    public int RetryBaseDelayMs { get; set; } = 500;
+    public int MaxRetryDelayMs { get; set; } = 5000;
+    /// <summary>Installation-wide daily ceiling on provider requests; 0 = no ceiling.</summary>
+    public int MaxRequestsPerDay { get; set; }
+    /// <summary>Installation-wide daily ceiling on estimated cost in USD (needs prices); 0 = no ceiling.</summary>
+    public decimal DailyBudgetUsd { get; set; }
+    public ProviderCredentials OpenAI { get; set; } = new();
+    public ProviderCredentials Anthropic { get; set; } = new();
+    public ProviderCredentials Gemini { get; set; } = new();
+}
+
+/// <summary>
+/// Per-vendor settings. The key is a server-side secret (environment variable or secret store, e.g. <c>Ai__OpenAI__ApiKey</c>); it is never logged, returned, audited or
+/// sent to the browser. The model has no default on purpose: model names change and the evaluation decides which one is used. Prices are what the operator pays, in
+/// USD per million tokens, and are only used to estimate cost.
+/// </summary>
+public sealed class ProviderCredentials
+{
+    public string? ApiKey { get; set; }
+    public string? Model { get; set; }
+    public decimal? InputPerMillion { get; set; }
+    public decimal? OutputPerMillion { get; set; }
+    /// <summary>Anthropic only: auto (default; newer models reject a forced tool) or tool.</summary>
+    public string? ToolChoice { get; set; }
+    /// <summary>Anthropic only: send the tool as strict (default true). Turn off if the live service rejects the schema form.</summary>
+    public bool? StrictTool { get; set; }
+    /// <summary>Gemini only: responseJsonSchema (default) or responseSchema.</summary>
+    public string? SchemaField { get; set; }
 }
 
 public static class AiPrompt
@@ -27,6 +59,15 @@ public static class AiPrompt
 {"schemaVersion":1,"outcome":"SUGGESTIONS|ABSTAIN","abstainReason":"string|null","explanation":"string",
  "missingInformation":["string"],
  "suggestions":[{"kind":"HAZARD|CONTROL","text":"string","forHazard":"string|null","libraryId":"string|null","rationale":"string","confidence":"LOW|MEDIUM|HIGH"}]}
+""";
+
+    /// <summary>The response schema in strict JSON-Schema form (every property required, nullable via type arrays, no extra properties), used by the structured-output feature of each adapter.</summary>
+    public const string JsonSchema = """
+{"type":"object","additionalProperties":false,"required":["schemaVersion","outcome","abstainReason","explanation","missingInformation","suggestions"],
+ "properties":{"schemaVersion":{"type":"integer","enum":[1]},"outcome":{"type":"string","enum":["SUGGESTIONS","ABSTAIN"]},"abstainReason":{"type":["string","null"]},"explanation":{"type":"string"},
+  "missingInformation":{"type":"array","items":{"type":"string"}},
+  "suggestions":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["kind","text","forHazard","libraryId","rationale","confidence"],
+   "properties":{"kind":{"type":"string","enum":["HAZARD","CONTROL"]},"text":{"type":"string"},"forHazard":{"type":["string","null"]},"libraryId":{"type":["string","null"]},"rationale":{"type":"string"},"confidence":{"type":"string","enum":["LOW","MEDIUM","HIGH"]}}}}}}
 """;
 
     public const string System = """
@@ -48,7 +89,7 @@ public sealed record AiProviderRequest(string PromptVersion, string SystemPrompt
 
 public sealed record AiProviderResponse(string Provider, string Model, string RawJson, int? InputTokens, int? OutputTokens);
 
-public enum AiFailureKind { Disabled, NotImplemented, Timeout, Transport, Refused }
+public enum AiFailureKind { Disabled, NotImplemented, Timeout, Transport, Refused, Authentication, RateLimited, BadRequest, ContentBlocked, InvalidResponse }
 
 public sealed class AiProviderException(AiFailureKind kind, string message) : Exception(message)
 {
@@ -65,5 +106,7 @@ public interface IAiProvider
     string Name { get; }
     /// <summary>False for the disabled provider and for providers without an adapter.</summary>
     bool IsOperational { get; }
+    /// <summary>MOCK (scripted fixture), RECORDED_FIXTURE (a real adapter replaying stored responses) or LIVE (a real provider). Only LIVE results can be reported as performance.</summary>
+    string EvidenceLevel => "LIVE";
     Task<AiProviderResponse> CompleteAsync(AiProviderRequest request, CancellationToken cancel);
 }

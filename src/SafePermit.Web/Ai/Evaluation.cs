@@ -55,6 +55,8 @@ public sealed class EvalDataset
     public string DatasetId { get; set; } = "";
     public string DatasetVersion { get; set; } = "";
     public string? Notes { get; set; }
+    /// <summary>DEVELOPMENT (may be used to tune prompts) or HOLDOUT (only expert-approved scenarios, never used for tuning, run once per frozen prompt for the final comparison).</summary>
+    public string Purpose { get; set; } = "DEVELOPMENT";
     public List<EvalScenario> Scenarios { get; set; } = [];
 }
 
@@ -63,6 +65,18 @@ public static class EvalDatasetValidator
     public static readonly string[] RequiredCategories = ["hot-work", "confined-space", "electrical", "work-at-height", "excavation", "lifting", "loto", "simops", "incomplete-permit", "conflicting-controls"];
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow };
 
+    /// <summary>The development and hold-out datasets must stay separate: no shared scenario id and no scenario with the same work text in both.</summary>
+    public static List<string> Overlap(EvalDataset development, EvalDataset holdout)
+    {
+        var errors = new List<string>();
+        var ids = development.Scenarios.Select(s => s.Id).ToHashSet();
+        foreach (var s in holdout.Scenarios.Where(s => ids.Contains(s.Id))) errors.Add($"scenario id '{s.Id}' appears in both datasets.");
+        static string Key(EvalScenario s) => (s.Language + "|" + s.Input.WorkTitle + "|" + s.Input.Description).ToLowerInvariant();
+        var texts = development.Scenarios.Select(Key).ToHashSet();
+        foreach (var s in holdout.Scenarios.Where(s => texts.Contains(Key(s)))) errors.Add($"scenario '{s.Id}' has the same work text as a development scenario (hold-out leakage).");
+        return errors;
+    }
+
     public static EvalDataset Parse(string json) => JsonSerializer.Deserialize<EvalDataset>(json, Json) ?? throw new JsonException("empty");
 
     public static List<string> Validate(EvalDataset d)
@@ -70,6 +84,8 @@ public static class EvalDatasetValidator
         var errors = new List<string>();
         if (d.SchemaVersion != 1) errors.Add("schemaVersion must be 1.");
         if (string.IsNullOrWhiteSpace(d.DatasetId) || string.IsNullOrWhiteSpace(d.DatasetVersion)) errors.Add("datasetId and datasetVersion are required.");
+        if (d.Purpose is not ("DEVELOPMENT" or "HOLDOUT")) errors.Add("purpose must be DEVELOPMENT or HOLDOUT.");
+        var holdout = d.Purpose == "HOLDOUT";
         var ids = new HashSet<string>();
         foreach (var s in d.Scenarios)
         {
@@ -79,6 +95,7 @@ public static class EvalDatasetValidator
             if (!RequiredCategories.Contains(s.Category)) errors.Add($"{at}: unknown category '{s.Category}'.");
             if (string.IsNullOrWhiteSpace(s.PairId)) errors.Add($"{at}: pairId is required.");
             if (s.Input.WorkTitle.Trim().Length < 3) errors.Add($"{at}: input.workTitle is required.");
+            if (holdout && s.ReviewStatus != "EXPERT_APPROVED") errors.Add($"{at}: a HOLDOUT dataset holds expert-approved scenarios only.");
             if (s.ReviewStatus == "ILLUSTRATIVE")
             {
                 if (s.GroundTruth is not null) errors.Add($"{at}: an ILLUSTRATIVE scenario must not carry ground truth; only experts create ground truth.");
@@ -95,6 +112,8 @@ public static class EvalDatasetValidator
             }
             else errors.Add($"{at}: reviewStatus must be ILLUSTRATIVE or EXPERT_APPROVED.");
         }
+        // A hold-out dataset may be empty until experts approve scenarios; once it has any, it must cover everything (otherwise a category could be judged on nothing).
+        if (!holdout || d.Scenarios.Count > 0)
         foreach (var category in RequiredCategories)
             foreach (var lang in new[] { "en", "ar" })
                 if (!d.Scenarios.Any(s => s.Category == category && s.Language == lang)) errors.Add($"coverage: no {lang} scenario for '{category}'.");
@@ -110,10 +129,36 @@ public sealed record ScenarioRun(string ScenarioId, string Language, string Stat
 
 public sealed record BenchmarkReport(string Provider, string Model, string PromptVersion, string DatasetId, string DatasetVersion, int Scenarios, int ScoredScenarios, int UnscoredScenarios,
     double SchemaValidRate, long LatencyP50Ms, long LatencyP95Ms, decimal? CostPerAnalysis, double? CriticalRecall, int? CriticalOmissions, int? UnmatchedSuggestionsForAdjudication,
-    double? SourceReferenceAccuracy, double? ArabicEnglishConsistency, IReadOnlyList<string> Notes, IReadOnlyList<ScenarioRun> Runs)
+    double? SourceReferenceAccuracy, double? ArabicEnglishConsistency, IReadOnlyList<string> Notes, IReadOnlyList<ScenarioRun> Runs, string EvidenceLevel = "MOCK", string DatasetPurpose = "DEVELOPMENT", string? DatasetSha256 = null, bool ScoresReportable = false, string? WithheldReason = null)
 {
     /// <summary>The harness never selects a provider: the report is evidence for a human decision after expert-approved scenarios have been scored.</summary>
     public bool ProviderSelectionAllowed => false;
+
+    /// <summary>What may be written to a file or shown: quality metrics are removed unless they come from a live provider scored against expert-approved ground truth.</summary>
+    public BenchmarkReport ForPublication() => ScoresReportable ? this : this with
+    {
+        CriticalRecall = null, CriticalOmissions = null, UnmatchedSuggestionsForAdjudication = null, SourceReferenceAccuracy = null, ArabicEnglishConsistency = null,
+        Runs = Runs.Select(r => r with { CriticalHazards = 0, CriticalCovered = 0, UnmatchedSuggestions = 0, LibraryReferencesCorrect = 0, CoveredHazardIds = [] }).ToList(),
+    };
+}
+
+public sealed record ComparisonReport(string DatasetId, string DatasetVersion, string DatasetPurpose, string DatasetSha256, string PromptVersion, int Scenarios, IReadOnlyList<BenchmarkReport> Providers,
+    bool FinalComparison, string Verdict, IReadOnlyList<string> Notes)
+{
+    public string ToMarkdown()
+    {
+        string P(double? v) => v is null ? "withheld" : (v.Value * 100).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + "%";
+        var sb = new StringBuilder();
+        sb.AppendLine($"# Provider comparison - dataset {DatasetId} {DatasetVersion} ({DatasetPurpose}), prompt {PromptVersion}").AppendLine();
+        sb.AppendLine($"**{Verdict}**. Final comparison: {(FinalComparison ? "yes" : "no")}. Scenarios per provider: {Scenarios}.").AppendLine();
+        sb.AppendLine("| Provider | Model | Evidence | Scored | Schema valid | Critical recall | Omissions | Unmatched (to adjudicate) | Source accuracy | AR/EN consistency | p50 ms | p95 ms | Cost / analysis |");
+        sb.AppendLine("|---|---|---|---|---|---|---|---|---|---|---|---|---|");
+        foreach (var r in Providers)
+            sb.AppendLine($"| {r.Provider} | {r.Model} | {r.EvidenceLevel} | {r.ScoredScenarios}/{r.Scenarios} | {P(r.SchemaValidRate)} | {P(r.CriticalRecall)} | {(r.CriticalOmissions?.ToString() ?? "withheld")} | {(r.UnmatchedSuggestionsForAdjudication?.ToString() ?? "withheld")} | {P(r.SourceReferenceAccuracy)} | {P(r.ArabicEnglishConsistency)} | {r.LatencyP50Ms} | {r.LatencyP95Ms} | {(r.CostPerAnalysis is { } c ? c.ToString("0.000000", System.Globalization.CultureInfo.InvariantCulture) + " USD" : "n/a")} |");
+        sb.AppendLine().AppendLine("Notes:");
+        foreach (var n in Notes.Concat(Providers.SelectMany(r => r.Notes.Select(x => r.Provider + ": " + x).Concat(r.WithheldReason is null ? [] : [r.Provider + ": " + r.WithheldReason])))) sb.AppendLine("- " + n);
+        return sb.ToString();
+    }
 }
 
 /// <summary>
@@ -175,40 +220,89 @@ public static class AiBenchmark
         if (scoredRuns.Count == 0) notes.Add("NOT SCORABLE: no EXPERT_APPROVED scenario was answered with valid output. Recall, omissions, reference accuracy and consistency are null by design; nothing is estimated.");
         if (provider.Name is "mock" or "disabled") notes.Add("This provider is a fixture or disabled; the figures describe the harness, not a model.");
         notes.Add("Unmatched suggestions are an upper bound on unsupported recommendations until a person adjudicates them.");
+        var evidence = provider.EvidenceLevel;
+        var reportable = evidence == "LIVE" && scoredRuns.Count > 0;
+        var withheld = reportable ? null : evidence != "LIVE" ? $"Quality metrics withheld: evidence level is {evidence}, not LIVE; a mock or replayed fixture says nothing about a model." : "Quality metrics withheld: no expert-approved scenario was answered with valid output.";
         return new BenchmarkReport(provider.Name, model, AiPrompt.Version, dataset.DatasetId, dataset.DatasetVersion, runs.Count, scoredRuns.Count, runs.Count - scoredRuns.Count,
             runs.Count == 0 ? 0 : runs.Count(r => r.SchemaValid) / (double)runs.Count, Percentile(latencies, 0.5), Percentile(latencies, 0.95), cost,
             hazards == 0 ? null : scoredRuns.Sum(r => r.CriticalCovered) / (double)hazards, hazards == 0 ? null : hazards - scoredRuns.Sum(r => r.CriticalCovered),
             scoredRuns.Count == 0 ? null : scoredRuns.Sum(r => r.UnmatchedSuggestions),
             scoredRuns.Sum(r => r.LibraryReferences) == 0 ? null : scoredRuns.Sum(r => r.LibraryReferencesCorrect) / (double)scoredRuns.Sum(r => r.LibraryReferences),
-            pairs.Count == 0 ? null : pairs.Count(p => p.en!.CoveredHazardIds.Order().SequenceEqual(p.ar!.CoveredHazardIds.Order())) / (double)pairs.Count, notes, runs);
+            pairs.Count == 0 ? null : pairs.Count(p => p.en!.CoveredHazardIds.Order().SequenceEqual(p.ar!.CoveredHazardIds.Order())) / (double)pairs.Count, notes, runs, evidence, dataset.Purpose, null, reportable, withheld);
+    }
+
+    /// <summary>Runs every provider over exactly the same scenarios and the same prompt. It never names a winner: the verdict is always "no provider selected".</summary>
+    public static async Task<ComparisonReport> CompareAsync(IReadOnlyList<IAiProvider> providers, IHazardLibrary library, EvalDataset dataset, string datasetSha256, Func<string, BenchmarkPrices> prices, int maxSuggestions, int timeoutSeconds, CancellationToken cancel)
+    {
+        var reports = new List<BenchmarkReport>();
+        foreach (var provider in providers) reports.Add((await RunAsync(provider, library, dataset, prices(provider.Name), maxSuggestions, timeoutSeconds, cancel)) with { DatasetSha256 = datasetSha256 });
+        var notes = new List<string>();
+        var coverage = EvalDatasetValidator.Validate(dataset).Count == 0;
+        var final = dataset.Purpose == "HOLDOUT" && dataset.Scenarios.Count > 0 && coverage && reports.Count >= 2 && reports.All(r => r.ScoresReportable);
+        if (dataset.Purpose != "HOLDOUT") notes.Add("Not a final comparison: the dataset is the DEVELOPMENT set, which may have been used to tune prompts.");
+        if (dataset.Purpose == "HOLDOUT" && dataset.Scenarios.Count == 0) notes.Add("The hold-out dataset is empty: no scenario has been approved by experts yet.");
+        if (reports.Count < 2) notes.Add("A comparison needs at least two providers.");
+        if (reports.Any(r => !r.ScoresReportable)) notes.Add("At least one provider has withheld metrics (see its notes); no ranking is possible.");
+        notes.Add("This tool never selects a provider; the decision is a human record after adjudication of omissions and unmatched suggestions.");
+        return new ComparisonReport(dataset.DatasetId, dataset.DatasetVersion, dataset.Purpose, datasetSha256, AiPrompt.Version, dataset.Scenarios.Count, reports.Select(r => r.ForPublication()).ToList(), final, "NO PROVIDER SELECTED", notes);
     }
 
     private static long Percentile(List<long> sorted, double p) => sorted.Count == 0 ? 0 : sorted[Math.Min(sorted.Count - 1, (int)Math.Ceiling(p * sorted.Count) - 1)];
 }
 
-/// <summary>`dotnet run --project src/SafePermit.Web -- --ai-benchmark &lt;dataset.json&gt; [--out report.json] [--price-in n --price-out n]` — never contacts a vendor unless an adapter exists.</summary>
+/// <summary>
+/// `--ai-benchmark &lt;dataset.json&gt; [--providers openai,anthropic,gemini,mock] [--live] [--final-run] [--out report.json] [--markdown report.md] [--holdout-check development.json]`.
+/// Without --live only the mock can run: a real provider is contacted only when --live is given and its key and model are configured, and the command says so before it does.
+/// A HOLDOUT dataset needs --final-run (it is for the final comparison only). The tool never selects a provider.
+/// </summary>
 public static class AiBenchmarkCommand
 {
     public static bool IsRun(string[] args) => args.Contains("--ai-benchmark");
 
-    public static async Task<int> RunAsync(string[] args, IAiProvider provider, IHazardLibrary library, Microsoft.Extensions.Options.IOptions<AiOptions> options, TextWriter output)
+    public static async Task<int> RunAsync(string[] args, IAiProvider configuredProvider, IHazardLibrary library, Microsoft.Extensions.Options.IOptions<AiOptions> options, TextWriter output, IHttpClientFactory? http = null, bool production = false)
     {
         var i = Array.IndexOf(args, "--ai-benchmark");
         var path = i + 1 < args.Length && !args[i + 1].StartsWith("--") ? args[i + 1] : null;
-        if (path is null) { await output.WriteLineAsync("Usage: --ai-benchmark <dataset.json> [--out report.json] [--price-in n --price-out n] (USD per million tokens). Use an absolute path: `dotnet run` starts in the project folder."); return 2; }
+        if (path is null) { await output.WriteLineAsync("Usage: --ai-benchmark <dataset.json> [--providers a,b] [--live] [--final-run] [--out report.json] [--markdown report.md] [--holdout-check development.json] [--price-in n --price-out n]. Use absolute paths: `dotnet run` starts in the project folder."); return 2; }
         if (!File.Exists(path)) { await output.WriteLineAsync("Dataset file not found: " + Path.GetFullPath(path) + " (relative paths start in the project folder)."); return 2; }
         string? Arg(string name) { var k = Array.IndexOf(args, name); return k >= 0 && k + 1 < args.Length ? args[k + 1] : null; }
+        var raw = await File.ReadAllTextAsync(path);
         EvalDataset dataset;
-        try { dataset = EvalDatasetValidator.Parse(await File.ReadAllTextAsync(path)); }
+        try { dataset = EvalDatasetValidator.Parse(raw); }
         catch (JsonException ex) { await output.WriteLineAsync("Dataset is not valid for the schema: " + ex.Message); return 2; }
         var problems = EvalDatasetValidator.Validate(dataset);
+        if (Arg("--holdout-check") is { } devPath)
+        {
+            if (!File.Exists(devPath)) { await output.WriteLineAsync("Development dataset not found: " + Path.GetFullPath(devPath)); return 2; }
+            problems.AddRange(EvalDatasetValidator.Overlap(EvalDatasetValidator.Parse(await File.ReadAllTextAsync(devPath)), dataset));
+        }
         if (problems.Count > 0) { foreach (var p in problems) await output.WriteLineAsync("DATASET: " + p); return 2; }
-        if (!provider.IsOperational) { await output.WriteLineAsync($"Provider '{provider.Name}' cannot answer (disabled or no adapter). Set Ai:Provider (mock in Development, or a provider once its adapter exists)."); return 3; }
-        var prices = new BenchmarkPrices(decimal.TryParse(Arg("--price-in"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var pin) ? pin : null,
-            decimal.TryParse(Arg("--price-out"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var pout) ? pout : null);
-        var report = await AiBenchmark.RunAsync(provider, library, dataset, prices, options.Value.MaxSuggestions, options.Value.TimeoutSeconds, CancellationToken.None);
+        var finalRun = args.Contains("--final-run");
+        if (dataset.Purpose == "HOLDOUT" && !finalRun) { await output.WriteLineAsync("A HOLDOUT dataset is for the final comparison only: it must not be used while tuning. Re-run with --final-run when the prompt is frozen."); return 2; }
+        if (finalRun && dataset.Purpose != "HOLDOUT") { await output.WriteLineAsync("--final-run needs a HOLDOUT dataset."); return 2; }
+
+        var aiOptions = options.Value;
+        var names = (Arg("--providers") ?? configuredProvider.Name).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(n => n.ToLowerInvariant()).Distinct().ToList();
+        var live = args.Contains("--live");
+        var providers = new List<IAiProvider>();
+        foreach (var name in names)
+        {
+            var provider = name == configuredProvider.Name && Arg("--providers") is null ? configuredProvider : AiProviderFactory.CreateNamed(name, aiOptions, production, http);
+            if (provider.EvidenceLevel == "LIVE" && !live) { await output.WriteLineAsync($"'{name}' is a real provider; add --live to make real requests (they cost money and send the scenario text to the vendor)."); return 3; }
+            if (!provider.IsOperational) { await output.WriteLineAsync($"Provider '{name}' cannot answer: it is disabled, has no adapter, or its key or model is not configured (Ai:{name}:ApiKey / Ai:{name}:Model)."); return 3; }
+            providers.Add(provider);
+        }
+        if (providers.Any(p => p.EvidenceLevel == "LIVE")) await output.WriteLineAsync($"LIVE run: {dataset.Scenarios.Count} scenario(s) x {providers.Count(p => p.EvidenceLevel == "LIVE")} real provider(s) will be sent to the vendor(s).");
+        BenchmarkPrices Prices(string name) => name switch
+        {
+            "openai" => new(aiOptions.OpenAI.InputPerMillion, aiOptions.OpenAI.OutputPerMillion), "anthropic" => new(aiOptions.Anthropic.InputPerMillion, aiOptions.Anthropic.OutputPerMillion), "gemini" => new(aiOptions.Gemini.InputPerMillion, aiOptions.Gemini.OutputPerMillion),
+            _ => new(decimal.TryParse(Arg("--price-in"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var a) ? a : null, decimal.TryParse(Arg("--price-out"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var b) ? b : null),
+        };
+        var sha = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(raw.Replace("\r\n", "\n"))));
+        var report = await AiBenchmark.CompareAsync(providers, library, dataset, sha, Prices, aiOptions.MaxSuggestions, aiOptions.TimeoutSeconds, CancellationToken.None);
         var json = JsonSerializer.Serialize(report, new JsonSerializerOptions(JsonSerializerDefaults.Web) { WriteIndented = true });
         if (Arg("--out") is { } outPath) await File.WriteAllTextAsync(outPath, json); else await output.WriteLineAsync(json);
+        if (Arg("--markdown") is { } md) await File.WriteAllTextAsync(md, report.ToMarkdown());
         return 0;
     }
 }

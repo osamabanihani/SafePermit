@@ -1,0 +1,11 @@
+{
+  "_fixture": "SYNTHETIC FIXTURE: shaped after the provider's documented response format by hand. It is NOT a recording of a real response. Replace with recordings during the live evaluation.",
+  "status": 500,
+  "headers": {},
+  "body": {
+    "error": {
+      "message": "The server had an error",
+      "type": "server_error"
+    }
+  }
+}

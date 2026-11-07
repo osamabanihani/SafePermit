@@ -10,6 +10,8 @@ public sealed class LocalizedText
     public string For(string language) => language == "ar" && Ar.Length > 0 ? Ar : En;
 }
 
+public sealed class HazardCategoryEntry { public string Key { get; set; } = ""; public LocalizedText Name { get; set; } = new(); }
+
 public sealed class LibrarySource { public string Title { get; set; } = ""; public string? Reference { get; set; } public string? Url { get; set; } }
 public sealed class ControlEntry { public string Id { get; set; } = ""; public LocalizedText Text { get; set; } = new(); }
 
@@ -23,6 +25,8 @@ public sealed class HazardEntry
     public List<ControlEntry> Controls { get; set; } = [];
     /// <summary>Permit type keys this hazard applies to; empty means every type.</summary>
     public List<string> PermitTypes { get; set; } = [];
+    /// <summary>Optional lower-case keywords for the kind of work (for example welding, scaffold) to help authors and reviewers; they do not change what a model is offered.</summary>
+    public List<string> WorkTags { get; set; } = [];
     public List<LibrarySource> Sources { get; set; } = [];
     public int Version { get; set; } = 1;
     /// <summary>DRAFT | IN_REVIEW | APPROVED | RETIRED</summary>
@@ -44,6 +48,8 @@ public sealed class HazardLibraryFile
     /// <summary>UNVERIFIED_PLACEHOLDER (format example, nothing usable) | EXPERT_REVIEWED (content approved by named, qualified reviewers)</summary>
     public string Status { get; set; } = "UNVERIFIED_PLACEHOLDER";
     public string? Notes { get; set; }
+    /// <summary>Hazard categories with bilingual names. When present, every entry's categoryKey must be one of them.</summary>
+    public List<HazardCategoryEntry> Categories { get; set; } = [];
     public List<HazardEntry> Entries { get; set; } = [];
 }
 
@@ -67,12 +73,21 @@ public static partial class HazardLibraryValidator
         if (f.Status is not ("UNVERIFIED_PLACEHOLDER" or "EXPERT_REVIEWED")) errors.Add("status must be UNVERIFIED_PLACEHOLDER or EXPERT_REVIEWED.");
         var placeholder = f.Status == "UNVERIFIED_PLACEHOLDER";
         var ids = new HashSet<string>();
+        var categories = new HashSet<string>();
+        foreach (var c in f.Categories)
+        {
+            if (!Key().IsMatch(c.Key)) errors.Add($"category '{c.Key}': key must be lower-case letters, digits and dashes.");
+            else if (!categories.Add(c.Key)) errors.Add($"category '{c.Key}': duplicate key.");
+            if (string.IsNullOrWhiteSpace(c.Name.En)) errors.Add($"category '{c.Key}': English name is required.");
+        }
         foreach (var e in f.Entries)
         {
             var at = $"entry '{e.Id}'";
             if (!EntryId().IsMatch(e.Id)) errors.Add($"{at}: id must look like HZ-HOT-001.");
             else if (!ids.Add(e.Id)) errors.Add($"{at}: duplicate id.");
             if (!Key().IsMatch(e.CategoryKey)) errors.Add($"{at}: categoryKey must be lower-case letters, digits and dashes.");
+            else if (categories.Count > 0 && !categories.Contains(e.CategoryKey)) errors.Add($"{at}: category '{e.CategoryKey}' is not declared in categories.");
+            foreach (var tag in e.WorkTags) if (!Key().IsMatch(tag)) errors.Add($"{at}: work tag '{tag}' is not valid.");
             if (string.IsNullOrWhiteSpace(e.Name.En)) errors.Add($"{at}: English name is required.");
             if (e.Version < 1) errors.Add($"{at}: version must be 1 or more.");
             if (!ReviewStatuses.Contains(e.ReviewStatus)) errors.Add($"{at}: reviewStatus must be one of {string.Join(", ", ReviewStatuses)}.");

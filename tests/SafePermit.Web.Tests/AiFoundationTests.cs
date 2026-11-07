@@ -82,15 +82,25 @@ public sealed class AiFoundationTests
         Assert.IsType<DisabledAiProvider>(AiProviderFactory.Create(new AiOptions { Provider = "mock" }, production: true));
     }
 
-    [Theory]
-    [InlineData("openai")] [InlineData("anthropic")] [InlineData("gemini")] [InlineData("selfhosted")] [InlineData("OpenAI")]
-    public async Task Named_vendors_have_no_adapter_and_cannot_answer(string name)
+    [Fact]
+    public async Task The_self_hosted_name_has_no_adapter_and_cannot_answer()
     {
-        var provider = AiProviderFactory.Create(new AiOptions { Provider = name }, production: false);
+        var provider = AiProviderFactory.Create(new AiOptions { Provider = "selfhosted" }, production: false);
         Assert.IsType<NotImplementedAiProvider>(provider);
         Assert.False(provider.IsOperational);
         var ex = await Assert.ThrowsAsync<AiProviderException>(() => provider.CompleteAsync(new AiProviderRequest("v", "s", "{}", "[]", "{}", "en"), default));
         Assert.Equal(AiFailureKind.NotImplemented, ex.Kind);
+    }
+
+    [Theory]
+    [InlineData("openai")] [InlineData("anthropic")] [InlineData("gemini")] [InlineData("OpenAI")]
+    public async Task Hosted_vendors_are_selected_by_name_but_stay_idle_without_a_key_and_model(string name)
+    {
+        var provider = AiProviderFactory.Create(new AiOptions { Provider = name }, production: false);
+        Assert.False(provider.IsOperational);
+        Assert.Equal(name.ToLowerInvariant(), provider.Name);
+        var ex = await Assert.ThrowsAsync<AiProviderException>(() => provider.CompleteAsync(new AiProviderRequest("v", "s", "{}", "[]", "{}", "en"), default));
+        Assert.Equal(AiFailureKind.Disabled, ex.Kind);
     }
 
     [Fact]
@@ -554,7 +564,8 @@ public sealed class AiFoundationTests
         Assert.Empty(Check(new() { ["Ai:Provider"] = "disabled" }, "Production"));
         Assert.Contains(Check(new() { ["Ai:Enabled"] = "true", ["Ai:Provider"] = "mock" }, "Development"), i => i.Key == "Ai:EvaluationReference" && i.Level == CheckLevel.Error);
         Assert.Contains(Check(new() { ["Ai:Provider"] = "mock" }, "Production"), i => i.Key == "Ai:Provider" && i.Message.Contains("production"));
-        Assert.Contains(Check(new() { ["Ai:Enabled"] = "true", ["Ai:EvaluationReference"] = "E-1", ["Ai:Provider"] = "openai" }, "Production"), i => i.Message.Contains("No adapter"));
+        Assert.Contains(Check(new() { ["Ai:Enabled"] = "true", ["Ai:EvaluationReference"] = "E-1", ["Ai:Provider"] = "openai" }, "Production"), i => i.Key == "Ai:OpenAI:ApiKey");
+        Assert.Contains(Check(new() { ["Ai:Enabled"] = "true", ["Ai:EvaluationReference"] = "E-1", ["Ai:Provider"] = "selfhosted" }, "Production"), i => i.Message.Contains("No adapter"));
         Assert.Contains(Check(new() { ["Ai:Enabled"] = "true", ["Ai:EvaluationReference"] = "E-1" }, "Production"), i => i.Message.Contains("provider is disabled"));
         Assert.Contains(Check(new() { ["Ai:Provider"] = "unknown-vendor" }, "Production"), i => i.Message.Contains("Unknown provider"));
         Assert.Empty(Check(new() { ["Ai:Enabled"] = "true", ["Ai:EvaluationReference"] = "E-1", ["Ai:Provider"] = "mock" }, "Development"));

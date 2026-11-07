@@ -8,7 +8,7 @@ using Microsoft.Extensions.Options;
 namespace SafePermit.Web.Ai;
 
 public sealed record AiAnalysisResult(string Status, AiOutput? Output, string? Provider, string? Model, string PromptVersion, long LatencyMs, int? InputTokens, int? OutputTokens,
-    IReadOnlyList<string> Errors, string InputHash)
+    IReadOnlyList<string> Errors, string InputHash, decimal? EstimatedCostUsd = null)
 {
     public const string Disclaimer = "Suggestions only. Not verified and not a safety assessment. A qualified person decides what goes into the permit.";
 }
@@ -17,7 +17,7 @@ public sealed record AiAnalysisResult(string Status, AiOutput? Output, string? P
 /// Runs one analysis: checks the switches, minimises and delimits the input, asks the provider, and validates what comes back. It holds no database context and no
 /// reference to permits, users or approvals, so it has no way to change any of them; its only product is a validated list of proposals.
 /// </summary>
-public sealed class AiAnalysisService(IAiProvider provider, IHazardLibrary library, IOptions<AiOptions> options, Microsoft.Extensions.Logging.ILogger<AiAnalysisService> log)
+public sealed class AiAnalysisService(IAiProvider provider, IHazardLibrary library, IOptions<AiOptions> options, Microsoft.Extensions.Logging.ILogger<AiAnalysisService> log, AiUsageMeter? meter = null)
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
     private AiOptions Options => options.Value;
@@ -63,6 +63,8 @@ public sealed class AiAnalysisService(IAiProvider provider, IHazardLibrary libra
         }), Json);
         var request = new AiProviderRequest(AiPrompt.Version, AiPrompt.System, untrusted, libraryJson, AiPrompt.ResponseSchema, input.Language);
 
+        if (meter is not null && !meter.TryReserve()) return Result("BUDGET_EXCEEDED", hash: hash);
+
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancel);
         timeout.CancelAfter(TimeSpan.FromSeconds(Math.Clamp(Options.TimeoutSeconds, 1, 120)));
         var clock = Stopwatch.StartNew();
@@ -73,17 +75,18 @@ public sealed class AiAnalysisService(IAiProvider provider, IHazardLibrary libra
         catch (Exception ex) when (ex is not OperationCanceledException) { log.LogWarning("AI provider {Provider} failed: {Type}", provider.Name, ex.GetType().Name); return Result("PROVIDER_ERROR", ms: clock.ElapsedMilliseconds, hash: hash); }
         clock.Stop();
 
+        var cost = meter?.Record(response.Provider, response.InputTokens, response.OutputTokens);
         var validation = new AiOutputValidator(library, Options.MaxSuggestions).Validate(response.RawJson, input.Language);
         if (!validation.Ok)
         {
             log.LogWarning("AI output rejected ({Errors}) from {Provider}", string.Join(",", validation.Errors.Take(5)), response.Provider); // codes only: never the model's text
-            return Result("OUTPUT_REJECTED", errors: validation.Errors, ms: clock.ElapsedMilliseconds, hash: hash, response: response);
+            return Result("OUTPUT_REJECTED", errors: validation.Errors, ms: clock.ElapsedMilliseconds, hash: hash, response: response, cost: cost);
         }
-        return Result(validation.Output!.Outcome == "ABSTAIN" ? "ABSTAINED" : "OK", output: validation.Output, ms: clock.ElapsedMilliseconds, hash: hash, response: response);
+        return Result(validation.Output!.Outcome == "ABSTAIN" ? "ABSTAINED" : "OK", output: validation.Output, ms: clock.ElapsedMilliseconds, hash: hash, response: response, cost: cost);
     }
 
-    private AiAnalysisResult Result(string status, AiOutput? output = null, IReadOnlyList<string>? errors = null, long ms = 0, string hash = "", AiProviderResponse? response = null) =>
-        new(status, output, response?.Provider ?? provider.Name, response?.Model, AiPrompt.Version, ms, response?.InputTokens, response?.OutputTokens, errors ?? [], hash);
+    private AiAnalysisResult Result(string status, AiOutput? output = null, IReadOnlyList<string>? errors = null, long ms = 0, string hash = "", AiProviderResponse? response = null, decimal? cost = null) =>
+        new(status, output, response?.Provider ?? provider.Name, response?.Model, AiPrompt.Version, ms, response?.InputTokens, response?.OutputTokens, errors ?? [], hash, cost);
 }
 
 /// <summary>Per-user request throttle for the AI endpoint (in memory; one company per installation).</summary>

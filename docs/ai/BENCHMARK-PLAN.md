@@ -1,15 +1,15 @@
 # Provider benchmark — harness and plan
 
-No provider has been benchmarked and **no result exists**. This phase delivers the harness and the plan; the final provider is **not** selected here and the harness never selects one (`providerSelectionAllowed` is always `false`).
+No provider has been benchmarked and **no result exists**. The harness (phase 14, extended in phase 15 to several providers with a separate hold-out set) and the plan are delivered; the final provider is **not** selected and the harness never selects one (the verdict is always `NO PROVIDER SELECTED`). The step-by-step procedure, the four evidence levels and the exact commands are in [EVALUATION-PROCEDURE.md](EVALUATION-PROCEDURE.md); this page keeps the metric definitions.
 
 ## Harness
 
 `AiBenchmark` (in `src/SafePermit.Web/Ai/Evaluation.cs`) runs one provider over every scenario of a dataset with exactly the production request builder (same redaction, delimiting, system prompt, library excerpt) and the production `AiOutputValidator`. Run (offline, never starts the web server):
 
 ```bash
-dotnet run --project src/SafePermit.Web -c Release -- --ai-benchmark C:\full\path\scenarios.json --out C:\full\path\report.json --price-in 1.00 --price-out 5.00
+dotnet run --project src/SafePermit.Web -c Release -- --ai-benchmark C:\full\path\scenarios.json --providers mock --out C:\full\path\report.json --markdown C:\full\path\report.md
 ```
-Use absolute paths (`dotnet run` starts in the project folder). Prices are USD per million tokens and are optional. The provider comes from `Ai__Provider` (`mock` in Development; real vendors only after their adapters exist). It bypasses `Ai:Enabled` on purpose: evaluation precedes enabling. Exit codes: 0 report written, 2 dataset or arguments invalid, 3 provider cannot answer.
+Use absolute paths (`dotnet run` starts in the project folder). `--providers` takes a comma list (`openai,anthropic,gemini,mock`); every provider runs the same scenarios and prompt. A real provider needs `--live` and its key and model in configuration; without them the command refuses before any request. A HOLDOUT dataset needs `--final-run`; `--holdout-check <development.json>` checks for leakage. Prices come from `Ai:<Vendor>:InputPerMillion/OutputPerMillion` (or `--price-in/--price-out` for the mock). The command bypasses `Ai:Enabled` on purpose: evaluation precedes enabling. Exit codes: 0 report written, 2 dataset or arguments invalid, 3 a provider cannot answer or `--live` is missing.
 
 ## Metrics (each defined in code and covered by tests)
 
@@ -24,7 +24,7 @@ Use absolute paths (`dotnet run` starts in the project folder). Prices are USD p
 | Latency | p50 and p95 wall time per call | all scenarios |
 | Cost per analysis | (input tokens × input price + output tokens × output price) ÷ calls; null unless tokens and prices are known | all scenarios |
 
-With no `EXPERT_APPROVED` scenario the report states `NOT SCORABLE` and leaves recall, omissions, reference accuracy and consistency `null`. A mock or disabled provider is labelled as a fixture. Nothing is estimated.
+With no `EXPERT_APPROVED` scenario the report states `NOT SCORABLE` and leaves recall, omissions, reference accuracy and consistency `null`. Published reports additionally withhold these metrics unless the provider's evidence level is `LIVE`: a mock or a replayed fixture can never produce a score. Nothing is estimated.
 
 ## Plan for the real comparison (not started)
 

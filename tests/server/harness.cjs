@@ -2,13 +2,52 @@
    installer command, API setup through real accounts, and a real browser attached to that host. Nothing here touches SafePermit_Dev.
    Run with Configuration=Release if a Debug host of this project is running (it locks the Debug output):
      node --test tests/server/*.test.cjs */
-const path = require('path'), crypto = require('crypto');
+const path = require('path'), crypto = require('crypto'), fs = require('fs'), os = require('os');
 const { spawn, spawnSync } = require('child_process');
 const repo = path.resolve(__dirname, '../..');
 const { launch } = require(path.join(repo, 'tests/helpers/browser.cjs'));
 
 const delay = ms => new Promise(r => setTimeout(r, ms));
 const run = (cmd, args, options = {}) => spawnSync(cmd, args, { cwd: repo, encoding: 'utf8', shell: process.platform === 'win32', ...options });
+/** At most SP_SERVER_TEST_SLOTS (default 4) hosts-with-browsers run at once on a machine, however many test files node starts in parallel. Observed on this suite: with a dozen or
+ *  more files at once the machine saturates and tests time out or stall; a bounded number of slots keeps `node --test tests/server/*.test.cjs` reliable. A slot belongs to a
+ *  process id and is reclaimed if that process has died. */
+async function acquireSlot() {
+  const slots = Math.max(1, Number(process.env.SP_SERVER_TEST_SLOTS || 4));
+  const base = path.join(os.tmpdir(), 'safepermit-server-test-slots');
+  fs.mkdirSync(base, { recursive: true });
+  for (let i = 0; i < 7200; i++) {
+    for (let n = 0; n < slots; n++) {
+      const dir = path.join(base, 'slot-' + n);
+      try { fs.mkdirSync(dir); fs.writeFileSync(path.join(dir, 'pid'), String(process.pid)); return dir; }
+      catch (error) {
+        if (error.code !== 'EEXIST') throw error;
+        try { process.kill(Number(fs.readFileSync(path.join(dir, 'pid'), 'utf8')), 0); }
+        catch (dead) { if (dead.code === 'ESRCH') { try { fs.rmSync(dir, { recursive: true, force: true }); } catch (_) { /* raced */ } } }
+      }
+    }
+    await delay(1000);
+  }
+  throw Error('timed out waiting for a server-test slot');
+}
+
+/** Builds the web project under a machine-wide lock. Every test file starts its own host, and node runs the files in parallel: unserialised, up to a dozen `dotnet build` runs
+ *  contend for the same bin/obj folders (and for the apphost another test's running host has open). One build at a time keeps that out of the picture; an up-to-date build is quick. */
+async function buildOnce() {
+  const lock = path.join(os.tmpdir(), 'safepermit-server-tests-build.lock');
+  for (let i = 0; ; i++) {
+    try { fs.mkdirSync(lock); break; }
+    catch (error) {
+      if (error.code !== 'EEXIST') throw error;
+      try { if (Date.now() - fs.statSync(lock).mtimeMs > 240000) fs.rmdirSync(lock); } catch (_) { /* someone else cleaned it */ }
+      if (i > 1200) throw Error('timed out waiting for the build lock');
+      await delay(500);
+    }
+  }
+  try { return run('dotnet', ['build', 'src/SafePermit.Web', '-nologo', '-v', 'q']); }
+  finally { try { fs.rmdirSync(lock); } catch (_) { /* already gone */ } }
+}
+
 const ADMIN = { email: 'admin@t.test', password: 'T-Admin-Pass-1' };
 const CODES = ['ppe', 'isolation', 'loto', 'barricade', 'tools', 'access', 'lighting', 'emergency', 'housekeeping', 'toolbox'];
 
@@ -38,7 +77,10 @@ async function startHost({ port = 5301, env: extraEnv = {} } = {}) {
   const connection = `Server=${process.env.SAFEPERMIT_TEST_SERVER || 'localhost'};Database=${database};Integrated Security=True;TrustServerCertificate=True`;
   const origin = `http://127.0.0.1:${port}`;
   let host;
-  let r = run('dotnet', ['build', 'src/SafePermit.Web', '-nologo', '-v', 'q']);
+  const slot = await acquireSlot();
+  const releaseSlot = () => { try { fs.rmSync(slot, { recursive: true, force: true }); } catch (_) { /* gone */ } };
+  process.once('exit', releaseSlot);
+  let r = await buildOnce();
   if (r.status) throw Error('build failed\n' + r.stdout);
   r = run('dotnet', ['tool', 'run', 'dotnet-ef', 'database', 'update', '--project', 'src/SafePermit.Data', '--no-build'], { env: { ...process.env, SAFEPERMIT_CONNECTION: connection } });
   if (r.status) throw Error('migrate failed\n' + r.stdout + r.stderr);
@@ -131,6 +173,7 @@ async function startHost({ port = 5301, env: extraEnv = {} } = {}) {
     if (host) spawnSync('taskkill', ['/F', '/T', '/PID', String(host.pid)], { shell: true });
     return delay(800).then(() => {
       const dropped = run('dotnet', ['tool', 'run', 'dotnet-ef', 'database', 'drop', '--force', '--project', 'src/SafePermit.Data', '--no-build'], { env: { ...process.env, SAFEPERMIT_CONNECTION: connection } });
+      releaseSlot();
       return dropped.status === 0;
     });
   };

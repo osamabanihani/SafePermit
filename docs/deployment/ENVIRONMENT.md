@@ -33,10 +33,12 @@ Never in the repository: connection string password, QR key, Stripe and Zoom sec
 | Setting | Default | Meaning |
 |---|---|---|
 | `Ai:Enabled` | `false` | master switch; the feature also needs a provider that can answer and `Ai:EvaluationReference` |
-| `Ai:Provider` | `disabled` | `disabled`, `mock` (Development and tests only), or `openai`/`anthropic`/`gemini`/`selfhosted` (**no adapter exists yet**; selecting one cannot enable the feature) |
+| `Ai:Provider` | `disabled` | `disabled`, `mock` (Development and tests only), `openai`, `anthropic`, `gemini` (adapters exist, never exercised live, idle without key and model) or `selfhosted` (no adapter) |
+| `Ai:OpenAI:*`, `Ai:Anthropic:*`, `Ai:Gemini:*` | empty | `ApiKey` (server-side secret), `Model` (no default), `InputPerMillion`/`OutputPerMillion` (your price, USD), and the vendor-specific switches described in docs/ai/PROVIDERS.md |
+| `Ai:MaxOutputTokens`, `Ai:MaxRetries`, `Ai:RetryBaseDelayMs`, `Ai:MaxRetryDelayMs`, `Ai:MaxRequestsPerDay`, `Ai:DailyBudgetUsd` | 1500, 2, 500, 5000, 0, 0 | answer cap, bounded retries, installation-wide daily ceilings (0 = none) |
 | `Ai:EvaluationReference` | empty | identifier of the signed-off provider evaluation (docs/ai/BENCHMARK-PLAN.md); required to enable |
 | `Ai:LibraryPath` | `content/hazard-library.json` | expert-reviewed hazard library; missing file = nothing offered to a model |
 | `Ai:TimeoutSeconds`, `Ai:MaxSuggestions`, `Ai:RequestsPerMinute` | 20, 10, 6 | provider timeout, answer size limit, per-user throttle |
 
-`--check-config` fails when AI is enabled without an evaluation reference or with a provider that has no adapter, when the provider name is unknown, and when the mock runs in production. No credential is stored in these settings.
+`--check-config` fails when AI is enabled without an evaluation reference, without the chosen vendor's key and model, with `selfhosted`, or with a daily budget but no prices; when the provider name is unknown; and when the mock runs in production. Never put a key in a file that is committed; use an environment variable such as `Ai__OpenAI__ApiKey`.
 

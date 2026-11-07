@@ -2,6 +2,7 @@
   "schemaVersion": 1,
   "datasetId": "safepermit-hazard-suggestion-eval",
   "datasetVersion": "0.1.0-illustrative",
+  "purpose": "DEVELOPMENT",
   "notes": "ILLUSTRATIVE SCENARIOS ONLY. Written by engineers to exercise the benchmark harness and to give experts something to review. They carry NO ground truth, are not expert-reviewed, and no accuracy figure may be derived from them. Ground truth is added only by qualified safety professionals following docs/ai/EVALUATION-DATASET.md.",
   "scenarios": [
     {

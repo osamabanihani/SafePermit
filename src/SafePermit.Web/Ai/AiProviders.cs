@@ -30,6 +30,7 @@ public sealed class MockAiProvider(Func<AiProviderRequest, string>? script = nul
     private readonly Func<AiProviderRequest, string> _script = script ?? DefaultScript;
     public string Name => "mock";
     public bool IsOperational => true;
+    public string EvidenceLevel => "MOCK";
     public List<AiProviderRequest> Requests { get; } = [];
 
     public async Task<AiProviderResponse> CompleteAsync(AiProviderRequest request, CancellationToken cancel)
@@ -57,14 +58,26 @@ public sealed class MockAiProvider(Func<AiProviderRequest, string>? script = nul
 
 public static class AiProviderFactory
 {
+    public static readonly string[] Names = ["disabled", "mock", "openai", "anthropic", "gemini", "selfhosted"];
+
+    /// <summary>The provider chosen by <c>Ai:Provider</c>.</summary>
+    public static IAiProvider Create(AiOptions options, bool production, IHttpClientFactory? http = null) => CreateNamed((options.Provider ?? "disabled").Trim().ToLowerInvariant(), options, production, http);
+
     /// <summary>
-    /// Chooses the provider from configuration and fails closed: an unknown name is the disabled provider, the mock is refused in production, and named vendors without an
-    /// adapter cannot answer. No vendor is contacted by anything built here.
+    /// Builds one provider by name and fails closed: an unknown name is the disabled provider, the mock is refused in production, and the self-hosted name has no adapter yet.
+    /// The hosted adapters exist but only answer when their key and model are configured; constructing one contacts nothing.
     /// </summary>
-    public static IAiProvider Create(AiOptions options, bool production) => (options.Provider ?? "disabled").Trim().ToLowerInvariant() switch
+    public static IAiProvider CreateNamed(string name, AiOptions options, bool production, IHttpClientFactory? http = null)
     {
-        "mock" when !production => new MockAiProvider(),
-        "openai" or "anthropic" or "gemini" or "selfhosted" => new NotImplementedAiProvider((options.Provider ?? "").Trim().ToLowerInvariant()),
-        _ => new DisabledAiProvider(),
-    };
+        HttpClient Client(string n) => http?.CreateClient("ai-" + n) ?? new HttpClient { Timeout = Timeout.InfiniteTimeSpan };
+        return name switch
+        {
+            "mock" when !production => new MockAiProvider(),
+            "openai" => new OpenAiProvider(Client("openai"), options),
+            "anthropic" => new AnthropicProvider(Client("anthropic"), options),
+            "gemini" => new GeminiProvider(Client("gemini"), options),
+            "selfhosted" => new NotImplementedAiProvider("selfhosted"),
+            _ => new DisabledAiProvider(),
+        };
+    }
 }

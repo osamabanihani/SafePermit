@@ -50,11 +50,12 @@ public sealed class AiController(AiAnalysisService service, IOptions<AiOptions> 
         var result = await service.AnalyseAsync(input, cancel);
 
         audit.Add("AI_SUGGESTIONS_REQUESTED", UserId, "ai", result.InputHash.Length > 0 ? result.InputHash : "none",
-            JsonSerializer.Serialize(new { result.Status, result.Provider, result.Model, result.PromptVersion, result.LatencyMs, result.InputTokens, result.OutputTokens, suggestions = result.Output?.Suggestions.Count ?? 0, errors = result.Errors.Take(5) }));
+            JsonSerializer.Serialize(new { result.Status, result.Provider, result.Model, result.PromptVersion, result.LatencyMs, result.InputTokens, result.OutputTokens, result.EstimatedCostUsd, suggestions = result.Output?.Suggestions.Count ?? 0, errors = result.Errors.Take(5) }));
         await db.SaveChangesAsync(cancel);
 
         return result.Status switch
         {
+            "BUDGET_EXCEEDED" => StatusCode(429, new ErrorResponse("AI_BUDGET_EXCEEDED", "The daily limit for automated suggestions has been reached. Continue manually.")),
             "INVALID_INPUT" => BadRequest(new ErrorResponse("INVALID_REQUEST", "Check the work title, description, permit type and language.")),
             "OUTPUT_REJECTED" => StatusCode(502, new ErrorResponse("AI_OUTPUT_REJECTED", "The automated answer did not pass the safety checks and was discarded. Continue manually.")),
             "OK" or "ABSTAINED" => Ok(new AiSuggestionsView(result.Status, result.PromptVersion, AiAnalysisResult.Disclaimer, result.Output!.AbstainReason, result.Output.Explanation, result.Output.MissingInformation, result.Output.Suggestions)),
@@ -69,7 +70,9 @@ public static class AiServiceExtensions
     public static IServiceCollection AddAiFoundation(this IServiceCollection services, IConfiguration configuration, IHostEnvironment environment)
     {
         services.Configure<AiOptions>(configuration.GetSection("Ai"));
-        services.AddSingleton<IAiProvider>(_ => AiProviderFactory.Create(configuration.GetSection("Ai").Get<AiOptions>() ?? new AiOptions(), !environment.IsDevelopment()));
+        foreach (var name in new[] { "openai", "anthropic", "gemini" }) services.AddHttpClient("ai-" + name, c => c.Timeout = Timeout.InfiniteTimeSpan); // per-attempt limits come from the cancellation token, not the client
+        services.AddSingleton<IAiProvider>(sp => AiProviderFactory.Create(configuration.GetSection("Ai").Get<AiOptions>() ?? new AiOptions(), !environment.IsDevelopment(), sp.GetRequiredService<IHttpClientFactory>()));
+        services.AddSingleton<AiUsageMeter>();
         services.AddSingleton<IHazardLibrary>(_ =>
         {
             var path = (configuration.GetSection("Ai").Get<AiOptions>() ?? new AiOptions()).LibraryPath;

@@ -1,0 +1,26 @@
+{
+  "_fixture": "SYNTHETIC FIXTURE: shaped after the provider's documented response format by hand. It is NOT a recording of a real response. Replace with recordings during the live evaluation.",
+  "status": 200,
+  "headers": {},
+  "body": {
+    "id": "chatcmpl-SYNTHETIC",
+    "object": "chat.completion",
+    "model": "synthetic-model-1",
+    "choices": [
+      {
+        "index": 0,
+        "message": {
+          "role": "assistant",
+          "content": "__ANSWER__",
+          "refusal": null
+        },
+        "finish_reason": "stop"
+      }
+    ],
+    "usage": {
+      "prompt_tokens": 812,
+      "completion_tokens": 143,
+      "total_tokens": 955
+    }
+  }
+}

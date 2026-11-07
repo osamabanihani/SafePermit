@@ -1,13 +1,14 @@
 # SafePermit AI Foundation (phase 14)
 
-Baseline: [AI-FEASIBILITY-STUDY.md](AI-FEASIBILITY-STUDY.md). **There is no functioning AI in SafePermit.** This phase builds the guarded plumbing that a real provider will later plug into. No vendor is contacted by any code, no credential exists anywhere, and the feature is off by default.
+Baseline: [AI-FEASIBILITY-STUDY.md](AI-FEASIBILITY-STUDY.md). **There is no functioning AI in SafePermit.** Phase 14 built the guarded plumbing; phase 15 added the three hosted-provider adapters ([PROVIDERS.md](PROVIDERS.md)), usage and cost controls, the hazard-library authoring tools ([HAZARD-LIBRARY-WORKFLOW.md](HAZARD-LIBRARY-WORKFLOW.md)) and the multi-provider benchmark ([EVALUATION-PROCEDURE.md](EVALUATION-PROCEDURE.md)). The adapters have **never made a real request**, no credential exists anywhere, no provider has been evaluated, and the feature is off by default. The system is not operational until a real-provider evaluation and a human safety evaluation succeed.
 
 ## What exists
 
 | Piece | Where | Purpose |
 |---|---|---|
 | Provider interface `IAiProvider` + typed request/response | `src/SafePermit.Web/Ai/AiContracts.cs` | the only seam between SafePermit and a model; returns raw text, has no database, permit or user access |
-| Providers: `DisabledAiProvider`, `NotImplementedAiProvider` (openai, anthropic, gemini, selfhosted — names reserved, **no adapter**), `MockAiProvider` (deterministic fixture, never in production) | `AiProviders.cs` | normal operation without AI; test fixture |
+| Providers: `DisabledAiProvider`, `MockAiProvider` (deterministic fixture, never in production), `NotImplementedAiProvider` (`selfhosted`: reserved, no adapter), and the hosted adapters `OpenAiProvider`, `AnthropicProvider`, `GeminiProvider` (idle until a key and model are configured; offline-tested only) | `AiProviders.cs`, `AiAdapters.cs` | normal operation without AI; test fixture; real providers for the evaluation |
+| `AiUsageMeter` | `AiAdapters.cs` | daily request and dollar ceilings, cost estimate per analysis |
 | Output contract + `AiOutputValidator` | `AiOutput.cs` | strict schema; rejects anything that could act on a permit |
 | Hazard library format + validator + `IHazardLibrary` | `HazardLibrary.cs`, `content/hazard-library.placeholder.json` | versioned, expert-reviewed content, only APPROVED entries ever reach a model |
 | `AiAnalysisService` | `AiAnalysisService.cs` | switches, minimisation, delimiting, timeout, validation; **no DbContext** |
@@ -33,7 +34,7 @@ flowchart LR
 ## Switches (all off by default)
 
 `Ai:Enabled` (false), `Ai:Provider` (`disabled`), `Ai:EvaluationReference` (empty), `Ai:LibraryPath`, `Ai:TimeoutSeconds` (20), `Ai:MaxSuggestions` (10), `Ai:RequestsPerMinute` (6).
-The service is enabled only when **all** hold: `Ai:Enabled=true`, a provider that can answer, and a recorded `Ai:EvaluationReference` (the sign-off of the provider evaluation, see [BENCHMARK-PLAN.md](BENCHMARK-PLAN.md)). `--check-config` and production start-up refuse: enabling without an evaluation reference, enabling with a vendor that has no adapter, an unknown provider name, and the mock in production. No setting holds a credential; future adapters read keys from separate server-side secrets, never from the browser or the repository.
+The service is enabled only when **all** hold: `Ai:Enabled=true`, a provider that can answer, and a recorded `Ai:EvaluationReference` (the sign-off of the provider evaluation, see [BENCHMARK-PLAN.md](BENCHMARK-PLAN.md)). `--check-config` and production start-up refuse: enabling without an evaluation reference, enabling `selfhosted` (no adapter), enabling a hosted vendor without its `ApiKey` and `Model`, a daily budget without prices, an unknown provider name, and the mock in production. Keys are server-side secrets (environment or secret store), never in the repository (a test checks the shipped configuration); see [PROVIDERS.md](PROVIDERS.md). Selecting a vendor and supplying a key does not enable anything by itself: `Ai:Enabled` and `Ai:EvaluationReference` are still required, and the UI shows the request control only when the server reports AI enabled.
 
 ## Safety controls (and the test that proves each)
 
@@ -60,4 +61,4 @@ The service is enabled only when **all** hold: `Ai:Enabled=true`, a provider tha
 
 ## Not done / not claimed
 
-No real adapter, no live call, no credentials, no expert-reviewed library or ground truth, no persisted suggestion decisions, no cost tracking beyond the audit tokens, no taskId-based context. The reminder cards on the risk page are fixed text and say so.
+No live call to any vendor, no credentials, no expert-reviewed library or ground truth, no real-provider benchmark, no human safety evaluation, no persisted suggestion decisions, no taskId-based context, no self-hosted adapter. The adapters follow each vendor's documented request form as far as I could verify it; the items I could not verify are listed in [PROVIDERS.md](PROVIDERS.md). The reminder cards on the risk page are fixed text and say so.

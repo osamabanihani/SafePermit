@@ -41,7 +41,9 @@ async function launch(root, options = {}) {
     '--no-first-run','--no-default-browser-check','--disable-background-networking','--disable-gpu',
     '--no-sandbox','about:blank'], {stdio:['ignore','ignore','pipe'],windowsHide:true});
   let ws, next = 0; const pending = new Map(), listeners = new Map(), errors=[];
+  const loadTimes=[]; // opt-in evidence for slow-machine investigations: SP_TRACE_LOADS=<file> appends one line per browser with its slowest page load
   async function cleanup() {
+    if (process.env.SP_TRACE_LOADS && loadTimes.length) { const worst=loadTimes.reduce((m,x)=>x.ms>m.ms?x:m); try { require('node:fs').appendFileSync(process.env.SP_TRACE_LOADS, JSON.stringify({file:require('node:path').basename(process.argv[1]||''),loads:loadTimes.length,slowestMs:worst.ms,slowestRoute:worst.route})+String.fromCharCode(10)); } catch {} }
     if (ws) { try { await send('Browser.close',{},undefined,1500); } catch {} ws.close(); }
     child.kill();
     // Windows can retain the profile lock until Chromium has actually exited.
@@ -96,6 +98,7 @@ async function launch(root, options = {}) {
     let navigationCount=0;
     async function goto(route) {
       errors.length=0;
+      const startedAt=Date.now();
       let handler,timer;
       const loaded=new Promise((resolve,reject)=>{
         handler=msg=>{if(msg.sessionId===sessionId){clearTimeout(timer);listeners.get('Page.loadEventFired').delete(handler);resolve();}};
@@ -112,6 +115,7 @@ async function launch(root, options = {}) {
       try { await command('Page.navigate',{url:url.href}); }
       catch(error) { if(!navigationInterrupted(error))throw error; }
       await loaded;
+      loadTimes.push({route,ms:Date.now()-startedAt});
       const deadline=Date.now()+12000;
       while(Date.now()<deadline) {
         try {

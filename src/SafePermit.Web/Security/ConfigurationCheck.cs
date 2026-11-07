@@ -51,7 +51,15 @@ public static class ConfigurationCheck
         {
             if (string.IsNullOrWhiteSpace(c["Ai:EvaluationReference"])) Error("Ai:EvaluationReference", "AI cannot be enabled without the identifier of the signed-off provider evaluation (docs/ai/BENCHMARK-PLAN.md).");
             if (aiProvider is "disabled") Error("Ai:Provider", "Ai:Enabled is true but the provider is disabled.");
-            if (aiProvider is "openai" or "anthropic" or "gemini" or "selfhosted") Error("Ai:Provider", $"No adapter for '{aiProvider}' exists yet; the feature cannot be enabled with it.");
+            if (aiProvider == "selfhosted") Error("Ai:Provider", "No adapter for 'selfhosted' exists yet; the feature cannot be enabled with it.");
+            if (aiProvider is "openai" or "anthropic" or "gemini")
+            {
+                var section = aiProvider switch { "openai" => "OpenAI", "anthropic" => "Anthropic", _ => "Gemini" };
+                if (string.IsNullOrWhiteSpace(c[$"Ai:{section}:ApiKey"])) Error($"Ai:{section}:ApiKey", "Required to use this provider. Set it as a server-side secret (environment variable or secret store), never in a file in the repository.");
+                if (string.IsNullOrWhiteSpace(c[$"Ai:{section}:Model"])) Error($"Ai:{section}:Model", "Required: there is no default model; use the one chosen by the evaluation.");
+                if (c.GetValue("Ai:DailyBudgetUsd", 0m) > 0 && (c.GetValue<decimal?>($"Ai:{section}:InputPerMillion") is null || c.GetValue<decimal?>($"Ai:{section}:OutputPerMillion") is null))
+                    Error($"Ai:{section}:InputPerMillion", "A daily budget needs the input and output prices (USD per million tokens) to estimate cost.");
+            }
         }
 
         var qr = c["Qr:SigningKey"];

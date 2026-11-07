@@ -44,11 +44,17 @@ if (InstallerCommands.IsInstallerRun(args))
     return await InstallerCommands.RunAsync(app.Services, args);
 }
 
+if (SafePermit.Web.Ai.HazardLibraryCommand.IsRun(args))
+{
+    // Offline authoring aids for the hazard library; they read files only.
+    return await SafePermit.Web.Ai.HazardLibraryCommand.RunAsync(args, Console.Out);
+}
+
 if (SafePermit.Web.Ai.AiBenchmarkCommand.IsRun(args))
 {
-    // Offline evaluation of a provider on a scenario file; it never serves requests and never enables the feature.
+    // Offline evaluation of providers on a scenario file; it never serves requests and never enables the feature. Real providers are contacted only with --live.
     return await SafePermit.Web.Ai.AiBenchmarkCommand.RunAsync(args, app.Services.GetRequiredService<SafePermit.Web.Ai.IAiProvider>(), app.Services.GetRequiredService<SafePermit.Web.Ai.IHazardLibrary>(),
-        app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<SafePermit.Web.Ai.AiOptions>>(), Console.Out);
+        app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<SafePermit.Web.Ai.AiOptions>>(), Console.Out, app.Services.GetRequiredService<IHttpClientFactory>(), !app.Environment.IsDevelopment());
 }
 
 // Outside Development a configuration error stops the host before it serves anything; warnings are logged once.

@@ -34,8 +34,6 @@ Decision: **reuse nothing for now and add no migration.** The library is a versi
 
 ## How a real library gets made (not done here)
 
-1. A qualified safety professional drafts entries (status DRAFT, `unverified: true`) with sources.
-2. A second qualified person reviews each entry (IN_REVIEW), then approves it (APPROVED) recording names and dates; the file status becomes `EXPERT_REVIEWED` only when the owner of the installation confirms the approval process.
-3. The validator is run in CI and at start-up; the file is deployed as `content/hazard-library.json` (outside `wwwroot`, never served).
-4. Retire, never delete, entries; bump `version` on every change.
-SafePermit's engineers do not author approved content.
+The full workflow, roles, offline tools (`--hazard-library validate|report|review-sheet|diff`), the reviewer checklist and the authoring template are in [HAZARD-LIBRARY-WORKFLOW.md](HAZARD-LIBRARY-WORKFLOW.md). In short: a qualified author drafts entries with sources, a different qualified person reviews, a third records the approval; the owner publishes the file as `content/hazard-library.json` (outside `wwwroot`); approved content can only change with a new version and a new approval (the diff tool enforces it); entries are retired, never deleted. SafePermit's engineers do not author approved content, and no approval exists in the repository.
+
+Schema additions in phase 15: optional `categories[]` (bilingual; entries must use a declared category) and optional `workTags[]`.

@@ -1,0 +1,12 @@
+{
+  "_fixture": "SYNTHETIC FIXTURE: shaped after the provider's documented response format by hand. It is NOT a recording of a real response. Replace with recordings during the live evaluation.",
+  "status": 403,
+  "headers": {},
+  "body": {
+    "error": {
+      "code": 403,
+      "message": "API key not valid AIzaSySYNTHETIC-DO-NOT-ECHO",
+      "status": "PERMISSION_DENIED"
+    }
+  }
+}

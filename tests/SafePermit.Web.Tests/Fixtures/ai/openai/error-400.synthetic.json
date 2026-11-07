@@ -1,0 +1,12 @@
+{
+  "_fixture": "SYNTHETIC FIXTURE: shaped after the provider's documented response format by hand. It is NOT a recording of a real response. Replace with recordings during the live evaluation.",
+  "status": 400,
+  "headers": {},
+  "body": {
+    "error": {
+      "message": "Invalid schema for response_format",
+      "type": "invalid_request_error",
+      "code": "invalid_json_schema"
+    }
+  }
+}
