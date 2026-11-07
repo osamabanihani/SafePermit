@@ -1,6 +1,6 @@
 # AI activation readiness and first smoke test
 
-Status as of commit `2d911ba` plus the smoke-test preparation. **No real request has been made. No credential exists. Operational AI stays disabled** until qualified safety experts have approved the hazard library, the evaluation data and the acceptance gates, and a person has recorded the decision.
+Status as of commit `2d911ba` plus the smoke-test preparation. **One real Gemini request succeeded on 2026-11-07 (`gemini-3.5-flash-lite`, see `LIVE-SMOKE-RESULTS.md`); OpenAI was never called. Operational AI stays disabled** until qualified safety experts have approved the hazard library, the evaluation data and the acceptance gates, and a person has recorded the decision.
 
 ## 1. Which provider is technically easiest to smoke-test first
 
@@ -80,7 +80,7 @@ Blocking, in order:
 1. No approved hazard-library content (65 unverified candidates exist; zero approved). Without it every suggestion is "not verified".
 2. No expert-approved evaluation ground truth and an empty hold-out set, so no model can be scored.
 3. Acceptance gates are proposals nobody has approved.
-4. No real provider has been smoke-tested, and no model has been benchmarked: there is no evidence any model meets any gate, in English or Arabic.
+4. Only one provider (Gemini, `gemini-3.5-flash-lite`) has passed a single smoke request, and no model has been benchmarked: there is no evidence any model meets any gate, in English or Arabic.
 5. No expert adjudication of omissions, unsupported suggestions, fabricated controls or Arabic and English quality.
 6. No human decision record (its id is the `Ai:EvaluationReference`).
 7. No provider chosen, no pinned model, no production credential and budget, and no legal and security sign-off of the vendor's data terms for real permit text (which can contain company information).

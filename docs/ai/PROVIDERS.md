@@ -1,6 +1,6 @@
 # AI providers: adapters and configuration
 
-Three hosted-provider adapters exist: `OpenAiProvider`, `AnthropicProvider`, `GeminiProvider` (`src/SafePermit.Web/Ai/AiAdapters.cs`), all implementing `IAiProvider`. **No real request has ever been sent by this code.** They are tested offline against a fake HTTP handler replaying *synthetic* fixtures. A fourth name, `selfhosted`, is reserved and has no adapter. AI stays off in the UI and on the server unless every switch in [AI-FOUNDATION.md](AI-FOUNDATION.md) is set; the adapters add nothing to that.
+Three hosted-provider adapters exist: `OpenAiProvider`, `AnthropicProvider`, `GeminiProvider` (`src/SafePermit.Web/Ai/AiAdapters.cs`), all implementing `IAiProvider`. **Only one real provider request has succeeded so far (Gemini, `gemini-3.5-flash-lite`, 2026-11-07, see `LIVE-SMOKE-RESULTS.md`); OpenAI and Anthropic have never been called.** They are tested offline against a fake HTTP handler replaying *synthetic* fixtures. A fourth name, `selfhosted`, is reserved and has no adapter. AI stays off in the UI and on the server unless every switch in [AI-FOUNDATION.md](AI-FOUNDATION.md) is set; the adapters add nothing to that.
 
 What each vendor's documentation says, how the adapters follow it, and what is still unconfirmed: **[PROVIDER-CONTRACTS.md](PROVIDER-CONTRACTS.md)** (verified against the vendors' pages on 2026-11-07, corrected in phase 16). How to run the first real request, safely: **[REAL-PROVIDER-TEST-PROCEDURE.md](REAL-PROVIDER-TEST-PROCEDURE.md)**.
 

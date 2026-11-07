@@ -1,6 +1,6 @@
 # Real AI benchmark execution plan
 
-**Not started. No real request has been made, and none may be made without the owner's explicit approval.** This plan turns the existing tools into one reproducible sequence. Each step names who acts, what must already be true, and what the tools refuse otherwise. Fixture and mock runs never produce quality scores; only LIVE runs against approved ground truth do.
+**Not started. The only real requests so far were smoke tests (see `LIVE-SMOKE-RESULTS.md`); no benchmark request has been made, and none may be made without the owner's explicit approval.** This plan turns the existing tools into one reproducible sequence. Each step names who acts, what must already be true, and what the tools refuse otherwise. Fixture and mock runs never produce quality scores; only LIVE runs against approved ground truth do.
 
 ## Preconditions (owner and experts)
 

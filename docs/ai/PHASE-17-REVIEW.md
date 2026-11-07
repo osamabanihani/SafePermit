@@ -1,6 +1,6 @@
 # Phase 17 review: safety knowledge validation and benchmark preparation
 
-**Status: ready for expert review and controlled provider testing. Nothing is approved, no real provider has been called, AI is disabled by default and is not in the production UI.**
+**Status at the end of phase 17: ready for expert review and controlled provider testing. Nothing is approved, no real provider had been called (the first smoke request came afterwards: `LIVE-SMOKE-RESULTS.md`), AI is disabled by default and is not in the production UI.**
 
 ## 1. Review of phases 14 to 16
 

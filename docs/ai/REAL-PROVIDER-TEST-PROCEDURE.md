@@ -1,6 +1,6 @@
 # Real-provider test procedure
 
-Nothing here has been done. No credential exists, no request has been sent to any vendor, and no step may begin without the owner's explicit authorisation and credentials. The procedure is written so that each step has an exit test and each result is traceable.
+Step 3 (smoke test) has been done once for Gemini (`gemini-3.5-flash-lite`, 2026-11-07; see `LIVE-SMOKE-RESULTS.md`). Nothing else here has been done, and no step may begin without the owner's explicit authorisation and credentials. The procedure is written so that each step has an exit test and each result is traceable.
 
 **Stop rules.** Stop and ask a person if: a key might have been exposed, a vendor reports an unexpected charge, any output looks unsafe, the smoke request fails in a way the adapters do not explain, or anyone asks to skip a gate.
 

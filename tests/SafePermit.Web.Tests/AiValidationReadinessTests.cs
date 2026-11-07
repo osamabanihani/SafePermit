@@ -594,9 +594,9 @@ public sealed class AiValidationReadinessTests
 
     // ---------------------------------------------------------------- the process documents exist and say what they must
     [Theory]
-    [InlineData("docs/ai/PROVIDER-CONTRACTS.md", "No live request has been made")]
+    [InlineData("docs/ai/PROVIDER-CONTRACTS.md", "Live status (2026-11-07)")]
     [InlineData("docs/ai/EVALUATION-GATES.md", "Status: PROPOSED")]
-    [InlineData("docs/ai/REAL-PROVIDER-TEST-PROCEDURE.md", "Nothing here has been done")]
+    [InlineData("docs/ai/REAL-PROVIDER-TEST-PROCEDURE.md", "Nothing else here has been done")]
     [InlineData("docs/ai/templates/ARCHITECTURE-DECISION-RECORD.template.md", "nothing here is decided or signed")]
     public void The_process_documents_exist_and_state_their_status(string path, string phrase) => Assert.Contains(phrase, File.ReadAllText(RepoFile(path)), StringComparison.OrdinalIgnoreCase);
 

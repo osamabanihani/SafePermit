@@ -1,6 +1,6 @@
 # AI readiness: where things stand and what blocks a real benchmark
 
-**SafePermit's AI is not validated and not operational.** It is disabled by default, no real provider has ever been called, no safety content has been reviewed, and no evaluation result exists. This page is the checklist of what is ready, what is not, and who must act. Update it when something changes.
+**SafePermit's AI is not validated and not operational.** It is disabled by default, only a single smoke request has ever succeeded (Gemini `gemini-3.5-flash-lite`, 2026-11-07, which proves the connection and nothing about safety), no safety content has been reviewed, and no evaluation result exists. This page is the checklist of what is ready, what is not, and who must act. Update it when something changes.
 
 ## Ready (engineering, verified by automated tests; nothing live)
 
