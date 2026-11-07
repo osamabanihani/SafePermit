@@ -18,10 +18,15 @@ Rule applied throughout: **a legacy test is only retired when the code it exerci
 | `admin-cycle-browser` | `ui-admin-safety` "admin cycle" | no self-lockout, only real pending approvals, no sample audit events, activation audited exactly once with the actor | local account-creation steps (covered by xUnit `AuthTests`/`UsersAndPagesTests`) |
 | `safety-resume-worklist-browser` | `ui-admin-safety` "controlled resume worklist" | next step close → request after closing the stop-work case, form prefill, stop-work centre headings | none |
 | `safety-dashboard-clarity-browser` | `ui-admin-safety` "safety dashboard clarity" | hazards counted not scored, compare table 16 → 4, keyboard inspect, Arabic phone dark, record unchanged | none |
+| `supervisor-cycle-browser` | `tests/server/ui-supervisor.test.cjs` ×6 | stopped permits listed but not counted active, work titles never run as markup, review is read-only past the supervisor stage and a forced click changes nothing, queue figures, assignment cards, history/notifications without invented facts, phone/Arabic/dark, no CSP violations | another supervisor's permits and past-end permits (need a second supervisor / a clock): covered by xUnit `PermitsTests.Isolation` and expiry tests |
 | `commercial-pages-browser` | `tests/server/ui-owner-commercial.test.cjs` "commercial pages" + xUnit `CommercialTests` | pricing link, idempotent demo request, Arabic, phone, failure retention, billing page, worker 403, server invoice display | the "saved in this browser only" wording (the mode no longer exists) |
 | `platform-owner-cycle-browser` | `ui-owner-commercial` "owner cycle" ×3 | every step through the real owner forms, bad decimal refused (400 `INVALID_INPUT`), wrong order refused (`ACCEPT_QUOTE_FIRST`, `PAYMENT_FIRST`), mobile drawer inert/modal/focus trap/Escape, company sees its result, company records untouched, owner code never reaches company pages | the browser-local consent sign-in |
 
-Server-mode totals: 20 browser subtests in 3 files (`ui-worker` 7, `ui-admin-safety` 5, `ui-owner-commercial` 8), all run with `Configuration=Release node --test tests/server/*.test.cjs`.
+Server-mode totals: 33 browser subtests in 5 files (`ui-worker` 7, `ui-admin-safety` 5, `ui-owner-commercial` 8, `ui-supervisor` 7, `ui-smoke` 6), all run with `Configuration=Release node --test tests/server/*.test.cjs`.
+
+## Server smoke coverage for the S-category pages
+
+`tests/server/ui-smoke.test.cjs` opens every navigation destination of the worker, supervisor, safety and admin roles (about 60 pages) as that role against the real server with permits at every stage present: the page must stay put, render, and raise no script error or CSP violation; a worker is also refused on other roles' pages and the admin API (403). This covers the UI half of the S-category files (contact, closure/activation, expiry, completion report, task hazards, settings, assignments). Their rule-level assertions stay covered by xUnit and the E2E scripts. The 29 legacy S files are **kept** (they still pass) because a page-opens smoke is weaker than their per-flow assertions; they retire with local mode.
 
 ## Retired (files deleted) with justification
 
@@ -48,8 +53,8 @@ Kept on purpose: the three fixture-injecting owner UI tests (`platform-owner-rea
 | Category | Files | Status |
 |---|---|---|
 | P (independent) | 26 | keep as they are; all pass |
-| S (rules enforced on server) | 29 | **server smoke coverage not yet added**; local tests stay until it exists (xUnit and the three E2E scripts already cover their rules) |
-| U (UI only tested locally) | 31 | 7 migrated above (legacy copy kept because the local-mode pages they drive still exist); remaining: `phase1-accessibility`, `phase2-navigation-context`, `phase3-operational-ux`, `phase5-browser`, `phase6-browser-boundaries`, `phase6-save-state`, `risk-clarity`, `risk-guide`, `risk-selection-meaning`, `supervisor-cycle`, `worker-cycle-acceptance`, `workflow-account-cycles`, `workspace-navigation`, plus the vm-based `phase5-integrity`, `phase6-validation`, `safety-cycle-fixes`, `v12_9_7-*`, `v12_9_8-qa`, `v13_6-cockpit`, `v13_7_2`, `v13_8`, `workflow-audit`, `workflow-dead-end-fixes` |
+| S (rules enforced on server) | 29 | page-level server smoke added (`ui-smoke`); local tests kept (see above) |
+| U (UI only tested locally) | 31 | 8 migrated above (legacy copy kept because the local-mode pages they drive still exist); remaining: `phase1-accessibility`, `phase2-navigation-context`, `phase3-operational-ux`, `phase5-browser`, `phase6-browser-boundaries`, `phase6-save-state`, `risk-clarity`, `risk-guide`, `risk-selection-meaning`, `worker-cycle-acceptance`, `workflow-account-cycles`, `workspace-navigation`, plus the vm-based `phase5-integrity`, `phase6-validation`, `safety-cycle-fixes`, `v12_9_7-*`, `v12_9_8-qa`, `v13_6-cockpit`, `v13_7_2`, `v13_8`, `workflow-audit`, `workflow-dead-end-fixes` |
 | L (local-only behaviour) | 5 | **not removed**: local accounts still exist in the published scripts; they go together with the local mode (next phase) |
 
 ## Not claimed

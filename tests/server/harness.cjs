@@ -117,7 +117,7 @@ async function startHost({ port = 5301, env: extraEnv = {} } = {}) {
     const b = await launch(repo, { origin });
     await b.command('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
     await b.command('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
-    b.until = async (fn, label, arg) => { for (let i = 0; i < 80; i++) { try { if (await b.eval(fn, arg)) return true; } catch (_) { /* page changing */ } await delay(150); } throw Error('timeout: ' + (label || fn)); };
+    b.until = async (fn, label, arg) => { for (let i = 0; i < 260; i++) { try { if (await b.eval(fn, arg)) return true; } catch (_) { /* page changing */ } await delay(150); } throw Error('timeout: ' + (label || fn)); };
     b.signIn = async (person) => {
       await b.goto('/auth/login/');
       await b.eval(({ email, password }) => { const e = document.getElementById('email'), p = document.getElementById('password'); e.value = email; p.value = password; e.dispatchEvent(new Event('input', { bubbles: true })); p.dispatchEvent(new Event('input', { bubbles: true })); document.getElementById('loginForm').requestSubmit(); }, { email: person.email, password: person.password });

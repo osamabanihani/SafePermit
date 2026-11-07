@@ -109,7 +109,7 @@ test('platform owner and commercial pages against the real server', { timeout: 9
         await until(() => document.getElementById('ownerContent') && !document.getElementById('ownerContent').hidden, 'owner ' + view);
         assert.equal(await b.eval(() => { const all = [...document.querySelectorAll('[id]')].map(n => n.id); return new Set(all).size === all.length; }), true, 'ids are unique on ' + view);
       };
-      const submit = async (method, values) => { await b.eval(({ method, values }) => { const f = document.getElementById('owner-form-' + method); for (const [name, value] of Object.entries(values)) f.elements[name].value = value; f.querySelectorAll('[type=checkbox]').forEach(n => { n.checked = true; }); f.requestSubmit(); }, { method, values }); await ui.delay(500); };
+      const submit = async (method, values) => { await b.eval(({ method, values }) => { const f = document.getElementById('owner-form-' + method); for (const [name, value] of Object.entries(values)) f.elements[name].value = value; f.querySelectorAll('[type=checkbox]').forEach(n => { n.checked = true; }); document.getElementById('ownerFeedback').textContent = ''; f.requestSubmit(); }, { method, values }); await until(() => document.getElementById('ownerFeedback').textContent.trim().length > 0, 'the owner form reported a result (' + method + ')'); };
       const request = (await snapshot()).requests.find(r => r.kind === 'quotation');
       await go('requests', request.id); await submit('updateLead', { status: 'contacted', note: 'QA contacted the billing contact outside the system' });
       await go('companies'); await submit('createCompany', { requestId: request.id, name: 'QA Commercial Company', email: 'billing@example.test' });
