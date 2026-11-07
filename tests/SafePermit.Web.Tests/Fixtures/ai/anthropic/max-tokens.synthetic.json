@@ -1,16 +1,13 @@
 {
-  "_fixture": "SYNTHETIC FIXTURE: shaped after the provider's documented response format by hand. It is NOT a recording of a real response. Replace with recordings during the live evaluation.",
+  "_fixture": "SYNTHETIC FIXTURE: shaped after the vendor's documented response format (read 2026-11-07) by hand. It is NOT a recording of a real response. Replace with recordings during the live evaluation.",
   "status": 200,
   "headers": {},
   "body": {
     "type": "message",
     "content": [
       {
-        "type": "tool_use",
-        "name": "submit_hazard_suggestions",
-        "input": {
-          "schemaVersion": 1
-        }
+        "type": "text",
+        "text": "{\"schemaVersion\":1,\"outc"
       }
     ],
     "stop_reason": "max_tokens",

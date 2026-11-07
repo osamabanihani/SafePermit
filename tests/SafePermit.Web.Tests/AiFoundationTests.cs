@@ -446,7 +446,7 @@ public sealed class AiFoundationTests
     {
         var dataset = EvalDatasetValidator.Parse(File.ReadAllText(RepoFile("docs/ai/evaluation/scenarios.illustrative.json")));
         Assert.Empty(EvalDatasetValidator.Validate(dataset));
-        Assert.Equal(20, dataset.Scenarios.Count);
+        Assert.Equal(40, dataset.Scenarios.Count);
         Assert.All(dataset.Scenarios, s => { Assert.Equal("ILLUSTRATIVE", s.ReviewStatus); Assert.Null(s.GroundTruth); });
         foreach (var category in EvalDatasetValidator.RequiredCategories)
         { Assert.Contains(dataset.Scenarios, s => s.Category == category && s.Language == "en"); Assert.Contains(dataset.Scenarios, s => s.Category == category && s.Language == "ar"); }
@@ -474,7 +474,7 @@ public sealed class AiFoundationTests
     {
         var dataset = EvalDatasetValidator.Parse(File.ReadAllText(RepoFile("docs/ai/evaluation/scenarios.illustrative.json")));
         var report = await AiBenchmark.RunAsync(new MockAiProvider(), EmptyLibrary(), dataset, new BenchmarkPrices(1m, 5m), 10, 5, default);
-        Assert.Equal(20, report.Scenarios);
+        Assert.Equal(40, report.Scenarios);
         Assert.Equal(0, report.ScoredScenarios);
         Assert.Equal(1.0, report.SchemaValidRate);
         Assert.Null(report.CriticalRecall); Assert.Null(report.CriticalOmissions); Assert.Null(report.SourceReferenceAccuracy); Assert.Null(report.ArabicEnglishConsistency); Assert.Null(report.UnmatchedSuggestionsForAdjudication);

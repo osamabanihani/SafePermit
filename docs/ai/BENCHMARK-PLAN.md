@@ -15,6 +15,8 @@ Use absolute paths (`dotnet run` starts in the project folder). `--providers` ta
 
 | Metric | Definition | Scored only on |
 |---|---|---|
+| Hazard recall (all expected hazards) | critical plus other expected hazards covered ÷ all expected hazards (gate G2) | same |
+| Abstention accuracy | scenarios the experts mark `mustAbstain` where the answer's outcome is ABSTAIN ÷ those scenarios (gate G6) | same |
 | Critical hazard recall | critical hazards covered ÷ critical hazards, where "covered" = a HAZARD suggestion that cites an acceptable library id or contains one of the hazard's expert-written match terms | EXPERT_APPROVED scenarios with valid output |
 | Critical hazard omissions | count of critical hazards not covered (the gating number; target is set by the safety expert beforehand) | same |
 | Unsupported recommendations | suggestions matching no critical hazard, acceptable control term or acceptable library id; reported as an **upper bound** pending human adjudication | same |

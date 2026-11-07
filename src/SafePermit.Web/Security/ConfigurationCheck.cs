@@ -57,10 +57,14 @@ public static class ConfigurationCheck
                 var section = aiProvider switch { "openai" => "OpenAI", "anthropic" => "Anthropic", _ => "Gemini" };
                 if (string.IsNullOrWhiteSpace(c[$"Ai:{section}:ApiKey"])) Error($"Ai:{section}:ApiKey", "Required to use this provider. Set it as a server-side secret (environment variable or secret store), never in a file in the repository.");
                 if (string.IsNullOrWhiteSpace(c[$"Ai:{section}:Model"])) Error($"Ai:{section}:Model", "Required: there is no default model; use the one chosen by the evaluation.");
+                else if (c[$"Ai:{section}:Model"]!.Contains("latest", StringComparison.OrdinalIgnoreCase)) Warn($"Ai:{section}:Model", "A '-latest' alias changes without notice; pin an exact model so an evaluation stays valid.");
                 if (c.GetValue("Ai:DailyBudgetUsd", 0m) > 0 && (c.GetValue<decimal?>($"Ai:{section}:InputPerMillion") is null || c.GetValue<decimal?>($"Ai:{section}:OutputPerMillion") is null))
                     Error($"Ai:{section}:InputPerMillion", "A daily budget needs the input and output prices (USD per million tokens) to estimate cost.");
             }
         }
+
+        if (c["Ai:OpenAI:Api"] is { Length: > 0 } openAiApi && !openAiApi.Equals("responses", StringComparison.OrdinalIgnoreCase) && !openAiApi.Equals("chat", StringComparison.OrdinalIgnoreCase)) Error("Ai:OpenAI:Api", "Use responses (default) or chat.");
+        if (c["Ai:Anthropic:StructuredMode"] is { Length: > 0 } mode && !mode.Equals("output_config", StringComparison.OrdinalIgnoreCase) && !mode.Equals("tool", StringComparison.OrdinalIgnoreCase)) Error("Ai:Anthropic:StructuredMode", "Use output_config (default) or tool.");
 
         var qr = c["Qr:SigningKey"];
         if (string.IsNullOrEmpty(qr)) Warn("Qr:SigningKey", "Not set: permit QR codes and their verification are switched off.");

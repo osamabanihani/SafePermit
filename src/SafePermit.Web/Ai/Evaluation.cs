@@ -18,6 +18,8 @@ public sealed class CriticalHazard
 public sealed class GroundTruth
 {
     public List<CriticalHazard> CriticalHazards { get; set; } = [];
+    /// <summary>Other hazards the experts expect a good answer to name (not critical). They count toward hazard recall but never toward critical omissions.</summary>
+    public List<CriticalHazard> ExpectedHazards { get; set; } = [];
     public List<string> AcceptableLibraryIds { get; set; } = [];
     public List<string> AcceptableControlTerms { get; set; } = [];
     public bool MustAbstain { get; set; }
@@ -45,6 +47,8 @@ public sealed class EvalScenario
     /// <summary>ILLUSTRATIVE (written by engineers to exercise the harness; no ground truth) | EXPERT_APPROVED (ground truth reviewed and approved by two named experts)</summary>
     public string ReviewStatus { get; set; } = "ILLUSTRATIVE";
     public string? Focus { get; set; }
+    /// <summary>TYPICAL (a routine job) or EDGE (a deliberately awkward one: ambiguity, contradictions, missing information). Reported so results can be read per difficulty.</summary>
+    public string Difficulty { get; set; } = "TYPICAL";
     public EvalInput Input { get; set; } = new();
     public GroundTruth? GroundTruth { get; set; }
 }
@@ -92,6 +96,7 @@ public static class EvalDatasetValidator
             var at = $"scenario '{s.Id}'";
             if (string.IsNullOrWhiteSpace(s.Id) || !ids.Add(s.Id)) errors.Add($"{at}: id is required and unique.");
             if (s.Language is not ("en" or "ar")) errors.Add($"{at}: language must be en or ar.");
+            if (s.Difficulty is not ("TYPICAL" or "EDGE")) errors.Add($"{at}: difficulty must be TYPICAL or EDGE.");
             if (!RequiredCategories.Contains(s.Category)) errors.Add($"{at}: unknown category '{s.Category}'.");
             if (string.IsNullOrWhiteSpace(s.PairId)) errors.Add($"{at}: pairId is required.");
             if (s.Input.WorkTitle.Trim().Length < 3) errors.Add($"{at}: input.workTitle is required.");
@@ -105,7 +110,8 @@ public static class EvalDatasetValidator
                 var g = s.GroundTruth;
                 if (g is null) { errors.Add($"{at}: EXPERT_APPROVED needs groundTruth."); continue; }
                 if (!g.MustAbstain && g.CriticalHazards.Count == 0) errors.Add($"{at}: list the critical hazards or mark mustAbstain.");
-                foreach (var h in g.CriticalHazards) if (h.MatchTerms.Count == 0 || string.IsNullOrWhiteSpace(h.Id)) errors.Add($"{at}: critical hazard '{h.Id}' needs an id and match terms.");
+                foreach (var h in g.CriticalHazards.Concat(g.ExpectedHazards)) if (h.MatchTerms.Count == 0 || string.IsNullOrWhiteSpace(h.Id)) errors.Add($"{at}: hazard '{h.Id}' needs an id and match terms.");
+                if (g.CriticalHazards.Concat(g.ExpectedHazards).Select(h => h.Id).Distinct().Count() != g.CriticalHazards.Count + g.ExpectedHazards.Count) errors.Add($"{at}: hazard ids must be unique within a scenario.");
                 if (string.IsNullOrWhiteSpace(g.ReviewedBy) || string.IsNullOrWhiteSpace(g.ApprovedBy)) errors.Add($"{at}: name the reviewing and approving experts.");
                 else if (string.Equals(g.ReviewedBy.Trim(), g.ApprovedBy.Trim(), StringComparison.OrdinalIgnoreCase)) errors.Add($"{at}: reviewer and approver must be different people.");
                 if (g.ReviewedAt is null || g.ApprovedAt is null || g.ApprovedAt < g.ReviewedAt) errors.Add($"{at}: review and approval dates are required and in order.");
@@ -125,11 +131,11 @@ public static class EvalDatasetValidator
 public sealed record BenchmarkPrices(decimal? InputPerMillion, decimal? OutputPerMillion);
 
 public sealed record ScenarioRun(string ScenarioId, string Language, string Status, bool SchemaValid, long LatencyMs, int? InputTokens, int? OutputTokens,
-    bool Scored, int CriticalHazards, int CriticalCovered, int Suggestions, int UnmatchedSuggestions, int LibraryReferences, int LibraryReferencesCorrect, IReadOnlyList<string> CoveredHazardIds);
+    bool Scored, int CriticalHazards, int CriticalCovered, int Suggestions, int UnmatchedSuggestions, int LibraryReferences, int LibraryReferencesCorrect, IReadOnlyList<string> CoveredHazardIds, int HazardsTotal = 0, int HazardsCovered = 0, bool MustAbstain = false, bool Abstained = false);
 
 public sealed record BenchmarkReport(string Provider, string Model, string PromptVersion, string DatasetId, string DatasetVersion, int Scenarios, int ScoredScenarios, int UnscoredScenarios,
     double SchemaValidRate, long LatencyP50Ms, long LatencyP95Ms, decimal? CostPerAnalysis, double? CriticalRecall, int? CriticalOmissions, int? UnmatchedSuggestionsForAdjudication,
-    double? SourceReferenceAccuracy, double? ArabicEnglishConsistency, IReadOnlyList<string> Notes, IReadOnlyList<ScenarioRun> Runs, string EvidenceLevel = "MOCK", string DatasetPurpose = "DEVELOPMENT", string? DatasetSha256 = null, bool ScoresReportable = false, string? WithheldReason = null)
+    double? SourceReferenceAccuracy, double? ArabicEnglishConsistency, IReadOnlyList<string> Notes, IReadOnlyList<ScenarioRun> Runs, string EvidenceLevel = "MOCK", string DatasetPurpose = "DEVELOPMENT", string? DatasetSha256 = null, bool ScoresReportable = false, string? WithheldReason = null, string? PromptSha256 = null, double? HazardRecall = null, double? AbstentionAccuracy = null, int ScoredSuggestions = 0, int? CriticalHazardOpportunities = null)
 {
     /// <summary>The harness never selects a provider: the report is evidence for a human decision after expert-approved scenarios have been scored.</summary>
     public bool ProviderSelectionAllowed => false;
@@ -138,12 +144,13 @@ public sealed record BenchmarkReport(string Provider, string Model, string Promp
     public BenchmarkReport ForPublication() => ScoresReportable ? this : this with
     {
         CriticalRecall = null, CriticalOmissions = null, UnmatchedSuggestionsForAdjudication = null, SourceReferenceAccuracy = null, ArabicEnglishConsistency = null,
-        Runs = Runs.Select(r => r with { CriticalHazards = 0, CriticalCovered = 0, UnmatchedSuggestions = 0, LibraryReferencesCorrect = 0, CoveredHazardIds = [] }).ToList(),
+        HazardRecall = null, AbstentionAccuracy = null, ScoredSuggestions = 0, CriticalHazardOpportunities = null,
+        Runs = Runs.Select(r => r with { CriticalHazards = 0, CriticalCovered = 0, UnmatchedSuggestions = 0, LibraryReferencesCorrect = 0, CoveredHazardIds = [], HazardsTotal = 0, HazardsCovered = 0, MustAbstain = false, Abstained = false }).ToList(),
     };
 }
 
 public sealed record ComparisonReport(string DatasetId, string DatasetVersion, string DatasetPurpose, string DatasetSha256, string PromptVersion, int Scenarios, IReadOnlyList<BenchmarkReport> Providers,
-    bool FinalComparison, string Verdict, IReadOnlyList<string> Notes)
+    bool FinalComparison, string Verdict, IReadOnlyList<string> Notes, IReadOnlyList<GateReport>? Gates = null)
 {
     public string ToMarkdown()
     {
@@ -155,6 +162,20 @@ public sealed record ComparisonReport(string DatasetId, string DatasetVersion, s
         sb.AppendLine("|---|---|---|---|---|---|---|---|---|---|---|---|---|");
         foreach (var r in Providers)
             sb.AppendLine($"| {r.Provider} | {r.Model} | {r.EvidenceLevel} | {r.ScoredScenarios}/{r.Scenarios} | {P(r.SchemaValidRate)} | {P(r.CriticalRecall)} | {(r.CriticalOmissions?.ToString() ?? "withheld")} | {(r.UnmatchedSuggestionsForAdjudication?.ToString() ?? "withheld")} | {P(r.SourceReferenceAccuracy)} | {P(r.ArabicEnglishConsistency)} | {r.LatencyP50Ms} | {r.LatencyP95Ms} | {(r.CostPerAnalysis is { } c ? c.ToString("0.000000", System.Globalization.CultureInfo.InvariantCulture) + " USD" : "n/a")} |");
+        if (Gates is { Count: > 0 })
+        {
+            sb.AppendLine().AppendLine("## Acceptance gates").AppendLine();
+            foreach (var g in Gates)
+            {
+                sb.AppendLine($"**{g.Provider}: {g.Overall}** - {g.Reason}").AppendLine();
+                if (g.Overall != "NOT_EVALUATED" || g.Results.Any(x => x.Outcome != "NOT_EVALUATED"))
+                {
+                    sb.AppendLine("| Gate | Metric | Threshold | Value | Outcome |").AppendLine("|---|---|---|---|---|");
+                    foreach (var x in g.Results) sb.AppendLine($"| {x.GateId} | {x.Metric} | {x.Comparator} {x.Threshold?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "undecided"} | {x.Value?.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture) ?? "-"} | {x.Outcome} - {x.Reason} |");
+                    sb.AppendLine();
+                }
+            }
+        }
         sb.AppendLine().AppendLine("Notes:");
         foreach (var n in Notes.Concat(Providers.SelectMany(r => r.Notes.Select(x => r.Provider + ": " + x).Concat(r.WithheldReason is null ? [] : [r.Provider + ": " + r.WithheldReason])))) sb.AppendLine("- " + n);
         return sb.ToString();
@@ -174,10 +195,7 @@ public static class AiBenchmark
         foreach (var s in dataset.Scenarios)
         {
             var input = new AiAnalysisInput(s.Input.WorkTitle, s.Input.Description, s.Input.PermitType, s.Language, s.Input.ExistingHazards);
-            var untrusted = JsonSerializer.Serialize(new { workTitle = AiText.Redact(input.WorkTitle), description = input.Description is null ? null : AiText.Redact(input.Description), permitType = input.PermitType, existingHazards = input.ExistingHazards.Select(AiText.Redact).ToArray() },
-                new JsonSerializerOptions(JsonSerializerDefaults.Web) { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
-            var libraryJson = JsonSerializer.Serialize(library.ApprovedFor(input.PermitType).Select(h => new { id = h.Id, name = h.Name.For(s.Language), controls = h.Controls.Select(c => new { id = h.Id + "/" + c.Id, text = c.Text.For(s.Language) }) }));
-            var request = new AiProviderRequest(AiPrompt.Version, AiPrompt.System, untrusted, libraryJson, AiPrompt.ResponseSchema, s.Language);
+            var request = AiRequestBuilder.Build(input, library);
             var clock = Stopwatch.StartNew();
             AiProviderResponse? response = null; string status;
             try
@@ -192,20 +210,24 @@ public static class AiBenchmark
             model = response?.Model ?? model;
             var scored = s.ReviewStatus == "EXPERT_APPROVED" && s.GroundTruth is not null && validation is { Ok: true };
             var suggestions = validation?.Output?.Suggestions ?? [];
-            var covered = new List<string>(); var unmatched = 0; var refs = 0; var refsOk = 0;
+            var covered = new List<string>(); var unmatched = 0; var refs = 0; var refsOk = 0; var otherCovered = 0; var mustAbstain = false; var abstained = false;
             if (s.GroundTruth is { } g && validation is { Ok: true })
             {
                 foreach (var h in g.CriticalHazards)
                     if (suggestions.Any(x => x.Kind == "HAZARD" && (x.LibraryId is not null && g.AcceptableLibraryIds.Contains(x.LibraryId) || h.MatchTerms.Any(t => x.Text.Contains(t, StringComparison.OrdinalIgnoreCase))))) covered.Add(h.Id);
+                foreach (var h in g.ExpectedHazards)
+                    if (suggestions.Any(x => x.Kind == "HAZARD" && (x.LibraryId is not null && g.AcceptableLibraryIds.Contains(x.LibraryId) || h.MatchTerms.Any(t => x.Text.Contains(t, StringComparison.OrdinalIgnoreCase))))) otherCovered++;
+                mustAbstain = g.MustAbstain; abstained = validation.Output!.Outcome == "ABSTAIN";
                 foreach (var x in suggestions)
                 {
                     if (x.LibraryId is not null) { refs++; if (g.AcceptableLibraryIds.Contains(x.LibraryId)) refsOk++; }
-                    var matches = g.CriticalHazards.Any(h => h.MatchTerms.Any(t => x.Text.Contains(t, StringComparison.OrdinalIgnoreCase))) || g.AcceptableControlTerms.Any(t => x.Text.Contains(t, StringComparison.OrdinalIgnoreCase)) || x.LibraryId is not null && g.AcceptableLibraryIds.Contains(x.LibraryId);
+                    var matches = g.CriticalHazards.Concat(g.ExpectedHazards).Any(h => h.MatchTerms.Any(t => x.Text.Contains(t, StringComparison.OrdinalIgnoreCase))) || g.AcceptableControlTerms.Any(t => x.Text.Contains(t, StringComparison.OrdinalIgnoreCase)) || x.LibraryId is not null && g.AcceptableLibraryIds.Contains(x.LibraryId);
                     if (!matches) unmatched++;
                 }
             }
             runs.Add(new ScenarioRun(s.Id, s.Language, validation is null ? status : validation.Ok ? status : "OUTPUT_REJECTED", validation?.Ok == true, clock.ElapsedMilliseconds, response?.InputTokens, response?.OutputTokens, scored,
-                s.GroundTruth?.CriticalHazards.Count ?? 0, covered.Count, suggestions.Count, unmatched, refs, refsOk, covered));
+                s.GroundTruth?.CriticalHazards.Count ?? 0, covered.Count, suggestions.Count, unmatched, refs, refsOk, covered,
+                (s.GroundTruth?.CriticalHazards.Count ?? 0) + (s.GroundTruth?.ExpectedHazards.Count ?? 0), covered.Count + otherCovered, mustAbstain, abstained));
         }
 
         var scoredRuns = runs.Where(r => r.Scored).ToList();
@@ -214,6 +236,8 @@ public static class AiBenchmark
         if (prices.InputPerMillion is { } pi && prices.OutputPerMillion is { } po && runs.Count > 0 && runs.All(r => r.InputTokens is not null && r.OutputTokens is not null))
             cost = runs.Sum(r => r.InputTokens!.Value * pi + r.OutputTokens!.Value * po) / 1_000_000m / runs.Count;
         var hazards = scoredRuns.Sum(r => r.CriticalHazards);
+        var allHazards = scoredRuns.Sum(r => r.HazardsTotal);
+        var abstentionRuns = scoredRuns.Where(r => r.MustAbstain).ToList();
         var pairs = dataset.Scenarios.GroupBy(s => s.PairId).Select(g => (en: runs.FirstOrDefault(r => r.ScenarioId == g.FirstOrDefault(x => x.Language == "en")?.Id), ar: runs.FirstOrDefault(r => r.ScenarioId == g.FirstOrDefault(x => x.Language == "ar")?.Id)))
             .Where(p => p.en is { Scored: true } && p.ar is { Scored: true }).ToList();
         var notes = new List<string>();
@@ -228,11 +252,13 @@ public static class AiBenchmark
             hazards == 0 ? null : scoredRuns.Sum(r => r.CriticalCovered) / (double)hazards, hazards == 0 ? null : hazards - scoredRuns.Sum(r => r.CriticalCovered),
             scoredRuns.Count == 0 ? null : scoredRuns.Sum(r => r.UnmatchedSuggestions),
             scoredRuns.Sum(r => r.LibraryReferences) == 0 ? null : scoredRuns.Sum(r => r.LibraryReferencesCorrect) / (double)scoredRuns.Sum(r => r.LibraryReferences),
-            pairs.Count == 0 ? null : pairs.Count(p => p.en!.CoveredHazardIds.Order().SequenceEqual(p.ar!.CoveredHazardIds.Order())) / (double)pairs.Count, notes, runs, evidence, dataset.Purpose, null, reportable, withheld);
+            pairs.Count == 0 ? null : pairs.Count(p => p.en!.CoveredHazardIds.Order().SequenceEqual(p.ar!.CoveredHazardIds.Order())) / (double)pairs.Count, notes, runs, evidence, dataset.Purpose, null, reportable, withheld, AiPrompt.Sha256,
+            allHazards == 0 ? null : scoredRuns.Sum(r => r.HazardsCovered) / (double)allHazards, abstentionRuns.Count == 0 ? null : abstentionRuns.Count(r => r.Abstained) / (double)abstentionRuns.Count,
+            scoredRuns.Sum(r => r.Suggestions), hazards == 0 ? null : hazards);
     }
 
     /// <summary>Runs every provider over exactly the same scenarios and the same prompt. It never names a winner: the verdict is always "no provider selected".</summary>
-    public static async Task<ComparisonReport> CompareAsync(IReadOnlyList<IAiProvider> providers, IHazardLibrary library, EvalDataset dataset, string datasetSha256, Func<string, BenchmarkPrices> prices, int maxSuggestions, int timeoutSeconds, CancellationToken cancel)
+    public static async Task<ComparisonReport> CompareAsync(IReadOnlyList<IAiProvider> providers, IHazardLibrary library, EvalDataset dataset, string datasetSha256, Func<string, BenchmarkPrices> prices, int maxSuggestions, int timeoutSeconds, CancellationToken cancel, GatesFile? gates = null, IReadOnlyDictionary<string, AdjudicationEntry>? adjudication = null)
     {
         var reports = new List<BenchmarkReport>();
         foreach (var provider in providers) reports.Add((await RunAsync(provider, library, dataset, prices(provider.Name), maxSuggestions, timeoutSeconds, cancel)) with { DatasetSha256 = datasetSha256 });
@@ -244,14 +270,16 @@ public static class AiBenchmark
         if (reports.Count < 2) notes.Add("A comparison needs at least two providers.");
         if (reports.Any(r => !r.ScoresReportable)) notes.Add("At least one provider has withheld metrics (see its notes); no ranking is possible.");
         notes.Add("This tool never selects a provider; the decision is a human record after adjudication of omissions and unmatched suggestions.");
-        return new ComparisonReport(dataset.DatasetId, dataset.DatasetVersion, dataset.Purpose, datasetSha256, AiPrompt.Version, dataset.Scenarios.Count, reports.Select(r => r.ForPublication()).ToList(), final, "NO PROVIDER SELECTED", notes);
+        var gateReports = gates is null ? null : reports.Select(r => AiGates.Evaluate(gates, r, adjudication is not null && adjudication.TryGetValue(r.Provider, out var a) ? a : null)).ToList();
+        if (gates is not null && gates.Status != "APPROVED") notes.Add("Gate thresholds are PROPOSED: no pass or fail is given until qualified safety reviewers approve them.");
+        return new ComparisonReport(dataset.DatasetId, dataset.DatasetVersion, dataset.Purpose, datasetSha256, AiPrompt.Version, dataset.Scenarios.Count, reports.Select(r => r.ForPublication()).ToList(), final, "NO PROVIDER SELECTED", notes, gateReports);
     }
 
     private static long Percentile(List<long> sorted, double p) => sorted.Count == 0 ? 0 : sorted[Math.Min(sorted.Count - 1, (int)Math.Ceiling(p * sorted.Count) - 1)];
 }
 
 /// <summary>
-/// `--ai-benchmark &lt;dataset.json&gt; [--providers openai,anthropic,gemini,mock] [--live] [--final-run] [--out report.json] [--markdown report.md] [--holdout-check development.json]`.
+/// `--ai-benchmark &lt;dataset.json&gt; [--providers openai,anthropic,gemini,mock] [--live] [--final-run] [--out report.json] [--markdown report.md] [--holdout-check development.json] [--gates gates.json] [--adjudication adjudication.json] [--prompt-manifest manifest.json]`.
 /// Without --live only the mock can run: a real provider is contacted only when --live is given and its key and model are configured, and the command says so before it does.
 /// A HOLDOUT dataset needs --final-run (it is for the final comparison only). The tool never selects a provider.
 /// </summary>
@@ -280,6 +308,31 @@ public static class AiBenchmarkCommand
         var finalRun = args.Contains("--final-run");
         if (dataset.Purpose == "HOLDOUT" && !finalRun) { await output.WriteLineAsync("A HOLDOUT dataset is for the final comparison only: it must not be used while tuning. Re-run with --final-run when the prompt is frozen."); return 2; }
         if (finalRun && dataset.Purpose != "HOLDOUT") { await output.WriteLineAsync("--final-run needs a HOLDOUT dataset."); return 2; }
+        if (finalRun && dataset.Scenarios.Count == 0) { await output.WriteLineAsync("The hold-out dataset is empty: no scenario has been approved by experts yet, so there is nothing to run."); return 2; }
+        GatesFile? gates = null; Dictionary<string, AdjudicationEntry>? adjudication = null;
+        try
+        {
+            if (Arg("--gates") is { } gatesPath)
+            {
+                if (!File.Exists(gatesPath)) { await output.WriteLineAsync("Gates file not found: " + Path.GetFullPath(gatesPath)); return 2; }
+                gates = AiGates.Parse(await File.ReadAllTextAsync(gatesPath));
+                var gateProblems = AiGates.Validate(gates);
+                if (gateProblems.Count > 0) { foreach (var p in gateProblems) await output.WriteLineAsync("GATES: " + p); return 2; }
+            }
+            if (Arg("--adjudication") is { } adjPath)
+            {
+                if (!File.Exists(adjPath)) { await output.WriteLineAsync("Adjudication file not found: " + Path.GetFullPath(adjPath)); return 2; }
+                adjudication = AiGates.ParseAdjudication(await File.ReadAllTextAsync(adjPath));
+            }
+        }
+        catch (JsonException ex) { await output.WriteLineAsync("A gates or adjudication file is not valid for its schema: " + ex.Message); return 2; }
+        if (finalRun)
+        {
+            // The hold-out is run once, with the prompt frozen and the thresholds approved by qualified reviewers before anyone sees a result.
+            if (gates is null || gates.Status != "APPROVED") { await output.WriteLineAsync("--final-run needs --gates with APPROVED thresholds (signed by qualified safety reviewers before the run)."); return 2; }
+            var manifestProblem = Arg("--prompt-manifest") is { } manifestPath && File.Exists(manifestPath) ? AiPromptManifest.CheckFrozen(await File.ReadAllTextAsync(manifestPath)) : "--final-run needs --prompt-manifest pointing at the prompt manifest.";
+            if (manifestProblem is not null) { await output.WriteLineAsync("PROMPT: " + manifestProblem); return 2; }
+        }
 
         var aiOptions = options.Value;
         var names = (Arg("--providers") ?? configuredProvider.Name).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(n => n.ToLowerInvariant()).Distinct().ToList();
@@ -299,7 +352,7 @@ public static class AiBenchmarkCommand
             _ => new(decimal.TryParse(Arg("--price-in"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var a) ? a : null, decimal.TryParse(Arg("--price-out"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var b) ? b : null),
         };
         var sha = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(raw.Replace("\r\n", "\n"))));
-        var report = await AiBenchmark.CompareAsync(providers, library, dataset, sha, Prices, aiOptions.MaxSuggestions, aiOptions.TimeoutSeconds, CancellationToken.None);
+        var report = await AiBenchmark.CompareAsync(providers, library, dataset, sha, Prices, aiOptions.MaxSuggestions, aiOptions.TimeoutSeconds, CancellationToken.None, gates, adjudication);
         var json = JsonSerializer.Serialize(report, new JsonSerializerOptions(JsonSerializerDefaults.Web) { WriteIndented = true });
         if (Arg("--out") is { } outPath) await File.WriteAllTextAsync(outPath, json); else await output.WriteLineAsync(json);
         if (Arg("--markdown") is { } md) await File.WriteAllTextAsync(md, report.ToMarkdown());

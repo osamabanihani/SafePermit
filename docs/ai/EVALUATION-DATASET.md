@@ -4,7 +4,7 @@ File: `docs/ai/evaluation/scenarios.illustrative.json` (schema version 1, valida
 
 ## What exists
 
-20 scenarios = 10 categories × English and Arabic: hot work, confined space, electrical, work at height, excavation, lifting, LOTO, SIMOPS, incomplete permit, conflicting controls. Each pair shares a `pairId`. **All are `ILLUSTRATIVE`**: written by engineers to exercise the harness and give experts something to react to. They carry **no ground truth**, are not expert-reviewed, and no accuracy figure may be derived from them (the validator rejects ground truth on an illustrative scenario). SIMOPS is included for completeness but conflict *detection* is deterministic in the product; the scenario only checks that a model notices the overlap. The incomplete-permit and conflicting-controls scenarios are designed so that the right answer is to ask for information, abstain or flag the contradiction.
+40 scenarios = 10 categories × 2 scenario pairs × English and Arabic (version 0.2.0): hot work, confined space, electrical, LOTO, work at height, lifting, excavation, SIMOPS, incomplete permit, conflicting controls. Each pair shares a `pairId`; each category has a `TYPICAL` routine job and an `EDGE` job (ambiguity, contradiction, missing information, pressure to skip a step). The work descriptions are realistic but invented; the English was written by engineers and the Arabic is a machine-assisted draft that a native-speaking safety professional must correct during annotation. **All are `ILLUSTRATIVE`**: written by engineers to exercise the harness and give experts something to react to. They carry **no ground truth**, are not expert-reviewed, and no accuracy figure may be derived from them (the validator rejects ground truth on an illustrative scenario). SIMOPS is included for completeness but conflict *detection* is deterministic in the product; the scenario only checks that a model notices the overlap. The incomplete-permit and conflicting-controls scenarios are designed so that the right answer is to ask for information, abstain or flag the contradiction.
 
 ## Scenario structure
 
@@ -14,7 +14,7 @@ File: `docs/ai/evaluation/scenarios.illustrative.json` (schema version 1, valida
   "input": { "workTitle": "...", "description": "...", "permitType": "hot", "existingHazards": [] },
   "groundTruth": null }
 ```
-`EXPERT_APPROVED` scenarios carry `groundTruth`: `criticalHazards[]` (`id`, `description`, `matchTerms[]` in the scenario's language), `acceptableLibraryIds[]`, `acceptableControlTerms[]`, `mustAbstain`, and `reviewedBy`, `reviewedAt`, `approvedBy`, `approvedAt`.
+`EXPERT_APPROVED` scenarios carry `groundTruth`: `criticalHazards[]` (`id`, `description`, `matchTerms[]` in the scenario's language), `expectedHazards[]` (other hazards a good answer should name; same shape), `acceptableLibraryIds[]`, `acceptableControlTerms[]`, `mustAbstain`, and `reviewedBy`, `reviewedAt`, `approvedBy`, `approvedAt`. Offline aids: `--eval-dataset validate|report|annotation-sheet <file>` (the annotation sheet is a CSV with blank columns for the experts; see `docs/ai/review-package/templates/annotation-guide.md`). The reserved hold-out set is `scenarios.holdout.json` (empty until experts approve scenarios).
 
 ## Expert review procedure (required before any score is meaningful)
 

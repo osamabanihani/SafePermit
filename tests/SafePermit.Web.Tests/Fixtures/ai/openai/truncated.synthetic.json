@@ -1,21 +1,29 @@
 {
-  "_fixture": "SYNTHETIC FIXTURE: shaped after the provider's documented response format by hand. It is NOT a recording of a real response. Replace with recordings during the live evaluation.",
+  "_fixture": "SYNTHETIC FIXTURE: shaped after the vendor's documented response format (read 2026-11-07) by hand. It is NOT a recording of a real response. Replace with recordings during the live evaluation.",
   "status": 200,
   "headers": {},
   "body": {
-    "choices": [
+    "status": "incomplete",
+    "incomplete_details": {
+      "reason": "max_output_tokens"
+    },
+    "output": [
       {
-        "index": 0,
-        "message": {
-          "role": "assistant",
-          "content": "{\"schemaVersion\":1,\"outcome\":\"SUGG"
-        },
-        "finish_reason": "length"
+        "type": "message",
+        "id": "msg_SYNTHETIC",
+        "status": "completed",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "output_text",
+            "text": "{\"schemaVersion\":1,\"outcome\":\"SUGG"
+          }
+        ]
       }
     ],
     "usage": {
-      "prompt_tokens": 800,
-      "completion_tokens": 1500
+      "input_tokens": 800,
+      "output_tokens": 1500
     }
   }
 }

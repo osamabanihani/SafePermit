@@ -321,7 +321,7 @@ public sealed class AiEvaluationToolsTests
         Assert.Equal(2, (await Benchmark("--ai-benchmark", Path.Combine(Path.GetTempPath(), "missing-" + Guid.NewGuid() + ".json"))).Code);
 
         var leaky = Temp(JsonSerializer.Serialize(new { schemaVersion = 1, datasetId = "x", datasetVersion = "1", purpose = "HOLDOUT", scenarios = Array.Empty<object>() }));
-        try { Assert.Equal(0, (await Benchmark("--ai-benchmark", leaky, "--final-run", "--providers", "mock", "--holdout-check", dev)).Code); }
+        try { var emptyRun = await Benchmark("--ai-benchmark", leaky, "--final-run", "--providers", "mock", "--holdout-check", dev); Assert.Equal(2, emptyRun.Code); Assert.Contains("empty", emptyRun.Text); }
         finally { File.Delete(leaky); }
     }
 

@@ -1,5 +1,7 @@
 # Hazard library — authoring and review workflow
 
+The full package prepared for the experts (taxonomy, candidate hazard names, control prompts, required references, evidence fields, terminology, workflow, change tracking and templates) is in `docs/ai/review-package/` (start at its README). This page describes the tools and the short version of the steps.
+
 Purpose: let qualified safety professionals write, review and approve the hazard library that grounds AI suggestions (and, later, other features) without engineers authoring safety content. Design and rules: [HAZARD-LIBRARY.md](HAZARD-LIBRARY.md). **Nothing in the repository is approved; the shipped file and the template are explicitly unverified.** This workflow never records an approval for anyone: an approval exists only when a named expert is written into the file.
 
 ## Roles (people, not accounts)

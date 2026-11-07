@@ -35,6 +35,7 @@ Never in the repository: connection string password, QR key, Stripe and Zoom sec
 | `Ai:Enabled` | `false` | master switch; the feature also needs a provider that can answer and `Ai:EvaluationReference` |
 | `Ai:Provider` | `disabled` | `disabled`, `mock` (Development and tests only), `openai`, `anthropic`, `gemini` (adapters exist, never exercised live, idle without key and model) or `selfhosted` (no adapter) |
 | `Ai:OpenAI:*`, `Ai:Anthropic:*`, `Ai:Gemini:*` | empty | `ApiKey` (server-side secret), `Model` (no default), `InputPerMillion`/`OutputPerMillion` (your price, USD), and the vendor-specific switches described in docs/ai/PROVIDERS.md |
+| `Ai:OpenAI:Api`, `Ai:Anthropic:StructuredMode`, `Ai:Anthropic:ApiVersion`, `Ai:Gemini:SchemaField` | `responses`, `output_config`, `2026-10-21`, `responseJsonSchema` | documented alternatives per vendor (docs/ai/PROVIDER-CONTRACTS.md) |
 | `Ai:MaxOutputTokens`, `Ai:MaxRetries`, `Ai:RetryBaseDelayMs`, `Ai:MaxRetryDelayMs`, `Ai:MaxRequestsPerDay`, `Ai:DailyBudgetUsd` | 1500, 2, 500, 5000, 0, 0 | answer cap, bounded retries, installation-wide daily ceilings (0 = none) |
 | `Ai:EvaluationReference` | empty | identifier of the signed-off provider evaluation (docs/ai/BENCHMARK-PLAN.md); required to enable |
 | `Ai:LibraryPath` | `content/hazard-library.json` | expert-reviewed hazard library; missing file = nothing offered to a model |

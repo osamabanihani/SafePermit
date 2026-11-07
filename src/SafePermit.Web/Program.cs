@@ -50,6 +50,23 @@ if (SafePermit.Web.Ai.HazardLibraryCommand.IsRun(args))
     return await SafePermit.Web.Ai.HazardLibraryCommand.RunAsync(args, Console.Out);
 }
 
+if (SafePermit.Web.Ai.EvalDatasetCommand.IsRun(args))
+{
+    // Offline authoring and annotation aids for the evaluation dataset; they read files only.
+    return await SafePermit.Web.Ai.EvalDatasetCommand.RunAsync(args, Console.Out);
+}
+
+if (SafePermit.Web.Ai.AiPromptHashCommand.IsRun(args))
+{
+    return await SafePermit.Web.Ai.AiPromptHashCommand.RunAsync(args, Console.Out);
+}
+
+if (SafePermit.Web.Ai.AiSmokeCommand.IsRun(args))
+{
+    // One real request, only with --live, fixed non-sensitive scenario; see docs/ai/REAL-PROVIDER-TEST-PROCEDURE.md.
+    return await SafePermit.Web.Ai.AiSmokeCommand.RunAsync(args, app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<SafePermit.Web.Ai.AiOptions>>().Value, !app.Environment.IsDevelopment(), Console.Out);
+}
+
 if (SafePermit.Web.Ai.AiBenchmarkCommand.IsRun(args))
 {
     // Offline evaluation of providers on a scenario file; it never serves requests and never enables the feature. Real providers are contacted only with --live.

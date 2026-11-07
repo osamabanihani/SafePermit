@@ -47,11 +47,23 @@ public sealed class ProviderCredentials
     public bool? StrictTool { get; set; }
     /// <summary>Gemini only: responseJsonSchema (default) or responseSchema.</summary>
     public string? SchemaField { get; set; }
+    /// <summary>OpenAI only: responses (default; the API the vendor's structured-output guide uses) or chat (Chat Completions).</summary>
+    public string? Api { get; set; }
+    /// <summary>Anthropic only: output_config (default; the documented structured-output field) or tool (strict tool use).</summary>
+    public string? StructuredMode { get; set; }
+    /// <summary>Anthropic only: the anthropic-version header (default 2026-10-21, the latest the versioning page lists).</summary>
+    public string? ApiVersion { get; set; }
 }
 
 public static class AiPrompt
 {
     public const string Version = "hazard-suggest-v1";
+
+    /// <summary>
+    /// SHA-256 of what defines the model's behaviour for this version: the system prompt and the answer schema (line endings normalised). The prompt manifest in docs/ai/prompts records it;
+    /// a test fails when the text changes without the manifest (and normally the version) changing, and a hold-out evaluation refuses to run unless the manifest says FROZEN and matches.
+    /// </summary>
+    public static string Sha256 => Convert.ToHexString(global::System.Security.Cryptography.SHA256.HashData(global::System.Text.Encoding.UTF8.GetBytes((System + "\n--schema--\n" + JsonSchema).Replace("\r\n", "\n")))).ToLowerInvariant();
     public const int SchemaVersion = 1;
 
     /// <summary>JSON shape a provider must return. The server validates it independently; this text is only guidance for the model (and for structured-output features of future adapters).</summary>
@@ -89,7 +101,7 @@ public sealed record AiProviderRequest(string PromptVersion, string SystemPrompt
 
 public sealed record AiProviderResponse(string Provider, string Model, string RawJson, int? InputTokens, int? OutputTokens);
 
-public enum AiFailureKind { Disabled, NotImplemented, Timeout, Transport, Refused, Authentication, RateLimited, BadRequest, ContentBlocked, InvalidResponse }
+public enum AiFailureKind { Disabled, NotImplemented, Timeout, Transport, Refused, Authentication, RateLimited, QuotaExceeded, BadRequest, ContentBlocked, InvalidResponse }
 
 public sealed class AiProviderException(AiFailureKind kind, string message) : Exception(message)
 {

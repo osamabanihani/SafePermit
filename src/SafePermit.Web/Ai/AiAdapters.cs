@@ -12,8 +12,9 @@ namespace SafePermit.Web.Ai;
 /// <summary>
 /// Shared plumbing of the hosted-provider adapters: fixed vendor host (no configurable URL, so no request can be redirected elsewhere), per-attempt cancellation, bounded
 /// retries with back-off for transient failures only, a response size cap, and vendor-neutral error mapping. Nothing here logs, returns or stores the API key, the prompt
-/// or the model's text; failures carry the HTTP status and the vendor's short error type only. An adapter returns raw text: validation is not its job and nothing it
-/// returns has any effect until <see cref="AiOutputValidator"/> has accepted it.
+/// or the model's text; failures carry the HTTP status, the vendor's short error type and its request id only. An adapter returns raw text: validation is not its job and
+/// nothing it returns has any effect until <see cref="AiOutputValidator"/> has accepted it. Request and response forms follow the vendors' documentation as read on
+/// 2026-11-07 (docs/ai/PROVIDER-CONTRACTS.md); they have never been exercised live.
 /// </summary>
 public abstract partial class HttpAiProvider : IAiProvider
 {
@@ -38,10 +39,22 @@ public abstract partial class HttpAiProvider : IAiProvider
 
     protected abstract HttpRequestMessage BuildRequest(AiProviderRequest request);
     protected abstract Answer Parse(JsonElement root);
+    /// <summary>The vendor's short error identifier (type, code or status) from an error body, or null.</summary>
     protected abstract string? ErrorType(JsonElement root);
+    /// <summary>How an error status is treated. The default follows the shared rules; a vendor overrides it where its documentation separates retryable rate limits from exhausted quotas.</summary>
+    protected virtual (AiFailureKind Kind, bool Retryable) Classify(HttpStatusCode status, JsonElement error) => (int)status switch
+    {
+        401 or 403 => (AiFailureKind.Authentication, false),
+        402 => (AiFailureKind.QuotaExceeded, false),
+        400 or 404 or 405 or 409 or 413 or 416 or 422 => (AiFailureKind.BadRequest, false),
+        429 => (AiFailureKind.RateLimited, true),
+        408 => (AiFailureKind.Timeout, true),
+        500 or 502 or 503 or 504 or 529 => (AiFailureKind.Transport, true),
+        _ => (AiFailureKind.Refused, false),
+    };
     protected sealed record Answer(string RawJson, int? InputTokens, int? OutputTokens, string? Model);
 
-    [GeneratedRegex("^[A-Za-z0-9_.-]{1,50}$")] private static partial Regex SafeToken();
+    [GeneratedRegex("^[A-Za-z0-9_.-]{1,80}$")] private static partial Regex SafeToken();
 
     public async Task<AiProviderResponse> CompleteAsync(AiProviderRequest request, CancellationToken cancel)
     {
@@ -65,9 +78,9 @@ public abstract partial class HttpAiProvider : IAiProvider
                         var answer = Parse(root);
                         return new AiProviderResponse(Name, answer.Model ?? Settings.Model!, answer.RawJson, answer.InputTokens, answer.OutputTokens);
                     }
-                    var (kind, retryable) = Classify(response.StatusCode);
+                    var (kind, retryable) = Classify(response.StatusCode, root);
                     var type = doc is not null && root.ValueKind == JsonValueKind.Object ? ErrorType(root) : null;
-                    var failure = new AiProviderException(kind, $"{Name} answered HTTP {(int)response.StatusCode}" + (type is not null && SafeToken().IsMatch(type) ? $" ({type})" : ""));
+                    var failure = new AiProviderException(kind, $"{Name} answered HTTP {(int)response.StatusCode}" + (type is not null && SafeToken().IsMatch(type) ? $" ({type})" : "") + RequestId(response));
                     if (!retryable || attempt >= attempts) throw failure;
                     wait = RetryDelay(response.Headers.RetryAfter, attempt);
                 }
@@ -87,15 +100,13 @@ public abstract partial class HttpAiProvider : IAiProvider
         }
     }
 
-    private static (AiFailureKind Kind, bool Retryable) Classify(HttpStatusCode status) => (int)status switch
+    /// <summary>The vendor's request id (useful when asking the vendor about a failure; not a secret), only if it is a plain token.</summary>
+    private static string RequestId(HttpResponseMessage response)
     {
-        401 or 403 => (AiFailureKind.Authentication, false),
-        400 or 404 or 413 or 422 => (AiFailureKind.BadRequest, false),
-        429 => (AiFailureKind.RateLimited, true),
-        408 => (AiFailureKind.Timeout, true),
-        500 or 502 or 503 or 504 or 529 => (AiFailureKind.Transport, true),
-        _ => (AiFailureKind.Refused, false),
-    };
+        foreach (var name in new[] { "x-request-id", "request-id" })
+            if (response.Headers.TryGetValues(name, out var values) && values.FirstOrDefault() is { } id && SafeToken().IsMatch(id)) return $" [request {id}]";
+        return "";
+    }
 
     private TimeSpan RetryDelay(RetryConditionHeaderValue? retryAfter, int attempt)
     {
@@ -134,11 +145,12 @@ public abstract partial class HttpAiProvider : IAiProvider
         ["untrustedInput"] = JsonNode.Parse(r.UntrustedInputJson),
     }.ToJsonString(Compact);
 
-    protected static JsonNode Schema() => JsonNode.Parse(AiPrompt.JsonSchema)!;
     protected static int? Int(JsonElement parent, string name) => parent.ValueKind == JsonValueKind.Object && parent.TryGetProperty(name, out var p) && p.ValueKind == JsonValueKind.Number && p.TryGetInt32(out var v) ? v : null;
     protected static string? Text(JsonElement parent, string name) => parent.ValueKind == JsonValueKind.Object && parent.TryGetProperty(name, out var p) && p.ValueKind == JsonValueKind.String ? p.GetString() : null;
     protected static JsonElement Prop(JsonElement parent, string name) => parent.ValueKind == JsonValueKind.Object && parent.TryGetProperty(name, out var p) ? p : default;
+    protected static int? Sum(params int?[] parts) => parts.All(p => p is null) ? null : parts.Sum(p => p ?? 0);
     protected AiProviderException Invalid(string what) => new(AiFailureKind.InvalidResponse, $"{Name} answered with an unexpected shape ({what}).");
+    protected AiProviderException Blocked(string what) => new(AiFailureKind.ContentBlocked, $"{Name} {what}.");
     protected HttpRequestMessage Post(string url, object body, params (string Name, string Value)[] headers)
     {
         var message = new HttpRequestMessage(HttpMethod.Post, url) { Content = new StringContent(JsonSerializer.Serialize(body, Compact), Encoding.UTF8, "application/json") };
@@ -147,32 +159,86 @@ public abstract partial class HttpAiProvider : IAiProvider
     }
 }
 
-/// <summary>OpenAI Chat Completions with strict JSON-schema structured output. Not yet exercised against the live service (see docs/ai/PROVIDERS.md).</summary>
+/// <summary>
+/// OpenAI. Default: the Responses API (the one the vendor's structured-output guide uses): POST /v1/responses with <c>text.format</c> json_schema strict, <c>max_output_tokens</c>, <c>store:false</c>.
+/// <c>Ai:OpenAI:Api = chat</c> switches to Chat Completions (<c>response_format</c>, <c>max_completion_tokens</c>); that form could not be confirmed against the current reference page.
+/// </summary>
 public sealed class OpenAiProvider(HttpClient http, AiOptions options, string evidenceLevel = "LIVE", Func<TimeSpan, CancellationToken, Task>? delay = null, Random? random = null)
     : HttpAiProvider(http, options, options.OpenAI, evidenceLevel, delay, random)
 {
+    public const string ResponsesEndpoint = "https://api.openai.com/v1/responses";
     public const string Endpoint = "https://api.openai.com/v1/chat/completions";
-    public override string Name => "openai";
-
-    protected override HttpRequestMessage BuildRequest(AiProviderRequest r) => Post(Endpoint, new JsonObject
+    private const string SchemaName = "safepermit_hazard_suggestions";
+    private static readonly HashSet<string> ExhaustedQuota = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["model"] = Settings.Model,
-        ["max_completion_tokens"] = Options.MaxOutputTokens,
-        ["store"] = false,
-        ["messages"] = new JsonArray(new JsonObject { ["role"] = "system", ["content"] = r.SystemPrompt }, new JsonObject { ["role"] = "user", ["content"] = UserMessage(r) }),
-        ["response_format"] = new JsonObject { ["type"] = "json_schema", ["json_schema"] = new JsonObject { ["name"] = "safepermit_hazard_suggestions", ["strict"] = true, ["schema"] = Schema() } },
-    }, ("Authorization", "Bearer " + Settings.ApiKey));
+        "credit_balance_exhausted", "organization_spend_limit_exceeded", "project_spend_limit_exceeded", "organization_usage_limit_exceeded", "insufficient_quota",
+    };
+    public override string Name => "openai";
+    private bool Chat => string.Equals(Settings.Api, "chat", StringComparison.OrdinalIgnoreCase);
 
-    protected override Answer Parse(JsonElement root)
+    protected override HttpRequestMessage BuildRequest(AiProviderRequest r)
+    {
+        var auth = ("Authorization", "Bearer " + Settings.ApiKey);
+        if (Chat) return Post(Endpoint, new JsonObject
+        {
+            ["model"] = Settings.Model,
+            ["max_completion_tokens"] = Options.MaxOutputTokens,
+            ["store"] = false,
+            ["messages"] = new JsonArray(new JsonObject { ["role"] = "system", ["content"] = r.SystemPrompt }, new JsonObject { ["role"] = "user", ["content"] = UserMessage(r) }),
+            ["response_format"] = new JsonObject { ["type"] = "json_schema", ["json_schema"] = new JsonObject { ["name"] = SchemaName, ["strict"] = true, ["schema"] = AiSchema.For(AiSchemaDialect.Standard) } },
+        }, auth);
+        return Post(ResponsesEndpoint, new JsonObject
+        {
+            ["model"] = Settings.Model,
+            ["instructions"] = r.SystemPrompt,
+            ["input"] = new JsonArray(new JsonObject { ["role"] = "user", ["content"] = UserMessage(r) }),
+            ["max_output_tokens"] = Options.MaxOutputTokens,
+            ["store"] = false,
+            ["text"] = new JsonObject { ["format"] = new JsonObject { ["type"] = "json_schema", ["name"] = SchemaName, ["strict"] = true, ["schema"] = AiSchema.For(AiSchemaDialect.Standard) } },
+        }, auth);
+    }
+
+    protected override Answer Parse(JsonElement root) => Chat ? ParseChat(root) : ParseResponses(root);
+
+    private Answer ParseResponses(JsonElement root)
+    {
+        switch (Text(root, "status"))
+        {
+            case null or "completed": break;
+            case "incomplete":
+                throw Text(Prop(root, "incomplete_details"), "reason") == "content_filter" ? Blocked("filtered the answer") : Invalid("answer cut off");
+            default: throw Invalid("response not completed");
+        }
+        var output = Prop(root, "output");
+        if (output.ValueKind != JsonValueKind.Array) throw Invalid("no output");
+        var text = new StringBuilder();
+        foreach (var item in output.EnumerateArray())
+        {
+            if (Text(item, "type") != "message") continue;
+            var parts = Prop(item, "content");
+            if (parts.ValueKind != JsonValueKind.Array) continue;
+            foreach (var part in parts.EnumerateArray())
+                switch (Text(part, "type"))
+                {
+                    case "refusal": throw Blocked("refused to answer");
+                    case "output_text" when Text(part, "text") is { } t: text.Append(t); break;
+                }
+        }
+        if (text.Length == 0) throw Invalid("no output text");
+        var usage = Prop(root, "usage");
+        return new Answer(text.ToString(), Int(usage, "input_tokens"), Int(usage, "output_tokens"), Text(root, "model"));
+    }
+
+    private Answer ParseChat(JsonElement root)
     {
         var choices = Prop(root, "choices");
         if (choices.ValueKind != JsonValueKind.Array || choices.GetArrayLength() == 0) throw Invalid("no choices");
         var choice = choices[0];
         var message = Prop(choice, "message");
-        if (!string.IsNullOrWhiteSpace(Text(message, "refusal"))) throw new AiProviderException(AiFailureKind.ContentBlocked, "openai refused to answer.");
+        if (!string.IsNullOrWhiteSpace(Text(message, "refusal"))) throw Blocked("refused to answer");
         switch (Text(choice, "finish_reason"))
         {
-            case "content_filter": throw new AiProviderException(AiFailureKind.ContentBlocked, "openai filtered the answer.");
+            case "content_filter": throw Blocked("filtered the answer");
             case "length": throw Invalid("answer cut off");
         }
         var content = Text(message, "content");
@@ -181,39 +247,57 @@ public sealed class OpenAiProvider(HttpClient http, AiOptions options, string ev
         return new Answer(content, Int(usage, "prompt_tokens"), Int(usage, "completion_tokens"), Text(root, "model"));
     }
 
-    protected override string? ErrorType(JsonElement root) => Text(Prop(root, "error"), "type") ?? Text(Prop(root, "error"), "code");
+    protected override (AiFailureKind Kind, bool Retryable) Classify(HttpStatusCode status, JsonElement error)
+    {
+        // 429 covers both a retryable rate limit and an exhausted balance or spend limit; the latter never recovers by waiting.
+        if ((int)status == 429 && (ExhaustedQuota.Contains(Text(Prop(error, "error"), "code") ?? "") || ExhaustedQuota.Contains(Text(Prop(error, "error"), "type") ?? ""))) return (AiFailureKind.QuotaExceeded, false);
+        return base.Classify(status, error);
+    }
+
+    protected override string? ErrorType(JsonElement root) => Text(Prop(root, "error"), "code") ?? Text(Prop(root, "error"), "type");
 }
 
-/// <summary>Anthropic Messages API with a single (optionally strict) tool whose input is the answer. Not yet exercised against the live service (see docs/ai/PROVIDERS.md).</summary>
+/// <summary>
+/// Anthropic Messages API. Default structured output is <c>output_config.format</c> (json_schema), which the vendor's documentation recommends and which needs no beta header; the JSON arrives as
+/// the text of a content block. <c>Ai:Anthropic:StructuredMode = tool</c> uses one strict tool instead. Headers: <c>x-api-key</c> and <c>anthropic-version</c> (configurable). No sampling parameters are sent
+/// (they are rejected from version 2026-10-21 on).
+/// </summary>
 public sealed class AnthropicProvider(HttpClient http, AiOptions options, string evidenceLevel = "LIVE", Func<TimeSpan, CancellationToken, Task>? delay = null, Random? random = null)
     : HttpAiProvider(http, options, options.Anthropic, evidenceLevel, delay, random)
 {
     public const string Endpoint = "https://api.anthropic.com/v1/messages";
     public const string ToolName = "submit_hazard_suggestions";
+    public const string DefaultVersion = "2026-10-21";
     public override string Name => "anthropic";
+    private bool ToolMode => string.Equals(Settings.StructuredMode, "tool", StringComparison.OrdinalIgnoreCase);
 
     protected override HttpRequestMessage BuildRequest(AiProviderRequest r)
     {
-        var tool = new JsonObject { ["name"] = ToolName, ["description"] = "Submit the proposed hazards and controls for human review. This does not approve or change anything.", ["input_schema"] = Schema() };
-        if (Settings.StrictTool != false) tool["strict"] = true;
-        var forced = string.Equals(Settings.ToolChoice, "tool", StringComparison.OrdinalIgnoreCase);
-        return Post(Endpoint, new JsonObject
+        var body = new JsonObject
         {
             ["model"] = Settings.Model,
             ["max_tokens"] = Options.MaxOutputTokens,
             ["system"] = r.SystemPrompt,
             ["messages"] = new JsonArray(new JsonObject { ["role"] = "user", ["content"] = UserMessage(r) }),
-            ["tools"] = new JsonArray(tool),
-            ["tool_choice"] = forced ? new JsonObject { ["type"] = "tool", ["name"] = ToolName } : new JsonObject { ["type"] = "auto" },
-        }, ("x-api-key", Settings.ApiKey!), ("anthropic-version", "2023-06-01"));
+        };
+        if (ToolMode)
+        {
+            var tool = new JsonObject { ["name"] = ToolName, ["description"] = "Submit the proposed hazards and controls for human review. This does not approve or change anything.", ["input_schema"] = AiSchema.For(AiSchemaDialect.AnyOfNullable) };
+            if (Settings.StrictTool != false) tool["strict"] = true;
+            body["tools"] = new JsonArray(tool);
+            // Forced tool choice is rejected by newer models (Opus 5.5, Sonnet 5.5, Fable 5.1, Mythos 5.1), so auto is the default.
+            body["tool_choice"] = string.Equals(Settings.ToolChoice, "tool", StringComparison.OrdinalIgnoreCase) ? new JsonObject { ["type"] = "tool", ["name"] = ToolName } : new JsonObject { ["type"] = "auto" };
+        }
+        else body["output_config"] = new JsonObject { ["format"] = new JsonObject { ["type"] = "json_schema", ["schema"] = AiSchema.For(AiSchemaDialect.AnyOfNullable) } };
+        return Post(Endpoint, body, ("x-api-key", Settings.ApiKey!), ("anthropic-version", string.IsNullOrWhiteSpace(Settings.ApiVersion) ? DefaultVersion : Settings.ApiVersion!));
     }
 
     protected override Answer Parse(JsonElement root)
     {
         switch (Text(root, "stop_reason"))
         {
-            case "refusal": throw new AiProviderException(AiFailureKind.ContentBlocked, "anthropic refused to answer.");
-            case "max_tokens": throw Invalid("answer cut off");
+            case "refusal": throw Blocked("refused to answer");
+            case "max_tokens" or "model_context_window_exceeded": throw Invalid("answer cut off");
         }
         var blocks = Prop(root, "content");
         if (blocks.ValueKind != JsonValueKind.Array) throw Invalid("no content");
@@ -224,16 +308,27 @@ public sealed class AnthropicProvider(HttpClient http, AiOptions options, string
             if (type == "tool_use" && Text(block, "name") == ToolName && Prop(block, "input") is { ValueKind: JsonValueKind.Object } input) raw = input.GetRawText();
             else if (type == "text" && Text(block, "text") is { } t) text.Append(t);
         }
-        raw ??= text.Length > 0 ? text.ToString() : null; // a model that answers in plain JSON text is still validated like everything else
-        if (raw is null) throw Invalid("no tool result");
+        raw ??= text.Length > 0 ? text.ToString() : null; // the structured-output JSON is a text block; either way it is validated like everything else
+        if (raw is null) throw Invalid("no result");
         var usage = Prop(root, "usage");
-        return new Answer(raw, Int(usage, "input_tokens"), Int(usage, "output_tokens"), Text(root, "model"));
+        // Total input = input + cache writes + cache reads (documented); thinking tokens are part of output_tokens.
+        return new Answer(raw, Sum(Int(usage, "input_tokens"), Int(usage, "cache_creation_input_tokens"), Int(usage, "cache_read_input_tokens")), Int(usage, "output_tokens"), Text(root, "model"));
+    }
+
+    protected override (AiFailureKind Kind, bool Retryable) Classify(HttpStatusCode status, JsonElement error)
+    {
+        // A spend cap answers 429 without Retry-After and keeps failing until access resumes.
+        if ((int)status == 429 && Text(Prop(Prop(error, "error"), "details"), "error_code") == "enforced_spend_limit_reached") return (AiFailureKind.QuotaExceeded, false);
+        return base.Classify(status, error);
     }
 
     protected override string? ErrorType(JsonElement root) => Text(Prop(root, "error"), "type");
 }
 
-/// <summary>Google Gemini generateContent with a JSON response schema. Not yet exercised against the live service (see docs/ai/PROVIDERS.md).</summary>
+/// <summary>
+/// Google Gemini generateContent (v1beta) with <c>generationConfig.responseMimeType</c> JSON and a response schema (<c>responseJsonSchema</c> by default, or the legacy <c>responseSchema</c>). The key
+/// goes in <c>x-goog-api-key</c>. Thinking tokens are billed as output, so they are added to the output count; a small <c>Ai:MaxOutputTokens</c> can be consumed by thinking and end as MAX_TOKENS.
+/// </summary>
 public sealed partial class GeminiProvider(HttpClient http, AiOptions options, string evidenceLevel = "LIVE", Func<TimeSpan, CancellationToken, Task>? delay = null, Random? random = null)
     : HttpAiProvider(http, options, options.Gemini, evidenceLevel, delay, random)
 {
@@ -244,25 +339,32 @@ public sealed partial class GeminiProvider(HttpClient http, AiOptions options, s
 
     protected override HttpRequestMessage BuildRequest(AiProviderRequest r)
     {
-        var field = string.Equals(Settings.SchemaField, "responseSchema", StringComparison.OrdinalIgnoreCase) ? "responseSchema" : "responseJsonSchema";
+        var legacy = string.Equals(Settings.SchemaField, "responseSchema", StringComparison.OrdinalIgnoreCase);
         return Post(Host + Settings.Model + ":generateContent", new JsonObject
         {
             ["systemInstruction"] = new JsonObject { ["parts"] = new JsonArray(new JsonObject { ["text"] = r.SystemPrompt }) },
             ["contents"] = new JsonArray(new JsonObject { ["role"] = "user", ["parts"] = new JsonArray(new JsonObject { ["text"] = UserMessage(r) }) }),
-            ["generationConfig"] = new JsonObject { ["responseMimeType"] = "application/json", [field] = Schema(), ["maxOutputTokens"] = Options.MaxOutputTokens },
+            ["generationConfig"] = new JsonObject
+            {
+                ["responseMimeType"] = "application/json",
+                [legacy ? "responseSchema" : "responseJsonSchema"] = AiSchema.For(legacy ? AiSchemaDialect.GeminiOpenApi : AiSchemaDialect.Standard),
+                ["maxOutputTokens"] = Options.MaxOutputTokens,
+            },
         }, ("x-goog-api-key", Settings.ApiKey!));
     }
 
     protected override Answer Parse(JsonElement root)
     {
-        if (!string.IsNullOrEmpty(Text(Prop(root, "promptFeedback"), "blockReason"))) throw new AiProviderException(AiFailureKind.ContentBlocked, "gemini blocked the request.");
+        if (!string.IsNullOrEmpty(Text(Prop(root, "promptFeedback"), "blockReason"))) throw Blocked("blocked the request");
         var candidates = Prop(root, "candidates");
         if (candidates.ValueKind != JsonValueKind.Array || candidates.GetArrayLength() == 0) throw Invalid("no candidates");
         var candidate = candidates[0];
         switch (Text(candidate, "finishReason"))
         {
-            case "SAFETY" or "RECITATION" or "BLOCKLIST" or "PROHIBITED_CONTENT" or "SPII": throw new AiProviderException(AiFailureKind.ContentBlocked, "gemini blocked the answer.");
+            case null or "STOP" or "FINISH_REASON_UNSPECIFIED": break;
+            case "SAFETY" or "RECITATION" or "BLOCKLIST" or "PROHIBITED_CONTENT" or "SPII" or "LANGUAGE": throw Blocked("blocked the answer");
             case "MAX_TOKENS": throw Invalid("answer cut off");
+            default: throw Invalid("answer did not finish normally");
         }
         var parts = Prop(Prop(candidate, "content"), "parts");
         if (parts.ValueKind != JsonValueKind.Array) throw Invalid("no parts");
@@ -270,10 +372,17 @@ public sealed partial class GeminiProvider(HttpClient http, AiOptions options, s
         foreach (var part in parts.EnumerateArray()) if (Text(part, "text") is { } t) text.Append(t);
         if (text.Length == 0) throw Invalid("no text");
         var usage = Prop(root, "usageMetadata");
-        return new Answer(text.ToString(), Int(usage, "promptTokenCount"), Int(usage, "candidatesTokenCount"), Text(root, "modelVersion"));
+        return new Answer(text.ToString(), Sum(Int(usage, "promptTokenCount"), Int(usage, "toolUsePromptTokenCount")), Sum(Int(usage, "candidatesTokenCount"), Int(usage, "thoughtsTokenCount")), Text(root, "modelVersion"));
     }
 
-    protected override string? ErrorType(JsonElement root) => Text(Prop(root, "error"), "status");
+    protected override (AiFailureKind Kind, bool Retryable) Classify(HttpStatusCode status, JsonElement error)
+    {
+        // A daily quota does not recover by waiting; a per-minute rate limit does.
+        if ((int)status == 429 && Text(Prop(error, "error"), "code") == "quota_exceeded") return (AiFailureKind.QuotaExceeded, false);
+        return base.Classify(status, error);
+    }
+
+    protected override string? ErrorType(JsonElement root) => Text(Prop(root, "error"), "code") ?? Text(Prop(root, "error"), "status");
 }
 
 /// <summary>Daily request and cost ceilings for the whole installation (in memory, UTC day). Cost is an estimate from the operator's own prices and the token counts the provider reports.</summary>

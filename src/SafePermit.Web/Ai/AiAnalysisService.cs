@@ -46,22 +46,8 @@ public sealed class AiAnalysisService(IAiProvider provider, IHazardLibrary libra
         var problems = CheckInput(input);
         if (problems.Count > 0) return Result("INVALID_INPUT", errors: problems, hash: "");
 
-        // Data minimisation: only the work being planned, with e-mail addresses, phone numbers and links removed. No names, no ids, no company data.
-        var untrusted = JsonSerializer.Serialize(new
-        {
-            workTitle = AiText.Redact(input.WorkTitle),
-            description = input.Description is null ? null : AiText.Redact(input.Description),
-            permitType = input.PermitType,
-            existingHazards = input.ExistingHazards.Select(AiText.Redact).ToArray(),
-        }, Json);
-        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(untrusted)))[..16];
-        var libraryJson = JsonSerializer.Serialize(library.ApprovedFor(input.PermitType).Select(h => new
-        {
-            id = h.Id,
-            name = h.Name.For(input.Language),
-            controls = h.Controls.Select(c => new { id = h.Id + "/" + c.Id, text = c.Text.For(input.Language) }),
-        }), Json);
-        var request = new AiProviderRequest(AiPrompt.Version, AiPrompt.System, untrusted, libraryJson, AiPrompt.ResponseSchema, input.Language);
+        var request = AiRequestBuilder.Build(input, library);
+        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(request.UntrustedInputJson)))[..16];
 
         if (meter is not null && !meter.TryReserve()) return Result("BUDGET_EXCEEDED", hash: hash);
 
@@ -87,6 +73,33 @@ public sealed class AiAnalysisService(IAiProvider provider, IHazardLibrary libra
 
     private AiAnalysisResult Result(string status, AiOutput? output = null, IReadOnlyList<string>? errors = null, long ms = 0, string hash = "", AiProviderResponse? response = null, decimal? cost = null) =>
         new(status, output, response?.Provider ?? provider.Name, response?.Model, AiPrompt.Version, ms, response?.InputTokens, response?.OutputTokens, errors ?? [], hash, cost);
+}
+
+/// <summary>
+/// Builds the provider request from the work being planned. Used by the service, the benchmark and the smoke command so that all three send exactly the same thing. Data minimisation: only the
+/// title, description, permit type and existing hazard names, with e-mail addresses, phone numbers and links removed; no names, ids or company data; only approved library entries.
+/// </summary>
+public static class AiRequestBuilder
+{
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+
+    public static AiProviderRequest Build(AiAnalysisInput input, IHazardLibrary library)
+    {
+        var untrusted = JsonSerializer.Serialize(new
+        {
+            workTitle = AiText.Redact(input.WorkTitle),
+            description = input.Description is null ? null : AiText.Redact(input.Description),
+            permitType = input.PermitType,
+            existingHazards = input.ExistingHazards.Select(AiText.Redact).ToArray(),
+        }, Json);
+        var libraryJson = JsonSerializer.Serialize(library.ApprovedFor(input.PermitType).Select(h => new
+        {
+            id = h.Id,
+            name = h.Name.For(input.Language),
+            controls = h.Controls.Select(c => new { id = h.Id + "/" + c.Id, text = c.Text.For(input.Language) }),
+        }), Json);
+        return new AiProviderRequest(AiPrompt.Version, AiPrompt.System, untrusted, libraryJson, AiPrompt.ResponseSchema, input.Language);
+    }
 }
 
 /// <summary>Per-user request throttle for the AI endpoint (in memory; one company per installation).</summary>

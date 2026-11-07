@@ -12,7 +12,19 @@ public sealed class LocalizedText
 
 public sealed class HazardCategoryEntry { public string Key { get; set; } = ""; public LocalizedText Name { get; set; } = new(); }
 
-public sealed class LibrarySource { public string Title { get; set; } = ""; public string? Reference { get; set; } public string? Url { get; set; } }
+public sealed class LibrarySource
+{
+    public string Title { get; set; } = "";
+    /// <summary>Section, clause or page that supports the entry.</summary>
+    public string? Reference { get; set; }
+    public string? Url { get; set; }
+    /// <summary>Optional evidence fields for reviewers: who issued the document, which edition, when it was accessed, whether it still applies, and what the reviewer checked.</summary>
+    public string? Issuer { get; set; }
+    public string? Edition { get; set; }
+    public DateTime? AccessedAt { get; set; }
+    public string? Applicability { get; set; }
+    public string? VerificationNote { get; set; }
+}
 public sealed class ControlEntry { public string Id { get; set; } = ""; public LocalizedText Text { get; set; } = new(); }
 
 /// <summary>One hazard of the library with its recommended controls, applicability, sources and review trail.</summary>

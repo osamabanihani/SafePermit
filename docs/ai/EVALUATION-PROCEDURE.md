@@ -1,4 +1,6 @@
-# Evaluation procedure — four separate kinds of evidence
+# Evaluation procedure: four separate kinds of evidence
+
+> The step-by-step real-provider procedure (credentials, candidate models, smoke request, recorded fixtures, prompt freeze, hold-out, decision record) is in [REAL-PROVIDER-TEST-PROCEDURE.md](REAL-PROVIDER-TEST-PROCEDURE.md); the proposed pass thresholds are in [EVALUATION-GATES.md](EVALUATION-GATES.md) and are **proposals until qualified safety reviewers approve them**. This page keeps the four evidence levels and the report fields.
 
 Nothing below has been run against a real provider or against expert-approved data. The procedure exists so that, when those exist, results are comparable and honest. The tool never selects a provider.
 
