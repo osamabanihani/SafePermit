@@ -9,6 +9,12 @@ using SafePermit.Web.Security;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// The offline AI commands (smoke, benchmark, plan, dataset, hazard library, prompt hash) never touch the database. In Development the host validates every registered service when it is built, and
+// without a database connection string SafePermitDbContext is not registered while dozens of services need it, so the build would crash before the command ran. These commands therefore skip that
+// validation; a normal start and --check-config still validate the whole container.
+if (SafePermit.Web.Ai.OfflineAiCommands.IsAny(args))
+    builder.Host.UseDefaultServiceProvider(o => { o.ValidateOnBuild = false; o.ValidateScopes = false; });
+
 // One JSON line per event with secrets and personal data masked (see Security/RedactingFormatter). Development keeps the readable console unless Logging:Format=json.
 if (!builder.Environment.IsDevelopment() || builder.Configuration["Logging:Format"] == "json")
 {
