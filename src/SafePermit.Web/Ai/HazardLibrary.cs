@@ -14,6 +14,8 @@ public sealed class HazardCategoryEntry { public string Key { get; set; } = ""; 
 
 public sealed class LibrarySource
 {
+    /// <summary>Entry-local identifier (S1, S2...) that citations refer to.</summary>
+    public string? Id { get; set; }
     public string Title { get; set; } = "";
     /// <summary>Section, clause or page that supports the entry.</summary>
     public string? Reference { get; set; }
@@ -25,7 +27,29 @@ public sealed class LibrarySource
     public string? Applicability { get; set; }
     public string? VerificationNote { get; set; }
 }
-public sealed class ControlEntry { public string Id { get; set; } = ""; public LocalizedText Text { get; set; } = new(); }
+/// <summary>Where a claim comes from: one of the entry's own sources, the section that says it, and how the source frames it.</summary>
+public sealed class Citation
+{
+    public string SourceId { get; set; } = "";
+    public string? Section { get; set; }
+    /// <summary>requirement | guidance | not stated: whether the source presents the point as a legal or mandatory requirement or as guidance.</summary>
+    public string? StatedAs { get; set; }
+}
+
+public sealed class ControlEntry
+{
+    public string Id { get; set; } = "";
+    public LocalizedText Text { get; set; } = new();
+    /// <summary>Optional place in the hierarchy of controls: ELIMINATE, SUBSTITUTE, ENGINEERING, ADMINISTRATIVE, PPE, EMERGENCY.</summary>
+    public string? Kind { get; set; }
+    public List<Citation> Citations { get; set; } = [];
+}
+
+public sealed class ConsequenceEntry
+{
+    public LocalizedText Text { get; set; } = new();
+    public List<Citation> Citations { get; set; } = [];
+}
 
 /// <summary>One hazard of the library with its recommended controls, applicability, sources and review trail.</summary>
 public sealed class HazardEntry
@@ -34,7 +58,15 @@ public sealed class HazardEntry
     public string CategoryKey { get; set; } = "";
     public LocalizedText Name { get; set; } = new();
     public LocalizedText Description { get; set; } = new();
+    /// <summary>What can happen to people if the hazard is not controlled.</summary>
+    public List<ConsequenceEntry> Consequences { get; set; } = [];
     public List<ControlEntry> Controls { get; set; } = [];
+    /// <summary>Sources for the hazard itself and its description.</summary>
+    public List<Citation> Citations { get; set; } = [];
+    /// <summary>EXPERT_AUTHORED (default) or ENGINEERING_CANDIDATE: a draft written by the engineering team from public sources. A candidate is never authoritative; it becomes usable only when qualified reviewers verify every source and approve it.</summary>
+    public string Origin { get; set; } = "EXPERT_AUTHORED";
+    /// <summary>Keys of the terminology glossary this entry's wording relies on.</summary>
+    public List<string> TermKeys { get; set; } = [];
     /// <summary>Permit type keys this hazard applies to; empty means every type.</summary>
     public List<string> PermitTypes { get; set; } = [];
     /// <summary>Optional lower-case keywords for the kind of work (for example welding, scaffold) to help authors and reviewers; they do not change what a model is offered.</summary>
@@ -75,6 +107,9 @@ public static partial class HazardLibraryValidator
     [GeneratedRegex("^HZ-[A-Z0-9-]{2,30}$")] private static partial Regex EntryId();
     [GeneratedRegex("^C[0-9]{1,3}$")] private static partial Regex ControlId();
     [GeneratedRegex("^[a-z0-9-]{2,40}$")] private static partial Regex Key();
+    [GeneratedRegex("^S[0-9]{1,2}$")] private static partial Regex SourceId();
+    public static readonly string[] ControlKinds = ["ELIMINATE", "SUBSTITUTE", "ENGINEERING", "ADMINISTRATIVE", "PPE", "EMERGENCY"];
+    public static readonly string[] Origins = ["EXPERT_AUTHORED", "ENGINEERING_CANDIDATE"];
 
     public static List<string> Validate(HazardLibraryFile f)
     {
@@ -104,14 +139,33 @@ public static partial class HazardLibraryValidator
             if (e.Version < 1) errors.Add($"{at}: version must be 1 or more.");
             if (!ReviewStatuses.Contains(e.ReviewStatus)) errors.Add($"{at}: reviewStatus must be one of {string.Join(", ", ReviewStatuses)}.");
             foreach (var key in e.PermitTypes) if (!Key().IsMatch(key)) errors.Add($"{at}: permit type key '{key}' is not valid.");
+            if (!Origins.Contains(e.Origin)) errors.Add($"{at}: origin must be one of {string.Join(", ", Origins)}.");
+            var sourceIds = new HashSet<string>();
+            foreach (var src in e.Sources.Where(x => !string.IsNullOrWhiteSpace(x.Id)))
+            {
+                if (!SourceId().IsMatch(src.Id!)) errors.Add($"{at}: source id '{src.Id}' must look like S1.");
+                else if (!sourceIds.Add(src.Id!)) errors.Add($"{at}: duplicate source id '{src.Id}'.");
+            }
+            void Cites(string what, List<Citation> citations)
+            {
+                foreach (var c in citations)
+                {
+                    if (!sourceIds.Contains(c.SourceId)) errors.Add($"{at}: {what} cites unknown source '{c.SourceId}'.");
+                    if (c.StatedAs is not null && c.StatedAs is not ("requirement" or "guidance" or "not stated")) errors.Add($"{at}: {what}: statedAs must be requirement, guidance or not stated.");
+                }
+            }
+            Cites("the hazard", e.Citations);
+            for (var i = 0; i < e.Consequences.Count; i++) { Cites($"consequence {i + 1}", e.Consequences[i].Citations); if (string.IsNullOrWhiteSpace(e.Consequences[i].Text.En)) errors.Add($"{at}: consequence {i + 1} needs English text."); }
             var controlIds = new HashSet<string>();
             foreach (var c in e.Controls)
             {
+                Cites($"control {c.Id}", c.Citations);
+                if (c.Kind is not null && !ControlKinds.Contains(c.Kind)) errors.Add($"{at}: control {c.Id}: kind must be one of {string.Join(", ", ControlKinds)}.");
                 if (!ControlId().IsMatch(c.Id)) errors.Add($"{at}: control id '{c.Id}' must look like C1.");
                 else if (!controlIds.Add(c.Id)) errors.Add($"{at}: duplicate control id '{c.Id}'.");
                 if (string.IsNullOrWhiteSpace(c.Text.En)) errors.Add($"{at}: control {c.Id} needs English text.");
             }
-            foreach (var text in new[] { e.Name.En, e.Name.Ar, e.Description.En, e.Description.Ar }.Concat(e.Controls.SelectMany(c => new[] { c.Text.En, c.Text.Ar })))
+            foreach (var text in new[] { e.Name.En, e.Name.Ar, e.Description.En, e.Description.Ar }.Concat(e.Controls.SelectMany(c => new[] { c.Text.En, c.Text.Ar })).Concat(e.Consequences.SelectMany(c => new[] { c.Text.En, c.Text.Ar })))
                 if (text.Contains('<') || text.Contains('>') || AiText.Url().IsMatch(text)) { errors.Add($"{at}: text must not contain markup or links."); break; }
             if (e.ReviewStatus == "RETIRED" && e.Active) errors.Add($"{at}: a RETIRED entry must be inactive.");
             if (placeholder && !e.Unverified) errors.Add($"{at}: entries of a placeholder library must be marked unverified.");
@@ -122,6 +176,12 @@ public static partial class HazardLibraryValidator
                 if (e.Controls.Count == 0) errors.Add($"{at}: an APPROVED entry needs at least one control.");
                 if (string.IsNullOrWhiteSpace(e.Name.Ar)) errors.Add($"{at}: an APPROVED entry needs an Arabic name.");
                 if (e.Sources.Count == 0 || e.Sources.Any(s => string.IsNullOrWhiteSpace(s.Title))) errors.Add($"{at}: an APPROVED entry needs titled reference sources.");
+                if (e.Consequences.Count == 0) errors.Add($"{at}: an APPROVED entry needs at least one potential consequence.");
+                if (e.Citations.Count == 0 || e.Controls.Any(c => c.Citations.Count == 0) || e.Consequences.Any(c => c.Citations.Count == 0))
+                    errors.Add($"{at}: every claim of an APPROVED entry (the hazard, each consequence, each control) must cite one of its sources.");
+                foreach (var src in e.Sources)
+                    if (string.IsNullOrWhiteSpace(src.Id) || string.IsNullOrWhiteSpace(src.Reference) || string.IsNullOrWhiteSpace(src.Issuer) || (string.IsNullOrWhiteSpace(src.Edition) && src.AccessedAt is null) || string.IsNullOrWhiteSpace(src.VerificationNote))
+                        errors.Add($"{at}: source '{src.Id ?? src.Title}': an APPROVED entry's sources need an id, the section that supports it, the issuer, an edition or access date, and the reviewer's verification note.");
                 if (string.IsNullOrWhiteSpace(e.ReviewedBy) || string.IsNullOrWhiteSpace(e.ApprovedBy)) errors.Add($"{at}: an APPROVED entry names its reviewer and approver.");
                 else if (string.Equals(e.ReviewedBy.Trim(), e.ApprovedBy.Trim(), StringComparison.OrdinalIgnoreCase)) errors.Add($"{at}: reviewer and approver must be different people.");
                 if (e.ReviewedAt is null || e.ApprovedAt is null || e.ApprovedAt < e.ReviewedAt) errors.Add($"{at}: review and approval dates are required and in order.");

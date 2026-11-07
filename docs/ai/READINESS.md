@@ -10,9 +10,10 @@
 | One-request smoke command that records a real response as a fixture (refuses without `--live`) | `REAL-PROVIDER-TEST-PROCEDURE.md` section 3 |
 | Prompt freeze: hash manifest, test that fails on silent change, hold-out run refuses unless FROZEN | `prompts/hazard-suggest-v1.json` |
 | Server-side safety: output validator, no write path to permits, fail closed, audit, rate and budget limits | `AI-FOUNDATION.md` |
-| 40 development scenarios (10 categories, English and Arabic, typical and edge), annotation sheet, reserved empty hold-out set, leakage check | `evaluation/`, `EVALUATION-DATASET.md` |
+| 48 development scenarios (12 categories, English and Arabic, typical and edge), annotation sheets (English, Arabic, both) and a blank ground-truth template, reserved empty hold-out set, leakage check | `evaluation/`, `EVALUATION-DATASET.md` |
 | Benchmark: identical scenarios per provider, metrics, evidence levels, scores withheld unless LIVE, gate evaluator, never selects a provider | `BENCHMARK-PLAN.md`, `EVALUATION-GATES.md` |
-| Expert review package: taxonomy, 53 empty candidate hazards, control prompts, required references, evidence fields, terminology, workflow, change tracking, templates | `review-package/` |
+| Expert review package: taxonomy, 65 candidate hazards (engineering-drafted, cited, **unverified and unapproved**), reviewer sheets in English and Arabic, source checklist, approval/rejection and import procedures, terminology, workflow, change tracking, templates | `review-package/` |
+| Proposed acceptance gates (16, unsigned) and a benchmark-plan template that a live run must match (models, prices, prompt, dataset, gates, budget) | `evaluation/gates.proposed.json`, `benchmark/benchmark-plan.template.json`, `BENCHMARK-PLAN.md` |
 
 ## Not ready (needs people; cannot be done by engineers)
 
@@ -26,6 +27,8 @@
 | Vendor data-handling terms unread | the owner / security | a legal decision before any scenario text (even invented) is sent |
 | Model names and prices not chosen | the owner | the adapters have no default model; cost cannot be estimated without the price paid |
 | No human architecture decision record | safety lead and owner | the record's id is the only thing that can allow the feature to be enabled |
+
+Phase 17 added the review materials and the plan guard; **nothing in it is approved**. See `PHASE-17-REVIEW.md` for the review of phases 14 to 16 and `EXPERT-APPROVAL-REQUIREMENTS.md` for exactly what experts must sign.
 
 ## Known technical risks to confirm in the smoke run
 

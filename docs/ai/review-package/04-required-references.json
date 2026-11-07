@@ -147,6 +147,28 @@
       "status": "REQUIRED_NOT_SUPPLIED"
     },
     {
+      "id": "safety-data-sheets",
+      "documentType": "Safety data sheets for each substance in use",
+      "whyNeeded": "Source for hazardous-substance hazards, handling, storage and emergency measures.",
+      "categories": [
+        "hazardous-substances"
+      ],
+      "suppliedBy": null,
+      "edition": null,
+      "status": "REQUIRED_NOT_SUPPLIED"
+    },
+    {
+      "id": "machine-risk-assessments",
+      "documentType": "Machine risk assessments, guarding and interlock records",
+      "whyNeeded": "Source for machinery hazards and the state of guards.",
+      "categories": [
+        "machinery-safety"
+      ],
+      "suppliedBy": null,
+      "edition": null,
+      "status": "REQUIRED_NOT_SUPPLIED"
+    },
+    {
       "id": "terminology-standard",
       "documentType": "The organisation's approved Arabic safety terminology (if any)",
       "whyNeeded": "So that Arabic wording in the library matches what workers already use.",

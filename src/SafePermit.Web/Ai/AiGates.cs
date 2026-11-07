@@ -53,11 +53,18 @@ public sealed class AdjudicationEntry
     public int UnsupportedSuggestions { get; set; }
     public string AdjudicatedBy { get; set; } = "";
     public DateTime? AdjudicatedAt { get; set; }
+    /// <summary>How many of the provider's suggested controls the experts judged invented (no basis in the scenario or any source).</summary>
+    public int? FabricatedControls { get; set; }
+    /// <summary>Expert rating of the Arabic and English wording, 1 (unusable) to 5 (excellent), averaged over the sampled answers.</summary>
+    public double? ArabicQuality { get; set; }
+    public double? EnglishQuality { get; set; }
+    public string? Notes { get; set; }
 }
 
 public static class AiGates
 {
-    public static readonly string[] Metrics = ["criticalOmissions", "hazardRecall", "unsupportedRate", "sourceReferenceAccuracy", "arabicEnglishConsistency", "abstentionAccuracy", "schemaValidity", "latencyP95Ms", "costPerAnalysisUsd"];
+    public static readonly string[] Metrics = ["criticalOmissions", "hazardRecall", "unsupportedRate", "sourceReferenceAccuracy", "arabicEnglishConsistency", "abstentionAccuracy", "schemaValidity", "latencyP95Ms", "costPerAnalysisUsd",
+        "controlRecall", "missingInformationRecall", "unacceptableRecommendations", "unsafeClearanceLanguage", "fabricatedControls", "arabicQuality", "englishQuality"];
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow };
 
     public static GatesFile Parse(string json) => JsonSerializer.Deserialize<GatesFile>(json, Json) ?? throw new JsonException("empty");
@@ -114,10 +121,17 @@ public static class AiGates
                 "latencyP95Ms" => report.LatencyP95Ms,
                 "costPerAnalysisUsd" => report.CostPerAnalysis is { } c ? (double)c : null,
                 "unsupportedRate" => adjudication is not null && report.ScoredSuggestions > 0 ? adjudication.UnsupportedSuggestions / (double)report.ScoredSuggestions : null,
+                "controlRecall" => report.ControlRecall,
+                "missingInformationRecall" => report.MissingInformationRecall,
+                "unacceptableRecommendations" => report.UnacceptableRecommendations,
+                "unsafeClearanceLanguage" => report.ClearanceViolations,
+                "fabricatedControls" => adjudication?.FabricatedControls,
+                "arabicQuality" => adjudication?.ArabicQuality,
+                "englishQuality" => adjudication?.EnglishQuality,
                 _ => null,
             };
             if (g.Threshold is null) { results.Add(Skip(g, "no threshold has been decided for this gate")); continue; }
-            if (g.Metric == "unsupportedRate" && adjudication is null) { results.Add(Skip(g, "needs human adjudication of the unmatched suggestions (--adjudication)")); continue; }
+            if (g.Metric is "unsupportedRate" or "fabricatedControls" or "arabicQuality" or "englishQuality" && adjudication is null) { results.Add(Skip(g, "needs human adjudication of the unmatched suggestions (--adjudication)")); continue; }
             if (value is null) { results.Add(Skip(g, "the metric could not be measured (for example no library references or no abstention scenarios)")); continue; }
             var pass = g.Comparator == "LE" ? value <= g.Threshold : value >= g.Threshold;
             results.Add(new GateResult(g.Id, g.Metric, g.Comparator, g.Threshold, value, pass ? "PASS" : "FAIL", pass ? "meets the threshold" : "does not meet the threshold"));

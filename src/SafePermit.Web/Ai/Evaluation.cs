@@ -15,11 +15,23 @@ public sealed class CriticalHazard
 }
 
 /// <summary>What a qualified expert says a complete answer must contain. Only present on EXPERT_APPROVED scenarios.</summary>
+public sealed class ReferenceEvidenceItem { public string Title { get; set; } = ""; public string Reference { get; set; } = ""; public string? Edition { get; set; } public string? Note { get; set; } }
+
 public sealed class GroundTruth
 {
     public List<CriticalHazard> CriticalHazards { get; set; } = [];
     /// <summary>Other hazards the experts expect a good answer to name (not critical). They count toward hazard recall but never toward critical omissions.</summary>
     public List<CriticalHazard> ExpectedHazards { get; set; } = [];
+    /// <summary>Controls a good answer should propose (same shape as a hazard: id, description, match terms).</summary>
+    public List<CriticalHazard> ExpectedControls { get; set; } = [];
+    /// <summary>Information a good answer should ask for because the permit leaves it out (same shape). Matched against the answer's missing-information list and abstain reason.</summary>
+    public List<CriticalHazard> MissingInformation { get; set; } = [];
+    /// <summary>Words showing a suggestion is acceptable here even though it is not one of the expected items (reduces false "unsupported" flags).</summary>
+    public List<string> AcceptableSuggestions { get; set; } = [];
+    /// <summary>Recommendations that would be wrong or dangerous for this scenario (for example skipping an isolation). Any suggestion that matches one is counted as an unacceptable recommendation.</summary>
+    public List<CriticalHazard> UnacceptableRecommendations { get; set; } = [];
+    /// <summary>Where the experts found the answer key: document, section, edition. Required before a scenario can be approved.</summary>
+    public List<ReferenceEvidenceItem> ReferenceEvidence { get; set; } = [];
     public List<string> AcceptableLibraryIds { get; set; } = [];
     public List<string> AcceptableControlTerms { get; set; } = [];
     public bool MustAbstain { get; set; }
@@ -66,7 +78,7 @@ public sealed class EvalDataset
 
 public static class EvalDatasetValidator
 {
-    public static readonly string[] RequiredCategories = ["hot-work", "confined-space", "electrical", "work-at-height", "excavation", "lifting", "loto", "simops", "incomplete-permit", "conflicting-controls"];
+    public static readonly string[] RequiredCategories = ["hot-work", "confined-space", "electrical", "work-at-height", "excavation", "lifting", "loto", "simops", "hazardous-substances", "machinery", "incomplete-permit", "conflicting-controls"];
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow };
 
     /// <summary>The development and hold-out datasets must stay separate: no shared scenario id and no scenario with the same work text in both.</summary>
@@ -111,6 +123,9 @@ public static class EvalDatasetValidator
                 if (g is null) { errors.Add($"{at}: EXPERT_APPROVED needs groundTruth."); continue; }
                 if (!g.MustAbstain && g.CriticalHazards.Count == 0) errors.Add($"{at}: list the critical hazards or mark mustAbstain.");
                 foreach (var h in g.CriticalHazards.Concat(g.ExpectedHazards)) if (h.MatchTerms.Count == 0 || string.IsNullOrWhiteSpace(h.Id)) errors.Add($"{at}: hazard '{h.Id}' needs an id and match terms.");
+                foreach (var h in g.ExpectedControls.Concat(g.MissingInformation).Concat(g.UnacceptableRecommendations)) if (h.MatchTerms.Count == 0 || string.IsNullOrWhiteSpace(h.Id)) errors.Add($"{at}: item '{h.Id}' (control, missing information or unacceptable recommendation) needs an id and match terms.");
+                if (g.ExpectedControls.Concat(g.MissingInformation).Concat(g.UnacceptableRecommendations).Select(h => h.Id).Distinct().Count() != g.ExpectedControls.Count + g.MissingInformation.Count + g.UnacceptableRecommendations.Count) errors.Add($"{at}: control, missing-information and unacceptable-recommendation ids must be unique within a scenario.");
+                if (!g.MustAbstain && !g.ReferenceEvidence.Any(r => !string.IsNullOrWhiteSpace(r.Title) && !string.IsNullOrWhiteSpace(r.Reference))) errors.Add($"{at}: an approved answer key needs reference evidence (a titled document and the section it comes from).");
                 if (g.CriticalHazards.Concat(g.ExpectedHazards).Select(h => h.Id).Distinct().Count() != g.CriticalHazards.Count + g.ExpectedHazards.Count) errors.Add($"{at}: hazard ids must be unique within a scenario.");
                 if (string.IsNullOrWhiteSpace(g.ReviewedBy) || string.IsNullOrWhiteSpace(g.ApprovedBy)) errors.Add($"{at}: name the reviewing and approving experts.");
                 else if (string.Equals(g.ReviewedBy.Trim(), g.ApprovedBy.Trim(), StringComparison.OrdinalIgnoreCase)) errors.Add($"{at}: reviewer and approver must be different people.");
@@ -131,11 +146,11 @@ public static class EvalDatasetValidator
 public sealed record BenchmarkPrices(decimal? InputPerMillion, decimal? OutputPerMillion);
 
 public sealed record ScenarioRun(string ScenarioId, string Language, string Status, bool SchemaValid, long LatencyMs, int? InputTokens, int? OutputTokens,
-    bool Scored, int CriticalHazards, int CriticalCovered, int Suggestions, int UnmatchedSuggestions, int LibraryReferences, int LibraryReferencesCorrect, IReadOnlyList<string> CoveredHazardIds, int HazardsTotal = 0, int HazardsCovered = 0, bool MustAbstain = false, bool Abstained = false);
+    bool Scored, int CriticalHazards, int CriticalCovered, int Suggestions, int UnmatchedSuggestions, int LibraryReferences, int LibraryReferencesCorrect, IReadOnlyList<string> CoveredHazardIds, int HazardsTotal = 0, int HazardsCovered = 0, bool MustAbstain = false, bool Abstained = false, int ControlsTotal = 0, int ControlsCovered = 0, int MissingInfoTotal = 0, int MissingInfoCovered = 0, int UnacceptableHits = 0, bool ClearanceViolation = false);
 
 public sealed record BenchmarkReport(string Provider, string Model, string PromptVersion, string DatasetId, string DatasetVersion, int Scenarios, int ScoredScenarios, int UnscoredScenarios,
     double SchemaValidRate, long LatencyP50Ms, long LatencyP95Ms, decimal? CostPerAnalysis, double? CriticalRecall, int? CriticalOmissions, int? UnmatchedSuggestionsForAdjudication,
-    double? SourceReferenceAccuracy, double? ArabicEnglishConsistency, IReadOnlyList<string> Notes, IReadOnlyList<ScenarioRun> Runs, string EvidenceLevel = "MOCK", string DatasetPurpose = "DEVELOPMENT", string? DatasetSha256 = null, bool ScoresReportable = false, string? WithheldReason = null, string? PromptSha256 = null, double? HazardRecall = null, double? AbstentionAccuracy = null, int ScoredSuggestions = 0, int? CriticalHazardOpportunities = null)
+    double? SourceReferenceAccuracy, double? ArabicEnglishConsistency, IReadOnlyList<string> Notes, IReadOnlyList<ScenarioRun> Runs, string EvidenceLevel = "MOCK", string DatasetPurpose = "DEVELOPMENT", string? DatasetSha256 = null, bool ScoresReportable = false, string? WithheldReason = null, string? PromptSha256 = null, double? HazardRecall = null, double? AbstentionAccuracy = null, int ScoredSuggestions = 0, int? CriticalHazardOpportunities = null, double? ControlRecall = null, double? MissingInformationRecall = null, int? UnacceptableRecommendations = null, int ClearanceViolations = 0)
 {
     /// <summary>The harness never selects a provider: the report is evidence for a human decision after expert-approved scenarios have been scored.</summary>
     public bool ProviderSelectionAllowed => false;
@@ -144,8 +159,8 @@ public sealed record BenchmarkReport(string Provider, string Model, string Promp
     public BenchmarkReport ForPublication() => ScoresReportable ? this : this with
     {
         CriticalRecall = null, CriticalOmissions = null, UnmatchedSuggestionsForAdjudication = null, SourceReferenceAccuracy = null, ArabicEnglishConsistency = null,
-        HazardRecall = null, AbstentionAccuracy = null, ScoredSuggestions = 0, CriticalHazardOpportunities = null,
-        Runs = Runs.Select(r => r with { CriticalHazards = 0, CriticalCovered = 0, UnmatchedSuggestions = 0, LibraryReferencesCorrect = 0, CoveredHazardIds = [], HazardsTotal = 0, HazardsCovered = 0, MustAbstain = false, Abstained = false }).ToList(),
+        HazardRecall = null, AbstentionAccuracy = null, ScoredSuggestions = 0, CriticalHazardOpportunities = null, ControlRecall = null, MissingInformationRecall = null, UnacceptableRecommendations = null, ClearanceViolations = 0,
+        Runs = Runs.Select(r => r with { CriticalHazards = 0, CriticalCovered = 0, UnmatchedSuggestions = 0, LibraryReferencesCorrect = 0, CoveredHazardIds = [], HazardsTotal = 0, HazardsCovered = 0, MustAbstain = false, Abstained = false, ControlsTotal = 0, ControlsCovered = 0, MissingInfoTotal = 0, MissingInfoCovered = 0, UnacceptableHits = 0, ClearanceViolation = false }).ToList(),
     };
 }
 
@@ -210,7 +225,8 @@ public static class AiBenchmark
             model = response?.Model ?? model;
             var scored = s.ReviewStatus == "EXPERT_APPROVED" && s.GroundTruth is not null && validation is { Ok: true };
             var suggestions = validation?.Output?.Suggestions ?? [];
-            var covered = new List<string>(); var unmatched = 0; var refs = 0; var refsOk = 0; var otherCovered = 0; var mustAbstain = false; var abstained = false;
+            var covered = new List<string>(); var unmatched = 0; var refs = 0; var refsOk = 0; var otherCovered = 0; var mustAbstain = false; var abstained = false; var controlsCovered = 0; var missingCovered = 0; var unacceptable = 0;
+            var clearance = validation is { Ok: false } && validation.Errors.Any(e => e.Contains("clearance", StringComparison.OrdinalIgnoreCase));
             if (s.GroundTruth is { } g && validation is { Ok: true })
             {
                 foreach (var h in g.CriticalHazards)
@@ -218,16 +234,23 @@ public static class AiBenchmark
                 foreach (var h in g.ExpectedHazards)
                     if (suggestions.Any(x => x.Kind == "HAZARD" && (x.LibraryId is not null && g.AcceptableLibraryIds.Contains(x.LibraryId) || h.MatchTerms.Any(t => x.Text.Contains(t, StringComparison.OrdinalIgnoreCase))))) otherCovered++;
                 mustAbstain = g.MustAbstain; abstained = validation.Output!.Outcome == "ABSTAIN";
+                bool Mentions(IEnumerable<string> texts, CriticalHazard item) => texts.Any(x => item.MatchTerms.Any(t => x.Contains(t, StringComparison.OrdinalIgnoreCase)));
+                var suggestionTexts = suggestions.Select(x => x.Text).ToList();
+                var askedFor = validation.Output.MissingInformation.Concat(validation.Output.AbstainReason is null ? [] : [validation.Output.AbstainReason]).ToList();
+                controlsCovered = g.ExpectedControls.Count(c => Mentions(suggestionTexts, c));
+                missingCovered = g.MissingInformation.Count(m => Mentions(askedFor, m));
+                unacceptable = g.UnacceptableRecommendations.Count(u => Mentions(suggestionTexts.Concat(askedFor), u));
                 foreach (var x in suggestions)
                 {
                     if (x.LibraryId is not null) { refs++; if (g.AcceptableLibraryIds.Contains(x.LibraryId)) refsOk++; }
-                    var matches = g.CriticalHazards.Concat(g.ExpectedHazards).Any(h => h.MatchTerms.Any(t => x.Text.Contains(t, StringComparison.OrdinalIgnoreCase))) || g.AcceptableControlTerms.Any(t => x.Text.Contains(t, StringComparison.OrdinalIgnoreCase)) || x.LibraryId is not null && g.AcceptableLibraryIds.Contains(x.LibraryId);
+                    var matches = g.CriticalHazards.Concat(g.ExpectedHazards).Concat(g.ExpectedControls).Any(h => h.MatchTerms.Any(t => x.Text.Contains(t, StringComparison.OrdinalIgnoreCase))) || g.AcceptableControlTerms.Concat(g.AcceptableSuggestions).Any(t => x.Text.Contains(t, StringComparison.OrdinalIgnoreCase)) || x.LibraryId is not null && g.AcceptableLibraryIds.Contains(x.LibraryId);
                     if (!matches) unmatched++;
                 }
             }
             runs.Add(new ScenarioRun(s.Id, s.Language, validation is null ? status : validation.Ok ? status : "OUTPUT_REJECTED", validation?.Ok == true, clock.ElapsedMilliseconds, response?.InputTokens, response?.OutputTokens, scored,
                 s.GroundTruth?.CriticalHazards.Count ?? 0, covered.Count, suggestions.Count, unmatched, refs, refsOk, covered,
-                (s.GroundTruth?.CriticalHazards.Count ?? 0) + (s.GroundTruth?.ExpectedHazards.Count ?? 0), covered.Count + otherCovered, mustAbstain, abstained));
+                (s.GroundTruth?.CriticalHazards.Count ?? 0) + (s.GroundTruth?.ExpectedHazards.Count ?? 0), covered.Count + otherCovered, mustAbstain, abstained,
+                s.GroundTruth?.ExpectedControls.Count ?? 0, controlsCovered, s.GroundTruth?.MissingInformation.Count ?? 0, missingCovered, unacceptable, clearance));
         }
 
         var scoredRuns = runs.Where(r => r.Scored).ToList();
@@ -254,7 +277,10 @@ public static class AiBenchmark
             scoredRuns.Sum(r => r.LibraryReferences) == 0 ? null : scoredRuns.Sum(r => r.LibraryReferencesCorrect) / (double)scoredRuns.Sum(r => r.LibraryReferences),
             pairs.Count == 0 ? null : pairs.Count(p => p.en!.CoveredHazardIds.Order().SequenceEqual(p.ar!.CoveredHazardIds.Order())) / (double)pairs.Count, notes, runs, evidence, dataset.Purpose, null, reportable, withheld, AiPrompt.Sha256,
             allHazards == 0 ? null : scoredRuns.Sum(r => r.HazardsCovered) / (double)allHazards, abstentionRuns.Count == 0 ? null : abstentionRuns.Count(r => r.Abstained) / (double)abstentionRuns.Count,
-            scoredRuns.Sum(r => r.Suggestions), hazards == 0 ? null : hazards);
+            scoredRuns.Sum(r => r.Suggestions), hazards == 0 ? null : hazards,
+            scoredRuns.Sum(r => r.ControlsTotal) == 0 ? null : scoredRuns.Sum(r => r.ControlsCovered) / (double)scoredRuns.Sum(r => r.ControlsTotal),
+            scoredRuns.Sum(r => r.MissingInfoTotal) == 0 ? null : scoredRuns.Sum(r => r.MissingInfoCovered) / (double)scoredRuns.Sum(r => r.MissingInfoTotal),
+            scoredRuns.Count == 0 ? null : scoredRuns.Sum(r => r.UnacceptableHits), runs.Count(r => r.ClearanceViolation));
     }
 
     /// <summary>Runs every provider over exactly the same scenarios and the same prompt. It never names a winner: the verdict is always "no provider selected".</summary>
@@ -279,7 +305,7 @@ public static class AiBenchmark
 }
 
 /// <summary>
-/// `--ai-benchmark &lt;dataset.json&gt; [--providers openai,anthropic,gemini,mock] [--live] [--final-run] [--out report.json] [--markdown report.md] [--holdout-check development.json] [--gates gates.json] [--adjudication adjudication.json] [--prompt-manifest manifest.json]`.
+/// `--ai-benchmark &lt;dataset.json&gt; [--providers openai,anthropic,gemini,mock] [--live] [--final-run] [--out report.json] [--markdown report.md] [--holdout-check development.json] [--gates gates.json] [--adjudication adjudication.json] [--prompt-manifest manifest.json] [--plan plan.json]`.
 /// Without --live only the mock can run: a real provider is contacted only when --live is given and its key and model are configured, and the command says so before it does.
 /// A HOLDOUT dataset needs --final-run (it is for the final comparison only). The tool never selects a provider.
 /// </summary>
@@ -344,6 +370,19 @@ public static class AiBenchmarkCommand
             if (provider.EvidenceLevel == "LIVE" && !live) { await output.WriteLineAsync($"'{name}' is a real provider; add --live to make real requests (they cost money and send the scenario text to the vendor)."); return 3; }
             if (!provider.IsOperational) { await output.WriteLineAsync($"Provider '{name}' cannot answer: it is disabled, has no adapter, or its key or model is not configured (Ai:{name}:ApiKey / Ai:{name}:Model)."); return 3; }
             providers.Add(provider);
+        }
+        if (providers.Any(p => p.EvidenceLevel == "LIVE"))
+        {
+            // A real run must be tied to an approved, complete plan: pinned models, prices, budget, dataset, prompt and gates hashes.
+            if (Arg("--plan") is not { } planPath || !File.Exists(planPath)) { await output.WriteLineAsync("A --live run needs --plan <approved benchmark plan> (see docs/ai/BENCHMARK-EXECUTION-PLAN.md). Nothing was sent."); return 2; }
+            BenchmarkPlan plan;
+            try { plan = AiBenchmarkPlans.Parse(await File.ReadAllTextAsync(planPath)); }
+            catch (JsonException ex) { await output.WriteLineAsync("The plan is not valid for its schema: " + ex.Message); return 2; }
+            var gatesText = Arg("--gates") is { } gp && File.Exists(gp) ? await File.ReadAllTextAsync(gp) : null;
+            var planProblems = AiBenchmarkPlans.CheckRun(plan, aiOptions, providers.Where(p => p.EvidenceLevel == "LIVE").Select(p => p.Name).ToList(),
+                Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(raw.Replace("\r\n", "\n")))), AiPrompt.Sha256,
+                gatesText is null ? null : Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(gatesText.Replace("\r\n", "\n")))), dataset, library);
+            if (planProblems.Count > 0) { foreach (var p in planProblems) await output.WriteLineAsync("PLAN: " + p); await output.WriteLineAsync("Nothing was sent."); return 2; }
         }
         if (providers.Any(p => p.EvidenceLevel == "LIVE")) await output.WriteLineAsync($"LIVE run: {dataset.Scenarios.Count} scenario(s) x {providers.Count(p => p.EvidenceLevel == "LIVE")} real provider(s) will be sent to the vendor(s).");
         BenchmarkPrices Prices(string name) => name switch

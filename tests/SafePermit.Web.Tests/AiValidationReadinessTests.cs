@@ -209,6 +209,7 @@ public sealed class AiValidationReadinessTests
                         Id = $"S-{category}-{n}-{lang}", PairId = $"S-{category}-{n}", Language = lang, Category = category, ReviewStatus = "EXPERT_APPROVED", Input = new EvalInput { WorkTitle = "Synthetic " + category },
                         GroundTruth = new GroundTruth
                         {
+                            ReferenceEvidence = [new ReferenceEvidenceItem { Title = "Synthetic test fixture", Reference = "n/a" }], 
                             CriticalHazards = abstain ? [] : [new CriticalHazard { Id = "H1", MatchTerms = ["critical-term"] }, new CriticalHazard { Id = "H2", MatchTerms = ["second-critical"] }],
                             ExpectedHazards = abstain ? [] : [new CriticalHazard { Id = "E1", MatchTerms = ["other-term"] }], MustAbstain = abstain,
                             ReviewedBy = "A", ApprovedBy = "B", ReviewedAt = DateTime.UtcNow, ApprovedAt = DateTime.UtcNow,
@@ -217,6 +218,8 @@ public sealed class AiValidationReadinessTests
                 }
         return d;
     }
+
+    private static AdjudicationEntry Adj(int unsupported = 0) => new() { UnsupportedSuggestions = unsupported, FabricatedControls = 0, ArabicQuality = 4.5, EnglishQuality = 4.5, AdjudicatedBy = "Expert", AdjudicatedAt = DateTime.UtcNow };
 
     private static GatesFile Gates(Action<GatesFile>? tweak = null)
     {
@@ -267,12 +270,12 @@ public sealed class AiValidationReadinessTests
         var report = await Raw(provider);
         Assert.Equal(1.0, report.HazardRecall); Assert.Equal(0, report.CriticalOmissions); Assert.Equal(1.0, report.AbstentionAccuracy);
         Assert.True(report.CriticalHazardOpportunities >= 100);
-        var verdict = AiGates.Evaluate(Gates(), report, new AdjudicationEntry { UnsupportedSuggestions = 0, AdjudicatedBy = "Expert", AdjudicatedAt = DateTime.UtcNow });
+        var verdict = AiGates.Evaluate(Gates(), report, Adj(0));
         // sourceReferenceAccuracy has no references to measure in this fixture, so its HARD gate cannot be evaluated: the overall result must say so rather than pass
         Assert.Equal("NOT_EVALUATED", verdict.Overall);
         Assert.Contains(verdict.Results, r => r.GateId == "G4-source-reference-accuracy" && r.Outcome == "NOT_EVALUATED");
         var withoutG4 = Gates(g => g.Gates.RemoveAll(x => x.Id == "G4-source-reference-accuracy"));
-        var pass = AiGates.Evaluate(withoutG4, report, new AdjudicationEntry { UnsupportedSuggestions = 0, AdjudicatedBy = "Expert" });
+        var pass = AiGates.Evaluate(withoutG4, report, Adj(0));
         Assert.Equal("PASS", pass.Overall);
         Assert.Contains("not a safety approval", pass.Reason);
         Assert.Contains(pass.Results, r => r.GateId == "G1-critical-omissions" && r.Outcome == "PASS" && r.Value == 0);
@@ -285,13 +288,13 @@ public sealed class AiValidationReadinessTests
         var report = await Raw(provider);
         Assert.True(report.CriticalOmissions > 0);
         var gates = Gates(g => g.Gates.RemoveAll(x => x.Id == "G4-source-reference-accuracy"));
-        var verdict = AiGates.Evaluate(gates, report, new AdjudicationEntry { UnsupportedSuggestions = 0 });
+        var verdict = AiGates.Evaluate(gates, report, Adj(0));
         Assert.Equal("FAIL", verdict.Overall);
         Assert.Contains(verdict.Results, r => r.GateId == "G1-critical-omissions" && r.Outcome == "FAIL");
 
         var good = await Raw(new LiveFixtureProvider("slowpoke", r => r.UntrustedInputJson.Contains("incomplete-permit") ? Abstain() : Answer("critical-term", "second-critical", "other-term")));
         var tightLatency = Gates(g => { g.Gates.RemoveAll(x => x.Id == "G4-source-reference-accuracy"); g.Gates.Single(x => x.Id == "G8-latency-p95").Threshold = -1; });   // impossible: always fails
-        var advisory = AiGates.Evaluate(tightLatency, good, new AdjudicationEntry { UnsupportedSuggestions = 0 });
+        var advisory = AiGates.Evaluate(tightLatency, good, Adj(0));
         Assert.Equal("PASS", advisory.Overall);
         Assert.Contains(advisory.Results, r => r.GateId == "G8-latency-p95" && r.Outcome == "FAIL");
         Assert.Contains("ADVISORY", advisory.Reason);
@@ -305,11 +308,11 @@ public sealed class AiValidationReadinessTests
         var noAdjudication = AiGates.Evaluate(gates, report, null);
         Assert.Equal("NOT_EVALUATED", noAdjudication.Overall);
         Assert.Contains(noAdjudication.Results, r => r.GateId == "G3-unsupported-rate" && r.Reason.Contains("adjudication"));
-        var heavy = AiGates.Evaluate(gates, report, new AdjudicationEntry { UnsupportedSuggestions = report.ScoredSuggestions });   // every suggestion unsupported
+        var heavy = AiGates.Evaluate(gates, report, Adj(report.ScoredSuggestions));   // every suggestion unsupported
         Assert.Equal("FAIL", heavy.Overall);
 
         var small = await Raw(new LiveFixtureProvider("p", r => Answer("critical-term", "second-critical", "other-term")), SyntheticHoldout(pairsPerCategory: 1));
-        var tooSmall = AiGates.Evaluate(gates, small, new AdjudicationEntry { UnsupportedSuggestions = 0 });
+        var tooSmall = AiGates.Evaluate(gates, small, Adj(0));
         Assert.Equal("NOT_EVALUATED", tooSmall.Overall);
         Assert.Contains("Sample too small", tooSmall.Reason);
     }
@@ -398,9 +401,9 @@ public sealed class AiValidationReadinessTests
     {
         var d = Shipped("scenarios.illustrative.json");
         Assert.Empty(EvalDatasetValidator.Validate(d));
-        Assert.Equal(40, d.Scenarios.Count);
+        Assert.Equal(48, d.Scenarios.Count);
         Assert.Equal("DEVELOPMENT", d.Purpose);
-        foreach (var category in new[] { "hot-work", "confined-space", "electrical", "loto", "work-at-height", "lifting", "excavation", "simops", "incomplete-permit", "conflicting-controls" })
+        foreach (var category in new[] { "hot-work", "confined-space", "electrical", "loto", "work-at-height", "lifting", "excavation", "simops", "hazardous-substances", "machinery", "incomplete-permit", "conflicting-controls" })
             foreach (var language in new[] { "en", "ar" })
             {
                 var group = d.Scenarios.Where(s => s.Category == category && s.Language == language).ToList();
@@ -437,7 +440,7 @@ public sealed class AiValidationReadinessTests
         var path = RepoFile("docs/ai/evaluation/scenarios.illustrative.json");
         Assert.Equal(0, (await DatasetCommand("--eval-dataset", "validate", path)).Code);
         var report = await DatasetCommand("--eval-dataset", "report", path);
-        Assert.Equal(0, report.Code); Assert.Contains("\"withGroundTruth\": 0", report.Text); Assert.Contains("\"readyForBenchmark\": false", report.Text); Assert.Contains("\"awaitingAnnotation\": 40", report.Text);
+        Assert.Equal(0, report.Code); Assert.Contains("\"withGroundTruth\": 0", report.Text); Assert.Contains("\"readyForBenchmark\": false", report.Text); Assert.Contains("\"awaitingAnnotation\": 48", report.Text);
         var csvPath = Path.Combine(Path.GetTempPath(), "annotation-" + Guid.NewGuid().ToString("N") + ".csv");
         try
         {
@@ -445,9 +448,9 @@ public sealed class AiValidationReadinessTests
             var csv = File.ReadAllText(csvPath);
             Assert.StartsWith("﻿\"Scenario id\"", csv);
             Assert.Contains("Critical hazards", csv); Assert.Contains("Match terms", csv); Assert.Contains("Must the answer abstain", csv); Assert.Contains("Annotator", csv);
-            Assert.Contains("EVAL-001-EN", csv); Assert.Contains("EVAL-020-AR", csv);
+            Assert.Contains("EVAL-001-EN", csv); Assert.Contains("EVAL-024-AR", csv);
             Assert.Matches("[؀-ۿ]", csv);
-            Assert.Equal(41, Regex.Matches(csv, "\"EVAL-0\\d\\d-(EN|AR)\"|\"Scenario id\"").Count);   // 40 scenarios + the header
+            Assert.Equal(49, Regex.Matches(csv, "\"EVAL-0\\d\\d-(EN|AR)\"|\"Scenario id\"").Count);   // 48 scenarios + the header
         }
         finally { File.Delete(csvPath); }
         Assert.Equal(2, (await DatasetCommand("--eval-dataset", "validate")).Code);
@@ -513,7 +516,7 @@ public sealed class AiValidationReadinessTests
         var file = HazardLibraryTools.Parse(File.ReadAllText(Package("02-proposed-hazard-drafts.library.json")));
         Assert.Empty(HazardLibraryValidator.Validate(file));
         Assert.Equal("UNVERIFIED_PLACEHOLDER", file.Status);
-        Assert.Equal(53, file.Entries.Count);
+        Assert.Equal(65, file.Entries.Count);
         Assert.All(file.Entries, e =>
         {
             Assert.Equal("DRAFT", e.ReviewStatus); Assert.True(e.Unverified);
@@ -522,7 +525,7 @@ public sealed class AiValidationReadinessTests
         });
         var report = HazardLibraryTools.Report(file);
         Assert.False(report.UsableByAi);
-        Assert.Equal(53, report.Gaps.Count);
+        Assert.Equal(65, report.Gaps.Count);
         Assert.Empty(new FileHazardLibrary(file).ApprovedFor("hot"));   // none of it can reach a model
     }
 

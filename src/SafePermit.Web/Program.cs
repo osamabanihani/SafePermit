@@ -50,6 +50,11 @@ if (SafePermit.Web.Ai.HazardLibraryCommand.IsRun(args))
     return await SafePermit.Web.Ai.HazardLibraryCommand.RunAsync(args, Console.Out);
 }
 
+if (SafePermit.Web.Ai.AiBenchmarkPlanCommand.IsRun(args))
+{
+    return await SafePermit.Web.Ai.AiBenchmarkPlanCommand.RunAsync(args, Console.Out);
+}
+
 if (SafePermit.Web.Ai.EvalDatasetCommand.IsRun(args))
 {
     // Offline authoring and annotation aids for the evaluation dataset; they read files only.

@@ -23,8 +23,9 @@ public sealed class AiFoundationTests
         var entry = new HazardEntry
         {
             Id = "HZ-TST-001", CategoryKey = "test-category", Name = new() { En = "Test hazard", Ar = "خطر اختباري" }, Description = new() { En = "d" },
-            Controls = [new ControlEntry { Id = "C1", Text = new() { En = "Test control", Ar = "ضابط اختباري" } }],
-            PermitTypes = ["elec"], Sources = [new LibrarySource { Title = "Test source" }], Version = 2, ReviewStatus = "APPROVED", Active = true,
+            Controls = [new ControlEntry { Id = "C1", Text = new() { En = "Test control", Ar = "ضابط اختباري" }, Citations = [new Citation { SourceId = "S1", Section = "s1", StatedAs = "guidance" }] }],
+            Consequences = [new ConsequenceEntry { Text = new() { En = "Test consequence", Ar = "عاقبة اختبارية" }, Citations = [new Citation { SourceId = "S1" }] }], Citations = [new Citation { SourceId = "S1" }],
+            PermitTypes = ["elec"], Sources = [new LibrarySource { Id = "S1", Title = "Test source", Reference = "s1", Issuer = "Test issuer", Edition = "1", VerificationNote = "checked against the document" }], Version = 2, ReviewStatus = "APPROVED", Active = true,
             ReviewedBy = "Reviewer One", ReviewedAt = new DateTime(2026, 1, 1), ApprovedBy = "Approver Two", ApprovedAt = new DateTime(2026, 1, 2),
         };
         tweak?.Invoke(entry);
@@ -446,7 +447,7 @@ public sealed class AiFoundationTests
     {
         var dataset = EvalDatasetValidator.Parse(File.ReadAllText(RepoFile("docs/ai/evaluation/scenarios.illustrative.json")));
         Assert.Empty(EvalDatasetValidator.Validate(dataset));
-        Assert.Equal(40, dataset.Scenarios.Count);
+        Assert.Equal(48, dataset.Scenarios.Count);
         Assert.All(dataset.Scenarios, s => { Assert.Equal("ILLUSTRATIVE", s.ReviewStatus); Assert.Null(s.GroundTruth); });
         foreach (var category in EvalDatasetValidator.RequiredCategories)
         { Assert.Contains(dataset.Scenarios, s => s.Category == category && s.Language == "en"); Assert.Contains(dataset.Scenarios, s => s.Category == category && s.Language == "ar"); }
@@ -457,7 +458,7 @@ public sealed class AiFoundationTests
     public void Ground_truth_can_only_come_from_two_named_experts()
     {
         var dataset = EvalDatasetValidator.Parse(File.ReadAllText(RepoFile("docs/ai/evaluation/scenarios.illustrative.json")));
-        dataset.Scenarios[0].GroundTruth = new GroundTruth { CriticalHazards = [new CriticalHazard { Id = "H1", MatchTerms = ["x"] }] };
+        dataset.Scenarios[0].GroundTruth = new GroundTruth { ReferenceEvidence = [new ReferenceEvidenceItem { Title = "Synthetic test fixture", Reference = "n/a" }], CriticalHazards = [new CriticalHazard { Id = "H1", MatchTerms = ["x"] }] };
         Assert.Contains(EvalDatasetValidator.Validate(dataset), e => e.Contains("ILLUSTRATIVE scenario must not carry ground truth"));
         dataset.Scenarios[0].ReviewStatus = "EXPERT_APPROVED";
         Assert.Contains(EvalDatasetValidator.Validate(dataset), e => e.Contains("name the reviewing and approving experts"));
@@ -474,7 +475,7 @@ public sealed class AiFoundationTests
     {
         var dataset = EvalDatasetValidator.Parse(File.ReadAllText(RepoFile("docs/ai/evaluation/scenarios.illustrative.json")));
         var report = await AiBenchmark.RunAsync(new MockAiProvider(), EmptyLibrary(), dataset, new BenchmarkPrices(1m, 5m), 10, 5, default);
-        Assert.Equal(40, report.Scenarios);
+        Assert.Equal(48, report.Scenarios);
         Assert.Equal(0, report.ScoredScenarios);
         Assert.Equal(1.0, report.SchemaValidRate);
         Assert.Null(report.CriticalRecall); Assert.Null(report.CriticalOmissions); Assert.Null(report.SourceReferenceAccuracy); Assert.Null(report.ArabicEnglishConsistency); Assert.Null(report.UnmatchedSuggestionsForAdjudication);

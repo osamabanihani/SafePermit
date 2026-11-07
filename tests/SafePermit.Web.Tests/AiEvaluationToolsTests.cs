@@ -19,7 +19,8 @@ public sealed class AiEvaluationToolsTests
         var entry = new HazardEntry
         {
             Id = id, CategoryKey = "test-category", Name = new() { En = "Test hazard", Ar = "خطر اختباري" }, Description = new() { En = "d", Ar = "و" },
-            Controls = [new ControlEntry { Id = "C1", Text = new() { En = "Test control", Ar = "ضابط اختباري" } }], PermitTypes = ["elec"], Sources = [new LibrarySource { Title = "Test source" }],
+            Controls = [new ControlEntry { Id = "C1", Text = new() { En = "Test control", Ar = "ضابط اختباري" }, Citations = [new Citation { SourceId = "S1" }] }], PermitTypes = ["elec"], Sources = [new LibrarySource { Id = "S1", Title = "Test source", Reference = "s1", Issuer = "Test issuer", Edition = "1", VerificationNote = "checked against the document" }],
+            Consequences = [new ConsequenceEntry { Text = new() { En = "Test consequence", Ar = "عاقبة" }, Citations = [new Citation { SourceId = "S1" }] }], Citations = [new Citation { SourceId = "S1" }],
             Version = 2, ReviewStatus = "APPROVED", Active = true, ReviewedBy = "Reviewer One", ReviewedAt = new DateTime(2026, 1, 1), ApprovedBy = "Approver Two", ApprovedAt = new DateTime(2026, 1, 2),
         };
         tweak?.Invoke(entry);
@@ -229,7 +230,7 @@ public sealed class AiEvaluationToolsTests
                 d.Scenarios.Add(new EvalScenario
                 {
                     Id = $"S-{category}-{lang}", PairId = "S-" + category, Language = lang, Category = category, ReviewStatus = "EXPERT_APPROVED", Input = new EvalInput { WorkTitle = "Synthetic " + category },
-                    GroundTruth = new GroundTruth { CriticalHazards = [new CriticalHazard { Id = "H1", MatchTerms = ["target-term"] }], ReviewedBy = "A", ApprovedBy = "B", ReviewedAt = DateTime.UtcNow, ApprovedAt = DateTime.UtcNow },
+                    GroundTruth = new GroundTruth { ReferenceEvidence = [new ReferenceEvidenceItem { Title = "Synthetic test fixture", Reference = "n/a" }], CriticalHazards = [new CriticalHazard { Id = "H1", MatchTerms = ["target-term"] }], ReviewedBy = "A", ApprovedBy = "B", ReviewedAt = DateTime.UtcNow, ApprovedAt = DateTime.UtcNow },
                 });
         return d;
     }

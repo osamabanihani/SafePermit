@@ -479,6 +479,128 @@
       "reviewerDecision": null
     },
     {
+      "key": "hazardous-substances",
+      "name": {
+        "en": "Hazardous substances",
+        "ar": "المواد الخطرة"
+      },
+      "permitTypeCodes": [
+        "gen"
+      ],
+      "candidateHazards": [
+        {
+          "id": "HZ-PROP-HAZ-P01",
+          "name": {
+            "en": "Inhalation of hazardous vapours, gases, dusts or fumes",
+            "ar": "استنشاق أبخرة أو غازات أو غبار أو دخان خطر"
+          },
+          "reviewerDecision": null
+        },
+        {
+          "id": "HZ-PROP-HAZ-P02",
+          "name": {
+            "en": "Skin or eye contact with corrosive or toxic substances",
+            "ar": "ملامسة الجلد أو العين لمواد أكالة أو سامة"
+          },
+          "reviewerDecision": null
+        },
+        {
+          "id": "HZ-PROP-HAZ-P03",
+          "name": {
+            "en": "Fire or explosion from flammable substances",
+            "ar": "حريق أو انفجار من مواد قابلة للاشتعال"
+          },
+          "reviewerDecision": null
+        },
+        {
+          "id": "HZ-PROP-HAZ-P04",
+          "name": {
+            "en": "Incompatible substances reacting when mixed",
+            "ar": "تفاعل مواد غير متوافقة عند خلطها"
+          },
+          "reviewerDecision": null
+        },
+        {
+          "id": "HZ-PROP-HAZ-P05",
+          "name": {
+            "en": "Spills and uncontrolled release",
+            "ar": "انسكاب وتسرب غير مضبوط"
+          },
+          "reviewerDecision": null
+        },
+        {
+          "id": "HZ-PROP-HAZ-P06",
+          "name": {
+            "en": "Unlabelled or unidentified substances, or missing safety information",
+            "ar": "مواد بلا ملصقات أو غير معروفة أو غياب معلومات السلامة"
+          },
+          "reviewerDecision": null
+        }
+      ],
+      "reviewerDecision": null
+    },
+    {
+      "key": "machinery-safety",
+      "name": {
+        "en": "Equipment and machinery safety",
+        "ar": "سلامة المعدات والآلات"
+      },
+      "permitTypeCodes": [
+        "gen"
+      ],
+      "candidateHazards": [
+        {
+          "id": "HZ-PROP-MAC-P01",
+          "name": {
+            "en": "Entanglement or drawing-in by moving parts",
+            "ar": "التفاف أو سحب بواسطة الأجزاء المتحركة"
+          },
+          "reviewerDecision": null
+        },
+        {
+          "id": "HZ-PROP-MAC-P02",
+          "name": {
+            "en": "Crushing or trapping between moving and fixed parts",
+            "ar": "السحق أو الاحتجاز بين أجزاء متحركة وثابتة"
+          },
+          "reviewerDecision": null
+        },
+        {
+          "id": "HZ-PROP-MAC-P03",
+          "name": {
+            "en": "Cutting, shearing or ejected parts",
+            "ar": "القطع أو القص أو قذف الأجزاء"
+          },
+          "reviewerDecision": null
+        },
+        {
+          "id": "HZ-PROP-MAC-P04",
+          "name": {
+            "en": "Missing, removed or defeated guards and interlocks",
+            "ar": "حواجز حماية أو أقفال أمان غائبة أو مزالة أو معطلة"
+          },
+          "reviewerDecision": null
+        },
+        {
+          "id": "HZ-PROP-MAC-P05",
+          "name": {
+            "en": "Unexpected movement or start-up during maintenance or clearing jams",
+            "ar": "حركة أو تشغيل مفاجئ أثناء الصيانة أو إزالة الانحشار"
+          },
+          "reviewerDecision": null
+        },
+        {
+          "id": "HZ-PROP-MAC-P06",
+          "name": {
+            "en": "Noise, vibration or hot surfaces from equipment",
+            "ar": "ضوضاء أو اهتزاز أو أسطح ساخنة من المعدات"
+          },
+          "reviewerDecision": null
+        }
+      ],
+      "reviewerDecision": null
+    },
+    {
       "key": "general-maintenance",
       "name": {
         "en": "General maintenance",
@@ -725,6 +847,26 @@
       },
       "category": "simultaneous-operations",
       "suggestedPermitTypeCode": null,
+      "reviewerDecision": null
+    },
+    {
+      "key": "chemical-handling",
+      "name": {
+        "en": "Handling, decanting or mixing chemicals",
+        "ar": "التعامل مع المواد الكيميائية أو تفريغها أو خلطها"
+      },
+      "category": "hazardous-substances",
+      "suggestedPermitTypeCode": "gen",
+      "reviewerDecision": null
+    },
+    {
+      "key": "machine-operation",
+      "name": {
+        "en": "Operating, clearing or maintaining machinery",
+        "ar": "تشغيل الآلات أو إزالة الانحشار أو صيانتها"
+      },
+      "category": "machinery-safety",
+      "suggestedPermitTypeCode": "gen",
       "reviewerDecision": null
     },
     {

@@ -201,6 +201,46 @@
       "arApproved": null,
       "notes": "",
       "status": "UNVERIFIED"
+    },
+    {
+      "key": "hazardous-substance",
+      "en": "Hazardous substance",
+      "arProposed": "مادة خطرة",
+      "arApproved": null,
+      "notes": "Reviewer to confirm.",
+      "status": "UNVERIFIED"
+    },
+    {
+      "key": "safety-data-sheet",
+      "en": "Safety data sheet (SDS)",
+      "arProposed": "صحيفة بيانات السلامة",
+      "arApproved": null,
+      "notes": "Reviewer to confirm local usage.",
+      "status": "UNVERIFIED"
+    },
+    {
+      "key": "machine-guard",
+      "en": "Machine guard",
+      "arProposed": "واقي الآلة",
+      "arApproved": null,
+      "notes": "Reviewer to confirm.",
+      "status": "UNVERIFIED"
+    },
+    {
+      "key": "interlock",
+      "en": "Interlock",
+      "arProposed": "قفل أمان",
+      "arApproved": null,
+      "notes": "Reviewer to confirm.",
+      "status": "UNVERIFIED"
+    },
+    {
+      "key": "fire-watch",
+      "en": "Fire watch",
+      "arProposed": "مراقبة الحريق",
+      "arApproved": null,
+      "notes": "Reviewer to confirm.",
+      "status": "UNVERIFIED"
     }
   ]
 }

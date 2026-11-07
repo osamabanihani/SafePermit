@@ -62,6 +62,20 @@
       }
     },
     {
+      "key": "hazardous-substances",
+      "name": {
+        "en": "Hazardous substances",
+        "ar": "المواد الخطرة"
+      }
+    },
+    {
+      "key": "machinery-safety",
+      "name": {
+        "en": "Equipment and machinery safety",
+        "ar": "سلامة المعدات والآلات"
+      }
+    },
+    {
       "key": "general-maintenance",
       "name": {
         "en": "General maintenance",
@@ -1063,6 +1077,270 @@
       },
       "controls": [],
       "permitTypes": [],
+      "workTags": [],
+      "sources": [],
+      "version": 1,
+      "reviewStatus": "DRAFT",
+      "active": true,
+      "unverified": true
+    },
+    {
+      "id": "HZ-PROP-HAZ-P01",
+      "categoryKey": "hazardous-substances",
+      "name": {
+        "en": "[PROPOSED] Inhalation of hazardous vapours, gases, dusts or fumes",
+        "ar": "[مقترح] استنشاق أبخرة أو غازات أو غبار أو دخان خطر"
+      },
+      "description": {
+        "en": "",
+        "ar": ""
+      },
+      "controls": [],
+      "permitTypes": [
+        "gen"
+      ],
+      "workTags": [],
+      "sources": [],
+      "version": 1,
+      "reviewStatus": "DRAFT",
+      "active": true,
+      "unverified": true
+    },
+    {
+      "id": "HZ-PROP-HAZ-P02",
+      "categoryKey": "hazardous-substances",
+      "name": {
+        "en": "[PROPOSED] Skin or eye contact with corrosive or toxic substances",
+        "ar": "[مقترح] ملامسة الجلد أو العين لمواد أكالة أو سامة"
+      },
+      "description": {
+        "en": "",
+        "ar": ""
+      },
+      "controls": [],
+      "permitTypes": [
+        "gen"
+      ],
+      "workTags": [],
+      "sources": [],
+      "version": 1,
+      "reviewStatus": "DRAFT",
+      "active": true,
+      "unverified": true
+    },
+    {
+      "id": "HZ-PROP-HAZ-P03",
+      "categoryKey": "hazardous-substances",
+      "name": {
+        "en": "[PROPOSED] Fire or explosion from flammable substances",
+        "ar": "[مقترح] حريق أو انفجار من مواد قابلة للاشتعال"
+      },
+      "description": {
+        "en": "",
+        "ar": ""
+      },
+      "controls": [],
+      "permitTypes": [
+        "gen"
+      ],
+      "workTags": [],
+      "sources": [],
+      "version": 1,
+      "reviewStatus": "DRAFT",
+      "active": true,
+      "unverified": true
+    },
+    {
+      "id": "HZ-PROP-HAZ-P04",
+      "categoryKey": "hazardous-substances",
+      "name": {
+        "en": "[PROPOSED] Incompatible substances reacting when mixed",
+        "ar": "[مقترح] تفاعل مواد غير متوافقة عند خلطها"
+      },
+      "description": {
+        "en": "",
+        "ar": ""
+      },
+      "controls": [],
+      "permitTypes": [
+        "gen"
+      ],
+      "workTags": [],
+      "sources": [],
+      "version": 1,
+      "reviewStatus": "DRAFT",
+      "active": true,
+      "unverified": true
+    },
+    {
+      "id": "HZ-PROP-HAZ-P05",
+      "categoryKey": "hazardous-substances",
+      "name": {
+        "en": "[PROPOSED] Spills and uncontrolled release",
+        "ar": "[مقترح] انسكاب وتسرب غير مضبوط"
+      },
+      "description": {
+        "en": "",
+        "ar": ""
+      },
+      "controls": [],
+      "permitTypes": [
+        "gen"
+      ],
+      "workTags": [],
+      "sources": [],
+      "version": 1,
+      "reviewStatus": "DRAFT",
+      "active": true,
+      "unverified": true
+    },
+    {
+      "id": "HZ-PROP-HAZ-P06",
+      "categoryKey": "hazardous-substances",
+      "name": {
+        "en": "[PROPOSED] Unlabelled or unidentified substances, or missing safety information",
+        "ar": "[مقترح] مواد بلا ملصقات أو غير معروفة أو غياب معلومات السلامة"
+      },
+      "description": {
+        "en": "",
+        "ar": ""
+      },
+      "controls": [],
+      "permitTypes": [
+        "gen"
+      ],
+      "workTags": [],
+      "sources": [],
+      "version": 1,
+      "reviewStatus": "DRAFT",
+      "active": true,
+      "unverified": true
+    },
+    {
+      "id": "HZ-PROP-MAC-P01",
+      "categoryKey": "machinery-safety",
+      "name": {
+        "en": "[PROPOSED] Entanglement or drawing-in by moving parts",
+        "ar": "[مقترح] التفاف أو سحب بواسطة الأجزاء المتحركة"
+      },
+      "description": {
+        "en": "",
+        "ar": ""
+      },
+      "controls": [],
+      "permitTypes": [
+        "gen"
+      ],
+      "workTags": [],
+      "sources": [],
+      "version": 1,
+      "reviewStatus": "DRAFT",
+      "active": true,
+      "unverified": true
+    },
+    {
+      "id": "HZ-PROP-MAC-P02",
+      "categoryKey": "machinery-safety",
+      "name": {
+        "en": "[PROPOSED] Crushing or trapping between moving and fixed parts",
+        "ar": "[مقترح] السحق أو الاحتجاز بين أجزاء متحركة وثابتة"
+      },
+      "description": {
+        "en": "",
+        "ar": ""
+      },
+      "controls": [],
+      "permitTypes": [
+        "gen"
+      ],
+      "workTags": [],
+      "sources": [],
+      "version": 1,
+      "reviewStatus": "DRAFT",
+      "active": true,
+      "unverified": true
+    },
+    {
+      "id": "HZ-PROP-MAC-P03",
+      "categoryKey": "machinery-safety",
+      "name": {
+        "en": "[PROPOSED] Cutting, shearing or ejected parts",
+        "ar": "[مقترح] القطع أو القص أو قذف الأجزاء"
+      },
+      "description": {
+        "en": "",
+        "ar": ""
+      },
+      "controls": [],
+      "permitTypes": [
+        "gen"
+      ],
+      "workTags": [],
+      "sources": [],
+      "version": 1,
+      "reviewStatus": "DRAFT",
+      "active": true,
+      "unverified": true
+    },
+    {
+      "id": "HZ-PROP-MAC-P04",
+      "categoryKey": "machinery-safety",
+      "name": {
+        "en": "[PROPOSED] Missing, removed or defeated guards and interlocks",
+        "ar": "[مقترح] حواجز حماية أو أقفال أمان غائبة أو مزالة أو معطلة"
+      },
+      "description": {
+        "en": "",
+        "ar": ""
+      },
+      "controls": [],
+      "permitTypes": [
+        "gen"
+      ],
+      "workTags": [],
+      "sources": [],
+      "version": 1,
+      "reviewStatus": "DRAFT",
+      "active": true,
+      "unverified": true
+    },
+    {
+      "id": "HZ-PROP-MAC-P05",
+      "categoryKey": "machinery-safety",
+      "name": {
+        "en": "[PROPOSED] Unexpected movement or start-up during maintenance or clearing jams",
+        "ar": "[مقترح] حركة أو تشغيل مفاجئ أثناء الصيانة أو إزالة الانحشار"
+      },
+      "description": {
+        "en": "",
+        "ar": ""
+      },
+      "controls": [],
+      "permitTypes": [
+        "gen"
+      ],
+      "workTags": [],
+      "sources": [],
+      "version": 1,
+      "reviewStatus": "DRAFT",
+      "active": true,
+      "unverified": true
+    },
+    {
+      "id": "HZ-PROP-MAC-P06",
+      "categoryKey": "machinery-safety",
+      "name": {
+        "en": "[PROPOSED] Noise, vibration or hot surfaces from equipment",
+        "ar": "[مقترح] ضوضاء أو اهتزاز أو أسطح ساخنة من المعدات"
+      },
+      "description": {
+        "en": "",
+        "ar": ""
+      },
+      "controls": [],
+      "permitTypes": [
+        "gen"
+      ],
       "workTags": [],
       "sources": [],
       "version": 1,
