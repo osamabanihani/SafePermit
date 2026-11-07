@@ -82,6 +82,16 @@ public sealed class AiCommandStartupTests
     }
 
     [Fact]
+    public async Task A_plain_development_start_without_a_connection_string_explains_what_to_do_instead_of_crashing()
+    {
+        var run = await Run("Development", null);                      // no command-line switch: what Visual Studio and `dotnet run` do
+        Assert.Equal(1, run.Code);
+        Assert.Contains("SafePermit cannot start", run.Output); Assert.Contains("dotnet user-secrets set", run.Output); Assert.Contains("ConnectionStrings:SafePermit", run.Output); Assert.Contains("Nothing was started", run.Output);
+        Assert.DoesNotContain("Unable to resolve service", run.Output); Assert.DoesNotContain("Unhandled exception", run.Output);
+        Assert.DoesNotContain("Password", run.Output);                 // the example uses Windows authentication; no secret is ever printed
+    }
+
+    [Fact]
     public void Only_the_offline_ai_switches_skip_container_validation()
     {
         foreach (var switchName in new[] { "--ai-smoke", "--ai-benchmark", "--ai-benchmark-plan", "--eval-dataset", "--hazard-library", "--ai-prompt-hash" }) Assert.True(OfflineAiCommands.IsAny([switchName]), switchName);

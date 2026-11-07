@@ -29,6 +29,16 @@ var behindProxy = builder.Services.ConfigureForwardedHeaders(builder.Configurati
 // development, an environment variable or secret store in production. It is never committed. Without it the site still runs and /api returns 503.
 var connectionString = builder.Configuration.GetConnectionString("SafePermit");
 var databaseConfigured = !string.IsNullOrWhiteSpace(connectionString);
+
+// A plain start (no command-line switch, as from Visual Studio or `dotnet run`) in Development without a connection string cannot work: the container validation below would reject every service that
+// needs the database with a very long error. Say what to do instead. Validation stays on; commands with switches (checks, installer, offline AI tools) are not affected.
+if (!databaseConfigured && args.Length == 0 && builder.Environment.IsDevelopment())
+{
+    Console.Error.WriteLine("SafePermit cannot start: no database connection string is configured (ConnectionStrings:SafePermit). Set it once for this machine with:");
+    Console.Error.WriteLine("  dotnet user-secrets set \"ConnectionStrings:SafePermit\" \"Server=localhost;Database=SafePermit_Dev;Integrated Security=True;TrustServerCertificate=True\" --project src/SafePermit.Web");
+    Console.Error.WriteLine("Use your own server name (for example Server=(localdb)\\MSSQLLocalDB for LocalDB). In Visual Studio you can also right-click the project and choose Manage User Secrets. Nothing was started.");
+    return 1;
+}
 if (databaseConfigured)
 {
     builder.Services.AddDbContext<SafePermitDbContext>(options =>
