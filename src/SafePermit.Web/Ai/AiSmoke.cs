@@ -38,6 +38,7 @@ internal sealed class SingleClientFactory(HttpClient client) : IHttpClientFactor
 public static class AiSmokeCommand
 {
     public const string ScenarioId = "SMOKE-FIRE-EXTINGUISHER-LABEL";
+    public const int DefaultTimeoutSeconds = 60;
     public static readonly AiAnalysisInput Scenario = new("Check the label on a fire extinguisher", "Read the service label on a wall-mounted fire extinguisher in an office corridor.", null, "en", []);
     public static bool IsRun(string[] args) => args.Contains("--ai-smoke");
 
@@ -52,7 +53,7 @@ public static class AiSmokeCommand
     {
         string? Arg(string name) { var k = Array.IndexOf(args, name); return k >= 0 && k + 1 < args.Length ? args[k + 1] : null; }
         var name = (Arg("--provider") ?? "").Trim().ToLowerInvariant();
-        if (name is not ("openai" or "anthropic" or "gemini")) { await output.WriteLineAsync("Usage: --ai-smoke --provider openai|anthropic|gemini --live [--record-dir DIR]. The request text is fixed and cannot be changed."); return 2; }
+        if (name is not ("openai" or "anthropic" or "gemini")) { await output.WriteLineAsync("Usage: --ai-smoke --provider openai|anthropic|gemini --live [--record-dir DIR] [--timeout-seconds N]. The request text is fixed and cannot be changed."); return 2; }
         if (!args.Contains("--live")) { await output.WriteLineAsync($"This sends ONE real request to {name} (fixed non-sensitive scenario, no retries) and costs a few tokens. Add --live to do it."); return 3; }
 
         var settings = name switch { "openai" => options.OpenAI, "anthropic" => options.Anthropic, _ => options.Gemini };
@@ -64,10 +65,13 @@ public static class AiSmokeCommand
 
         var library = new FileHazardLibrary((string?)null);
         var request = AiRequestBuilder.Build(Scenario, library);
-        await output.WriteLineAsync($"LIVE smoke: sending ONE request to {name}, model '{settings.Model}', fixed scenario {ScenarioId}, no retries.");
+        // The smoke limit is deliberately longer than the 20 s production default: the request is not streamed, so a model that "thinks" before answering sends nothing until it has finished.
+        // `--timeout-seconds N` (5 to 120) overrides it. Retries stay off whatever the limit.
+        var timeoutSeconds = Math.Clamp(int.TryParse(Arg("--timeout-seconds"), out var asked) ? asked : Math.Max(options.TimeoutSeconds, DefaultTimeoutSeconds), 5, 120);
+        await output.WriteLineAsync($"LIVE smoke: sending ONE request to {name}, model '{settings.Model}', fixed scenario {ScenarioId}, no retries, time limit {timeoutSeconds} s.");
         var started = System.Diagnostics.Stopwatch.StartNew();
         AiProviderResponse? response = null; AiProviderException? failure = null;
-        using (var cts = new CancellationTokenSource(TimeSpan.FromSeconds(Math.Clamp(options.TimeoutSeconds, 1, 120))))
+        using (var cts = new CancellationTokenSource(TimeSpan.FromSeconds(timeoutSeconds)))
         {
             try { response = await provider.CompleteAsync(request, cts.Token); }
             catch (AiProviderException ex) { failure = ex; }
@@ -77,7 +81,11 @@ public static class AiSmokeCommand
         await output.WriteLineAsync($"Requests made: {recording.Requests}. Latency: {started.ElapsedMilliseconds} ms.");
 
         int code; string outcome;
-        if (failure is not null) { await output.WriteLineAsync($"Request failed: {failure.Kind}: {failure.Message}"); code = 4; outcome = recording.Last is { } l ? $"error-{l.Status}" : "error-none"; }
+        if (failure is not null)
+        {
+            await output.WriteLineAsync($"Request failed: {failure.Kind}: {failure.Message}");
+            if (failure.Kind == AiFailureKind.Timeout && recording.Last is null) await output.WriteLineAsync($"No response, not even headers, arrived within {timeoutSeconds} s. The request was sent once and nothing was recorded. A slow model is one cause; raise --timeout-seconds (up to 120) only with the owner's approval of another request.");
+            code = 4; outcome = recording.Last is { } l ? $"error-{l.Status}" : "error-none"; }
         else
         {
             var validation = new AiOutputValidator(library, options.MaxSuggestions).Validate(response!.RawJson, "en");

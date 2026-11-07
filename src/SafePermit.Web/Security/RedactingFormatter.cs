@@ -13,7 +13,7 @@ namespace SafePermit.Web.Security;
 /// </summary>
 public sealed class RedactingJsonFormatter() : ConsoleFormatter(Name)
 {
-    public const string Name = "safepermit-json";
+    public new const string Name = "safepermit-json";
 
     private static readonly (Regex Pattern, string Replacement)[] Rules =
     [
