@@ -54,8 +54,8 @@
 
   const copy = {
     supervisor: {
-      icon:"OP", eyebrow:["AI operational decision support","مساعد الذكاء الاصطناعي للمراجعة التشغيلية"],
-      title:["AI Operational Review Assistant","مساعد المراجعة التشغيلية بالذكاء الاصطناعي"],
+      icon:"OP", eyebrow:["Automated operational checks","فحوصات تشغيلية آلية"],
+      title:["Operational Review Check","فحص المراجعة التشغيلية"],
       desc:["Checks scope clarity, team readiness, schedule, location, and handoff quality without replacing Safety Review.","يفحص وضوح نطاق العمل وجاهزية الفريق والوقت والموقع وجودة التسليم دون أن يحل محل مراجعة السلامة."],
       run:["Run Operational Review","تشغيل المراجعة التشغيلية"],
       runTitle:["Review operational readiness","مراجعة الجاهزية التشغيلية"],
@@ -68,8 +68,8 @@
       ]
     },
     safety: {
-      icon:"SH", eyebrow:["AI safety decision support","مساعد الذكاء الاصطناعي لمراجعة السلامة"],
-      title:["AI Safety Review Assistant","مساعد مراجعة السلامة بالذكاء الاصطناعي"],
+      icon:"SH", eyebrow:["Automated safety checks","فحوصات سلامة آلية"],
+      title:["Safety Review Check","فحص مراجعة السلامة"],
       desc:["Cross-checks hazards, controls, residual risk, PPE/checklist coverage, and permit-type safety expectations.","يراجع المخاطر وإجراءات التحكم والمخاطر المتبقية وتغطية معدات الوقاية وقائمة التحقق ومتطلبات نوع التصريح."],
       run:["Run Safety Review","تشغيل مراجعة السلامة"],
       runTitle:["Cross-check the safety case","مراجعة حالة السلامة"],
@@ -82,8 +82,8 @@
       ]
     },
     admin: {
-      icon:"FA", eyebrow:["AI final-review decision support","مساعد الذكاء الاصطناعي للمراجعة النهائية"],
-      title:["AI Final Review & Permit Summary","ملخص التصريح والمراجعة النهائية بالذكاء الاصطناعي"],
+      icon:"FA", eyebrow:["Automated final-review checks","فحوصات المراجعة النهائية الآلية"],
+      title:["Final Review & Permit Summary","ملخص التصريح والمراجعة النهائية"],
       desc:["Summarizes the permit, previous human approvals, remaining risk, and audit-readiness before the final Admin decision.","يلخص التصريح والموافقات البشرية السابقة والمخاطر المتبقية وجاهزية سجل التدقيق قبل قرار المسؤول النهائي."],
       run:["Run Final Review","تشغيل المراجعة النهائية"],
       runTitle:["Check final authorization readiness","التحقق من جاهزية الاعتماد النهائي"],
@@ -197,7 +197,7 @@
       '<div class="sp-ai-role__guard"><i>✓</i><div><strong>'+esc(pick("Human decision required","القرار البشري مطلوب"))+'</strong><span>'+esc(pick(c.guard[0],c.guard[1]))+'</span></div></div>'+
       '<div class="sp-ai-role__context">'+ctx.map(function(x){return '<div><span>'+esc(x.label)+'</span><strong>'+esc(x.value)+'</strong></div>';}).join('')+'</div>'+
       '<div class="sp-ai-role__run"><div><strong>'+esc(pick(c.runTitle[0],c.runTitle[1]))+'</strong><p>'+esc(pick(c.runDesc[0],c.runDesc[1]))+'</p></div><button class="sp-btn sp-btn--secondary sp-ai-role__button" type="button"><span aria-hidden="true">✦</span> '+esc(pick(c.run[0],c.run[1]))+'</button></div>'+
-      (hasReport?'<div class="sp-ai-role__results"><div class="sp-ai-role__summary" data-status="'+status+'"><div class="sp-ai-role__summary-icon">'+(status==="ready"?'✓':'!')+'</div><div><span class="sp-ai-role__status">'+esc(statusText)+'</span><h3>'+esc(pick("AI review result","نتيجة مراجعة الذكاء الاصطناعي"))+'</h3><p>'+esc(summary)+'</p></div></div><div class="sp-ai-role__metrics">'+report.metrics.map(function(m){return '<div class="sp-ai-role__metric"><span>'+esc(m[0])+'</span><strong>'+esc(m[1])+'</strong></div>';}).join('')+'</div><div class="sp-ai-role__section-title">'+esc(pick("Findings & review prompts","الملاحظات ونقاط المراجعة"))+'</div><div class="sp-ai-role__findings">'+report.findings.map(function(f){return '<article class="sp-ai-role__finding" data-severity="'+esc(f.severity)+'"><div class="sp-ai-role__finding-icon">'+(f.severity==='good'?'✓':'!')+'</div><div><strong>'+esc(f.title)+'</strong><p>'+esc(f.detail)+'</p></div></article>';}).join('')+'</div><div class="sp-ai-role__section-title">'+esc(pick("Questions to confirm yourself","أسئلة للتأكد منها بنفسك"))+'</div><div class="sp-ai-role__question-list">'+c.questions.map(function(q){return '<span class="sp-ai-role__question">'+esc(pick(q[0],q[1]))+'</span>';}).join('')+'</div><div class="sp-ai-role__note"><span>AI</span><span>'+esc(pick("Decision support only. This output does not change permit status, approvals, risk data, or mandatory workflow rules.","دعم للقرار فقط. هذه النتيجة لا تغيّر حالة التصريح أو الموافقات أو بيانات المخاطر أو قواعد سير العمل الإلزامية."))+'</span></div></div>':'');
+      (hasReport?'<div class="sp-ai-role__results"><div class="sp-ai-role__summary" data-status="'+status+'"><div class="sp-ai-role__summary-icon">'+(status==="ready"?'✓':'!')+'</div><div><span class="sp-ai-role__status">'+esc(statusText)+'</span><h3>'+esc(pick("AI review result","نتيجة مراجعة الذكاء الاصطناعي"))+'</h3><p>'+esc(summary)+'</p></div></div><div class="sp-ai-role__metrics">'+report.metrics.map(function(m){return '<div class="sp-ai-role__metric"><span>'+esc(m[0])+'</span><strong>'+esc(m[1])+'</strong></div>';}).join('')+'</div><div class="sp-ai-role__section-title">'+esc(pick("Findings & review prompts","الملاحظات ونقاط المراجعة"))+'</div><div class="sp-ai-role__findings">'+report.findings.map(function(f){return '<article class="sp-ai-role__finding" data-severity="'+esc(f.severity)+'"><div class="sp-ai-role__finding-icon">'+(f.severity==='good'?'✓':'!')+'</div><div><strong>'+esc(f.title)+'</strong><p>'+esc(f.detail)+'</p></div></article>';}).join('')+'</div><div class="sp-ai-role__section-title">'+esc(pick("Questions to confirm yourself","أسئلة للتأكد منها بنفسك"))+'</div><div class="sp-ai-role__question-list">'+c.questions.map(function(q){return '<span class="sp-ai-role__question">'+esc(pick(q[0],q[1]))+'</span>';}).join('')+'</div><div class="sp-ai-role__note"><span>'+esc(pick("Auto","آلي"))+'</span><span>'+esc(pick("Decision support only. This output does not change permit status, approvals, risk data, or mandatory workflow rules.","دعم للقرار فقط. هذه النتيجة لا تغيّر حالة التصريح أو الموافقات أو بيانات المخاطر أو قواعد سير العمل الإلزامية."))+'</span></div></div>':'');
     const btn=el.querySelector('.sp-ai-role__button');
     if(btn) btn.addEventListener('click',function(){
       btn.disabled=true; const original=btn.innerHTML; btn.textContent=pick('Reviewing permit…','جارٍ مراجعة التصريح…');

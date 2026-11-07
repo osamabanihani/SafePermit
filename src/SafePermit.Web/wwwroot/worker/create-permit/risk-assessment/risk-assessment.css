@@ -1595,3 +1595,10 @@ html[data-theme="dark"] .risk-control-impact {
 .risk-baseline-intro{margin:0 0 16px;max-width:72ch;line-height:1.65;padding:12px 14px;border:1px solid var(--sp-border);background:var(--sp-bg)}
 .risk-baseline-note{margin:0 0 12px;font-size:.875rem;font-weight:700;color:var(--sp-text-soft)}
 .hazard-card[data-baseline="true"]{border-inline-start:3px solid var(--color-accent)}
+
+/* Honest suggestions card (phase 14): status badge, explanatory notes and the optional live results. */
+.risk-ai-note{margin:0 0 12px;color:var(--text-muted,#52606d);font-size:.92rem;line-height:1.5}
+.risk-ai-live{display:grid;gap:12px;margin-bottom:16px}
+.risk-ai-live[hidden],.risk-ai-message[hidden]{display:none}
+.risk-ai-message{margin:0;font-weight:600}
+.risk-ai-badge{white-space:nowrap}

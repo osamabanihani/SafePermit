@@ -82,6 +82,7 @@ public static class AuthSetup
         services.AddScoped<SafePermit.Web.Email.EmailNotifier>();
         services.AddScoped<SafePermit.Web.Email.EmailDispatcher>();
         services.AddHostedService<SafePermit.Web.Email.EmailDispatchService>();
+        SafePermit.Web.Ai.AiServiceExtensions.AddAiFoundation(services, configuration, environment);
         // Reset tokens are data-protection tokens: they must survive restarts and be valid on every instance, so the key ring can be kept in a shared folder.
         var protection = services.AddDataProtection().SetApplicationName("SafePermit");
         if (configuration["DataProtection:KeysPath"] is { Length: > 0 } keysPath) protection.PersistKeysToFileSystem(new DirectoryInfo(keysPath));

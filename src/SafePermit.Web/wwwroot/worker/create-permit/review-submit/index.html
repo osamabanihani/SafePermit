@@ -41,7 +41,7 @@
 <a class="review-nav__item" data-i18n-text="worker.create_permit.review_submit.approval_tracking" href="../../approval-tracking/">Approval Tracking</a>
 <a class="review-nav__item" data-i18n-text="worker.create_permit.review_submit.notifications" href="../../notifications/">Notifications</a>
 <a class="review-nav__item" data-i18n-text="worker.create_permit.review_submit.profile" href="../../profile/">Profile</a>
-<a class="review-nav__item sp-ai-nav-link" data-i18n-text="worker.dashboard.ai_entry.nav" href="#aiSafetyReviewCard">AI Assistant</a></nav>
+<a class="review-nav__item sp-ai-nav-link" data-i18n-text="worker.dashboard.ai_entry.nav" href="#aiSafetyReviewCard">Automated Check</a></nav>
 <div class="review-sidebar__tip">
 <span data-i18n-text="worker.create_permit.review_submit.final_review">Final Review</span>
 <strong data-i18n-text="worker.create_permit.review_submit.check_everything_before_submission">Check everything before submission.</strong>
@@ -213,17 +213,17 @@
 <section class="review-card review-card--ai-safety" data-sp-reveal="scale" id="aiSafetyReviewCard">
 <div class="review-card__header review-ai__header">
 <div>
-<span class="review-card__eyebrow" data-i18n-text="worker.create_permit.review_submit.ai_decision_support">AI decision support</span>
-<h2 data-i18n-text="worker.create_permit.review_submit.ai_safety_review_assistant">AI Safety Review Assistant</h2>
-<p data-i18n-text="worker.create_permit.review_submit.ai_safety_review_description">Review the complete permit for gaps before submission. Suggestions are advisory and never replace human approval.</p>
+<span class="review-card__eyebrow" data-i18n-text="worker.create_permit.review_submit.ai_decision_support">Automated checks</span>
+<h2 data-i18n-text="worker.create_permit.review_submit.ai_safety_review_assistant">Automated Permit Check</h2>
+<p data-i18n-text="worker.create_permit.review_submit.ai_safety_review_description">Review the complete permit for gaps before submission. Results come from fixed rules, are advisory and never replace human approval.</p>
 </div>
-<span aria-label="AI" class="review-ai__badge">AI</span>
+<span aria-label="Automated checks" class="review-ai__badge">Auto</span>
 </div>
 <div class="review-ai__guardrail">
 <div aria-hidden="true" class="review-ai__guardrail-icon">✓</div>
 <div>
 <strong data-i18n-text="worker.create_permit.review_submit.human_decision_required">Human decision required</strong>
-<p data-i18n-text="worker.create_permit.review_submit.ai_guardrail_copy">The assistant can flag gaps and suggest improvements. It cannot approve, reject, or override mandatory safety rules.</p>
+<p data-i18n-text="worker.create_permit.review_submit.ai_guardrail_copy">The check can flag gaps and suggest improvements. It cannot approve, reject, or override mandatory safety rules.</p>
 </div>
 </div>
 <div aria-label="Permit context" class="review-ai__context" data-i18n-aria-label="worker.create_permit.review_submit.permit_context">
@@ -247,7 +247,7 @@
 </div>
 <button class="sp-btn sp-btn--secondary review-ai__run" id="runAiSafetyReview" type="button">
 <span aria-hidden="true" class="review-ai__run-icon">✦</span>
-<span data-i18n-text="worker.create_permit.review_submit.run_ai_safety_review">Run AI Safety Review</span>
+<span data-i18n-text="worker.create_permit.review_submit.run_ai_safety_review">Run automated check</span>
 </button>
 </div>
 <div class="review-ai__results" hidden="" id="aiSafetyReviewResults">

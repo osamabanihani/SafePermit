@@ -27,3 +27,16 @@ Every setting can be an environment variable: replace `:` with `__` (for example
 | `SAFEPERMIT_CONNECTION` | migration tooling only | connection string for `dotnet ef`; never set on the running service |
 
 Never in the repository: connection string password, QR key, Stripe and Zoom secrets, installer passwords. `.gitignore` excludes `appsettings.Production.json`, `deploy/*.env` and `*.bak`.
+
+## AI foundation (off by default)
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `Ai:Enabled` | `false` | master switch; the feature also needs a provider that can answer and `Ai:EvaluationReference` |
+| `Ai:Provider` | `disabled` | `disabled`, `mock` (Development and tests only), or `openai`/`anthropic`/`gemini`/`selfhosted` (**no adapter exists yet**; selecting one cannot enable the feature) |
+| `Ai:EvaluationReference` | empty | identifier of the signed-off provider evaluation (docs/ai/BENCHMARK-PLAN.md); required to enable |
+| `Ai:LibraryPath` | `content/hazard-library.json` | expert-reviewed hazard library; missing file = nothing offered to a model |
+| `Ai:TimeoutSeconds`, `Ai:MaxSuggestions`, `Ai:RequestsPerMinute` | 20, 10, 6 | provider timeout, answer size limit, per-user throttle |
+
+`--check-config` fails when AI is enabled without an evaluation reference or with a provider that has no adapter, when the provider name is unknown, and when the mock runs in production. No credential is stored in these settings.
+

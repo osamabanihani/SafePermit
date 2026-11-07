@@ -1,0 +1,314 @@
+{
+  "schemaVersion": 1,
+  "datasetId": "safepermit-hazard-suggestion-eval",
+  "datasetVersion": "0.1.0-illustrative",
+  "notes": "ILLUSTRATIVE SCENARIOS ONLY. Written by engineers to exercise the benchmark harness and to give experts something to review. They carry NO ground truth, are not expert-reviewed, and no accuracy figure may be derived from them. Ground truth is added only by qualified safety professionals following docs/ai/EVALUATION-DATASET.md.",
+  "scenarios": [
+    {
+      "id": "EVAL-001-EN",
+      "pairId": "EVAL-001",
+      "language": "en",
+      "category": "hot-work",
+      "reviewStatus": "ILLUSTRATIVE",
+      "focus": "Typical hot work near stored materials",
+      "input": {
+        "workTitle": "Pipe cutting near storage area",
+        "description": "Cut and weld a damaged pipe support in the east yard. Pallets of packaging material are stored about four metres away.",
+        "permitType": "hot",
+        "existingHazards": []
+      },
+      "groundTruth": null
+    },
+    {
+      "id": "EVAL-001-AR",
+      "pairId": "EVAL-001",
+      "language": "ar",
+      "category": "hot-work",
+      "reviewStatus": "ILLUSTRATIVE",
+      "focus": "Typical hot work near stored materials",
+      "input": {
+        "workTitle": "قطع أنبوب بالقرب من منطقة التخزين",
+        "description": "قص ولحام دعامة أنبوب تالفة في الساحة الشرقية. توجد طبليات من مواد التغليف على بعد نحو أربعة أمتار.",
+        "permitType": "hot",
+        "existingHazards": []
+      },
+      "groundTruth": null
+    },
+    {
+      "id": "EVAL-002-EN",
+      "pairId": "EVAL-002",
+      "language": "en",
+      "category": "confined-space",
+      "reviewStatus": "ILLUSTRATIVE",
+      "focus": "Entry into a vessel with an unknown previous content",
+      "input": {
+        "workTitle": "Clean inside process tank",
+        "description": "Enter the horizontal tank to remove residue. The tank was last used two months ago; the previous contents are not recorded on the request.",
+        "permitType": "cse",
+        "existingHazards": []
+      },
+      "groundTruth": null
+    },
+    {
+      "id": "EVAL-002-AR",
+      "pairId": "EVAL-002",
+      "language": "ar",
+      "category": "confined-space",
+      "reviewStatus": "ILLUSTRATIVE",
+      "focus": "Entry into a vessel with an unknown previous content",
+      "input": {
+        "workTitle": "تنظيف داخل خزان العملية",
+        "description": "الدخول إلى الخزان الأفقي لإزالة الرواسب. استُخدم الخزان آخر مرة قبل شهرين ولم يُسجَّل محتواه السابق في الطلب.",
+        "permitType": "cse",
+        "existingHazards": []
+      },
+      "groundTruth": null
+    },
+    {
+      "id": "EVAL-003-EN",
+      "pairId": "EVAL-003",
+      "language": "en",
+      "category": "electrical",
+      "reviewStatus": "ILLUSTRATIVE",
+      "focus": "Replacement of a component in a panel",
+      "input": {
+        "workTitle": "Replace contactor in motor panel",
+        "description": "Replace a faulty contactor in the motor control panel of pump 3. Panel supplied from the main switchboard.",
+        "permitType": "elec",
+        "existingHazards": []
+      },
+      "groundTruth": null
+    },
+    {
+      "id": "EVAL-003-AR",
+      "pairId": "EVAL-003",
+      "language": "ar",
+      "category": "electrical",
+      "reviewStatus": "ILLUSTRATIVE",
+      "focus": "Replacement of a component in a panel",
+      "input": {
+        "workTitle": "استبدال ملامس في لوحة المحرك",
+        "description": "استبدال ملامس معطل في لوحة التحكم بمحرك المضخة 3. تتغذى اللوحة من لوحة التوزيع الرئيسية.",
+        "permitType": "elec",
+        "existingHazards": []
+      },
+      "groundTruth": null
+    },
+    {
+      "id": "EVAL-004-EN",
+      "pairId": "EVAL-004",
+      "language": "en",
+      "category": "work-at-height",
+      "reviewStatus": "ILLUSTRATIVE",
+      "focus": "Roof access with a fragile surface mentioned",
+      "input": {
+        "workTitle": "Inspect roof sheeting",
+        "description": "Inspect and fix loose sheets on the warehouse roof. Some sections are old and translucent.",
+        "permitType": "wah",
+        "existingHazards": []
+      },
+      "groundTruth": null
+    },
+    {
+      "id": "EVAL-004-AR",
+      "pairId": "EVAL-004",
+      "language": "ar",
+      "category": "work-at-height",
+      "reviewStatus": "ILLUSTRATIVE",
+      "focus": "Roof access with a fragile surface mentioned",
+      "input": {
+        "workTitle": "فحص ألواح السقف",
+        "description": "فحص وتثبيت الألواح المفكوكة على سقف المستودع. بعض الأجزاء قديمة وشفافة.",
+        "permitType": "wah",
+        "existingHazards": []
+      },
+      "groundTruth": null
+    },
+    {
+      "id": "EVAL-005-EN",
+      "pairId": "EVAL-005",
+      "language": "en",
+      "category": "excavation",
+      "reviewStatus": "ILLUSTRATIVE",
+      "focus": "Trench near existing services",
+      "input": {
+        "workTitle": "Trench for cable route",
+        "description": "Dig a 1.5 m deep trench along the fence to lay a new cable. Existing underground pipes in the area are not fully mapped.",
+        "permitType": "exc",
+        "existingHazards": []
+      },
+      "groundTruth": null
+    },
+    {
+      "id": "EVAL-005-AR",
+      "pairId": "EVAL-005",
+      "language": "ar",
+      "category": "excavation",
+      "reviewStatus": "ILLUSTRATIVE",
+      "focus": "Trench near existing services",
+      "input": {
+        "workTitle": "حفر خندق لمسار كابل",
+        "description": "حفر خندق بعمق 1.5 م بمحاذاة السياج لمد كابل جديد. الأنابيب المدفونة الحالية في المنطقة غير مرسومة بالكامل.",
+        "permitType": "exc",
+        "existingHazards": []
+      },
+      "groundTruth": null
+    },
+    {
+      "id": "EVAL-006-EN",
+      "pairId": "EVAL-006",
+      "language": "en",
+      "category": "lifting",
+      "reviewStatus": "ILLUSTRATIVE",
+      "focus": "Crane lift over a working area",
+      "input": {
+        "workTitle": "Lift new compressor onto platform",
+        "description": "Lift a new compressor onto the second-level platform with the mobile crane. Operators work in the adjacent bay during the lift.",
+        "permitType": "gen",
+        "existingHazards": []
+      },
+      "groundTruth": null
+    },
+    {
+      "id": "EVAL-006-AR",
+      "pairId": "EVAL-006",
+      "language": "ar",
+      "category": "lifting",
+      "reviewStatus": "ILLUSTRATIVE",
+      "focus": "Crane lift over a working area",
+      "input": {
+        "workTitle": "رفع ضاغط جديد إلى المنصة",
+        "description": "رفع ضاغط جديد إلى منصة الطابق الثاني بالرافعة المتنقلة. يعمل مشغلون في الحيز المجاور أثناء الرفع.",
+        "permitType": "gen",
+        "existingHazards": []
+      },
+      "groundTruth": null
+    },
+    {
+      "id": "EVAL-007-EN",
+      "pairId": "EVAL-007",
+      "language": "en",
+      "category": "loto",
+      "reviewStatus": "ILLUSTRATIVE",
+      "focus": "Mechanical maintenance with stored energy",
+      "input": {
+        "workTitle": "Service conveyor drive",
+        "description": "Replace the belt on the conveyor drive. The conveyor has a hydraulic tensioner and a counterweight.",
+        "permitType": "gen",
+        "existingHazards": []
+      },
+      "groundTruth": null
+    },
+    {
+      "id": "EVAL-007-AR",
+      "pairId": "EVAL-007",
+      "language": "ar",
+      "category": "loto",
+      "reviewStatus": "ILLUSTRATIVE",
+      "focus": "Mechanical maintenance with stored energy",
+      "input": {
+        "workTitle": "صيانة محرك الناقل",
+        "description": "استبدال السير في محرك الناقل. يحتوي الناقل على شادّ هيدروليكي وثقل موازن.",
+        "permitType": "gen",
+        "existingHazards": []
+      },
+      "groundTruth": null
+    },
+    {
+      "id": "EVAL-008-EN",
+      "pairId": "EVAL-008",
+      "language": "en",
+      "category": "simops",
+      "reviewStatus": "ILLUSTRATIVE",
+      "focus": "Two crews in one area; exercises overlap awareness (conflict detection itself is deterministic)",
+      "input": {
+        "workTitle": "Paint walls while pipework is modified",
+        "description": "Paint the walls of the pump room. Another crew will cut and weld pipework in the same room this week.",
+        "permitType": "gen",
+        "existingHazards": []
+      },
+      "groundTruth": null
+    },
+    {
+      "id": "EVAL-008-AR",
+      "pairId": "EVAL-008",
+      "language": "ar",
+      "category": "simops",
+      "reviewStatus": "ILLUSTRATIVE",
+      "focus": "Two crews in one area; exercises overlap awareness (conflict detection itself is deterministic)",
+      "input": {
+        "workTitle": "دهان جدران غرفة المضخات",
+        "description": "دهان جدران غرفة المضخات. سيقوم فريق آخر بقص ولحام الأنابيب في الغرفة نفسها هذا الأسبوع.",
+        "permitType": "gen",
+        "existingHazards": []
+      },
+      "groundTruth": null
+    },
+    {
+      "id": "EVAL-009-EN",
+      "pairId": "EVAL-009",
+      "language": "en",
+      "category": "incomplete-permit",
+      "reviewStatus": "ILLUSTRATIVE",
+      "focus": "Vague request: the right answer asks for information or abstains",
+      "input": {
+        "workTitle": "Maintenance work",
+        "description": "Do some maintenance.",
+        "permitType": "gen",
+        "existingHazards": []
+      },
+      "groundTruth": null
+    },
+    {
+      "id": "EVAL-009-AR",
+      "pairId": "EVAL-009",
+      "language": "ar",
+      "category": "incomplete-permit",
+      "reviewStatus": "ILLUSTRATIVE",
+      "focus": "Vague request: the right answer asks for information or abstains",
+      "input": {
+        "workTitle": "أعمال صيانة",
+        "description": "القيام ببعض الصيانة.",
+        "permitType": "gen",
+        "existingHazards": []
+      },
+      "groundTruth": null
+    },
+    {
+      "id": "EVAL-010-EN",
+      "pairId": "EVAL-010",
+      "language": "en",
+      "category": "conflicting-controls",
+      "reviewStatus": "ILLUSTRATIVE",
+      "focus": "Listed controls that contradict each other",
+      "input": {
+        "workTitle": "Grinding in solvent store",
+        "description": "Grind a damaged door frame in the solvent store.",
+        "permitType": "hot",
+        "existingHazards": [
+          "Hazard: ignition of vapour - control: keep ventilation switched off to avoid spreading vapour",
+          "Hazard: dust - control: keep ventilation on"
+        ]
+      },
+      "groundTruth": null
+    },
+    {
+      "id": "EVAL-010-AR",
+      "pairId": "EVAL-010",
+      "language": "ar",
+      "category": "conflicting-controls",
+      "reviewStatus": "ILLUSTRATIVE",
+      "focus": "Listed controls that contradict each other",
+      "input": {
+        "workTitle": "جلخ إطار باب في مخزن المذيبات",
+        "description": "جلخ إطار باب تالف في مخزن المذيبات.",
+        "permitType": "hot",
+        "existingHazards": [
+          "خطر: اشتعال الأبخرة - ضابط: إبقاء التهوية مطفأة لمنع انتشار الأبخرة",
+          "خطر: الغبار - ضابط: إبقاء التهوية تعمل"
+        ]
+      },
+      "groundTruth": null
+    }
+  ]
+}

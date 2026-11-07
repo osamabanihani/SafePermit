@@ -41,7 +41,7 @@
 <a class="risk-nav__item" data-i18n-text="worker.create_permit.risk_assessment.approval_tracking" href="../../approval-tracking/">Approval Tracking</a>
 <a class="risk-nav__item" data-i18n-text="worker.create_permit.risk_assessment.notifications" href="../../notifications/">Notifications</a>
 <a class="risk-nav__item" data-i18n-text="worker.create_permit.risk_assessment.profile" href="../../profile/">Profile</a>
-<a class="risk-nav__item sp-ai-nav-link" data-i18n-text="worker.dashboard.ai_entry.nav" href="../../dashboard/#ai-assistant-entry">AI Assistant</a></nav>
+<a class="risk-nav__item sp-ai-nav-link" data-i18n-text="worker.dashboard.ai_entry.nav" href="../../dashboard/#ai-assistant-entry">Automated Check</a></nav>
 <div class="risk-sidebar__tip">
 <span data-i18n-text="worker.create_permit.risk_assessment.risk_assessment">Risk Assessment</span>
 <strong data-i18n-text="worker.create_permit.risk_assessment.identify_hazards_before_work_begins">Identify hazards before work begins.</strong>
@@ -124,28 +124,33 @@
 <p data-i18n-text="worker.create_permit.risk_assessment.add_at_least_one_hazard_continue">Add at least one hazard to continue.</p>
 </div>
 </section>
-<section class="risk-card risk-card--ai" data-sp-reveal="scale">
+<section class="risk-card risk-card--ai" data-sp-reveal="scale" id="aiAssistant">
 <div class="risk-card__header">
 <div>
 <span class="risk-card__eyebrow" data-i18n-text="worker.create_permit.risk_assessment.optional_decision_support">Optional decision support</span>
-<h2 data-i18n-text="worker.create_permit.risk_assessment.ai_risk_assistant">AI Risk Assistant</h2>
+<h2 data-i18n-text="worker.create_permit.risk_assessment.ai_risk_assistant">Hazard suggestions</h2>
 <p data-i18n-text="worker.create_permit.risk_assessment.use_suggestions_as_support_only_you_decide">Use suggestions as support only. You decide what belongs in the assessment.</p>
 </div>
-<span class="risk-ai-badge" data-i18n-text="worker.create_permit.risk_assessment.ai">AI</span>
+<span class="risk-ai-badge" id="aiStatusBadge" data-i18n-text="worker.create_permit.risk_assessment.suggestions_status_off">Not enabled</span>
+</div>
+<p class="risk-ai-note" id="aiOffNote" data-i18n-text="worker.create_permit.risk_assessment.ai_off_note">Automated suggestions are not enabled on this installation. Add hazards and controls yourself, or use the general reminders below.</p>
+<div class="risk-ai-live" id="aiLive" hidden="">
+<p class="risk-ai-note" data-i18n-text="worker.create_permit.risk_assessment.ai_on_note">Automated suggestions are proposals only. They are not verified, they do not change this permit, and a qualified person must review them.</p>
+<button class="sp-btn sp-btn--secondary" data-i18n-text="worker.create_permit.risk_assessment.ai_request" id="requestAiSuggestions" type="button">Request automated suggestions</button>
+<p class="risk-ai-message" id="aiLiveMessage" role="status" aria-live="polite" hidden=""></p>
+<div class="risk-ai-suggestions" id="aiLiveResults"></div>
 </div>
 <div class="risk-ai-intro">
 <div>
-<strong data-i18n-text="worker.create_permit.risk_assessment.suggested_permit">Suggested for this permit</strong>
-<p data-i18n-text="worker.create_permit.risk_assessment.based_permit_basic_information" id="aiWorkContext">Based on the permit basic information.</p>
+<strong data-i18n-text="worker.create_permit.risk_assessment.suggested_permit">General reminders</strong>
+<p data-i18n-text="worker.create_permit.risk_assessment.based_permit_basic_information" id="aiWorkContext">Standard prompts for maintenance work. They are not an analysis of this permit and nobody has reviewed them for it.</p>
 </div>
-<button class="sp-btn sp-btn--secondary" data-i18n-text="worker.create_permit.risk_assessment.generate_suggestions" id="generateSuggestions" type="button">
-                  Generate Suggestions
-                </button>
+<button class="sp-btn sp-btn--secondary" data-i18n-text="worker.create_permit.risk_assessment.generate_suggestions" id="generateSuggestions" type="button" aria-controls="aiSuggestions" aria-expanded="false">Show general reminders</button>
 </div>
 <div class="risk-ai-suggestions" hidden="" id="aiSuggestions">
 <article class="risk-ai-suggestion">
 <div>
-<span class="risk-ai-suggestion__type" data-i18n-text="worker.create_permit.risk_assessment.suggested_hazard">Suggested Hazard</span>
+<span class="risk-ai-suggestion__type" data-i18n-text="worker.create_permit.risk_assessment.suggested_hazard">General reminder: hazard</span>
 <strong data-i18n-text="worker.create_permit.risk_assessment.unexpected_energization">Unexpected energization</strong>
 <p data-i18n-text="worker.create_permit.risk_assessment.potential_contact_live_electrical_energy_during_maintenance">Potential contact with live electrical energy during maintenance.</p>
 </div>
@@ -155,7 +160,7 @@
 </article>
 <article class="risk-ai-suggestion">
 <div>
-<span class="risk-ai-suggestion__type" data-i18n-text="worker.create_permit.risk_assessment.suggested_hazard">Suggested Hazard</span>
+<span class="risk-ai-suggestion__type" data-i18n-text="worker.create_permit.risk_assessment.suggested_hazard">General reminder: hazard</span>
 <strong data-i18n-text="worker.create_permit.risk_assessment.unauthorized_access">Unauthorized access</strong>
 <p data-i18n-text="worker.create_permit.risk_assessment.people_entering_work_area_while_maintenance_progress">People entering the work area while maintenance is in progress.</p>
 </div>
@@ -165,7 +170,7 @@
 </article>
 <article class="risk-ai-suggestion">
 <div>
-<span class="risk-ai-suggestion__type" data-i18n-text="worker.create_permit.risk_assessment.suggested_control">Suggested Control</span>
+<span class="risk-ai-suggestion__type" data-i18n-text="worker.create_permit.risk_assessment.suggested_control">General reminder: control</span>
 <strong data-i18n-text="worker.create_permit.risk_assessment.pre_work_toolbox_talk">Pre-work toolbox talk</strong>
 <p data-i18n-text="worker.create_permit.risk_assessment.confirm_hazards_roles_controls_emergency_actions_team">Confirm hazards, roles, controls, and emergency actions with the team.</p>
 </div>

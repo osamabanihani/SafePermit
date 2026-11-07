@@ -44,6 +44,13 @@ if (InstallerCommands.IsInstallerRun(args))
     return await InstallerCommands.RunAsync(app.Services, args);
 }
 
+if (SafePermit.Web.Ai.AiBenchmarkCommand.IsRun(args))
+{
+    // Offline evaluation of a provider on a scenario file; it never serves requests and never enables the feature.
+    return await SafePermit.Web.Ai.AiBenchmarkCommand.RunAsync(args, app.Services.GetRequiredService<SafePermit.Web.Ai.IAiProvider>(), app.Services.GetRequiredService<SafePermit.Web.Ai.IHazardLibrary>(),
+        app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<SafePermit.Web.Ai.AiOptions>>(), Console.Out);
+}
+
 // Outside Development a configuration error stops the host before it serves anything; warnings are logged once.
 if (!app.Environment.IsDevelopment())
 {

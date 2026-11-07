@@ -43,6 +43,17 @@ public static class ConfigurationCheck
             if (c.GetValue("Security:CspReportOnly", false)) Warn("Security:CspReportOnly", "The Content Security Policy is only reporting. Turn it off before production.");
         }
 
+        // AI foundation: off by default; switching it on needs a recorded evaluation sign-off, a provider that exists, and never the mock in production.
+        var aiProvider = (c["Ai:Provider"] ?? "disabled").Trim().ToLowerInvariant();
+        if (aiProvider is not ("disabled" or "mock" or "openai" or "anthropic" or "gemini" or "selfhosted")) Error("Ai:Provider", "Unknown provider. Use disabled, mock, openai, anthropic, gemini or selfhosted.");
+        if (production && aiProvider == "mock") Error("Ai:Provider", "The mock provider is for tests and development and must not run in production.");
+        if (c.GetValue("Ai:Enabled", false))
+        {
+            if (string.IsNullOrWhiteSpace(c["Ai:EvaluationReference"])) Error("Ai:EvaluationReference", "AI cannot be enabled without the identifier of the signed-off provider evaluation (docs/ai/BENCHMARK-PLAN.md).");
+            if (aiProvider is "disabled") Error("Ai:Provider", "Ai:Enabled is true but the provider is disabled.");
+            if (aiProvider is "openai" or "anthropic" or "gemini" or "selfhosted") Error("Ai:Provider", $"No adapter for '{aiProvider}' exists yet; the feature cannot be enabled with it.");
+        }
+
         var qr = c["Qr:SigningKey"];
         if (string.IsNullOrEmpty(qr)) Warn("Qr:SigningKey", "Not set: permit QR codes and their verification are switched off.");
         else if (qr.Length < 32) Error("Qr:SigningKey", "Must be at least 32 characters (use a random value, for example `openssl rand -base64 48`).");

@@ -410,11 +410,11 @@
     }
 
     if (!config.silent && !reducedMotion.matches) {
-      card.classList.add(config.source === "ai" ? "is-ai-added" : "is-hazard-entering");
+      card.classList.add(String(config.source || "").startsWith("ai") ? "is-ai-added" : "is-hazard-entering");
 
       window.setTimeout(function () {
         card.classList.remove("is-hazard-entering", "is-ai-added");
-      }, config.source === "ai" ? 1800 : 760);
+      }, String(config.source || "").startsWith("ai") ? 1800 : 760);
     }
 
     if (!config.silent) {
@@ -583,35 +583,14 @@
     addHazard();
   });
 
+  // The three cards below are fixed general reminders written into the page. They are revealed at once and are never presented as the result of an analysis.
   generateSuggestions.addEventListener("click", function () {
-    if (generateSuggestions.disabled) {
-      return;
-    }
-
+    aiSuggestions.hidden = false;
+    aiSuggestions.querySelectorAll(".risk-ai-suggestion").forEach(function (item, index) {
+      item.style.setProperty("--suggestion-delay", (index * 95) + "ms");
+    });
+    generateSuggestions.setAttribute("aria-expanded", "true");
     generateSuggestions.disabled = true;
-    generateSuggestions.setAttribute("aria-busy", "true");
-
-    if (aiCard) {
-      aiCard.classList.add("is-analyzing");
-    }
-
-    const delay = reducedMotion.matches ? 0 : 920;
-
-    window.setTimeout(function () {
-      aiSuggestions.hidden = false;
-
-      aiSuggestions.querySelectorAll(".risk-ai-suggestion").forEach(function (item, index) {
-        item.style.setProperty("--suggestion-delay", (index * 95) + "ms");
-      });
-
-      generateSuggestions.textContent = translateValue("Suggestions Generated");
-      generateSuggestions.removeAttribute("aria-busy");
-
-      if (aiCard) {
-        aiCard.classList.remove("is-analyzing");
-        aiCard.classList.add("is-ready");
-      }
-    }, delay);
   });
 
   document
@@ -623,7 +602,7 @@
             hazard: button.dataset.hazard,
             control: button.dataset.control
           },
-          { source: "ai" }
+          { source: "reminder" }
         );
 
         button.textContent = translateValue("Added");
@@ -752,12 +731,12 @@
             hazard: suggestion.hazard,
             control: suggestion.control || ""
           },
-          { source: "ai" }
+          { source: "reminder" }
         );
 
         formMessage.className = "risk-form-message";
         formMessage.textContent = translateValue(
-          "AI suggestion added. Complete likelihood, severity, and residual risk before continuing."
+          "Suggestion added. Complete likelihood, severity, and residual risk before continuing."
         );
       }
     } catch (error) {
@@ -768,19 +747,56 @@
 
   const basicInfo = readStoredDraft("safePermitDraftBasicInfo");
 
-  if (basicInfo) {
-    try {
-      const parsed = JSON.parse(basicInfo);
 
-      if (parsed.workTitle) {
-        aiWorkContext.textContent =
-          translateValue("Suggestions for: " + parsed.workTitle);
-      }
-    } catch (error) {
-      aiWorkContext.textContent =
-        translateValue("Based on the permit basic information.");
+  // Genuine automated suggestions (server mode only). The control stays hidden unless the server reports that AI is enabled; every result is labelled, nothing is added
+  // without a click, and an added item is an ordinary editable hazard that still needs the worker's own scoring and review.
+  (function liveSuggestions() {
+    const box = document.getElementById("aiLive"), badge = document.getElementById("aiStatusBadge"), off = document.getElementById("aiOffNote");
+    const button = document.getElementById("requestAiSuggestions"), message = document.getElementById("aiLiveMessage"), results = document.getElementById("aiLiveResults");
+    const api = window.SafePermitServerApi;
+    if (!box || !button || !api || typeof api.call !== "function") return;
+    const say = function (text) { message.hidden = false; message.textContent = translateValue(text); };
+    api.call("GET", "ai/status").then(function (status) {
+      if (!status || status.enabled !== true) return;
+      box.hidden = false; off.hidden = true;
+      badge.setAttribute("data-i18n-text", "worker.create_permit.risk_assessment.suggestions_status_on");
+      badge.textContent = translateValue("Available");
+    }).catch(function () { /* stays off */ });
+    function card(item) {
+      const article = document.createElement("article"); article.className = "risk-ai-suggestion";
+      const body = document.createElement("div");
+      const type = document.createElement("span"); type.className = "risk-ai-suggestion__type";
+      type.textContent = translateValue(item.kind === "CONTROL" ? "Control" : "Hazard") + " · " + translateValue(item.source === "LIBRARY" ? "From the approved library" : "Not verified");
+      const title = document.createElement("strong"); title.textContent = item.text;
+      const why = document.createElement("p"); why.textContent = item.rationale + " (" + translateValue("Confidence") + ": " + item.confidence + ")";
+      body.append(type, title, why);
+      const add = document.createElement("button"); add.type = "button"; add.textContent = translateValue("Add");
+      add.addEventListener("click", function () {
+        addHazard(item.kind === "CONTROL" ? { hazard: item.forHazard || "", control: item.text } : { hazard: item.text, control: "" }, { source: item.source === "LIBRARY" ? "ai-library" : "ai-unreviewed" });
+        add.textContent = translateValue("Added"); add.disabled = true; add.classList.add("is-confirmed");
+      });
+      article.append(body, add);
+      return article;
     }
-  }
+    button.addEventListener("click", async function () {
+      let basic = {}; try { basic = JSON.parse(readStoredDraft("safePermitDraftBasicInfo") || "{}"); } catch (error) { basic = {}; }
+      if (!basic.workTitle) { say("Enter a work title in Basic Information first."); return; }
+      const type = typeof basic.permitType === "string" && /^[A-Za-z0-9-]{2,40}$/.test(basic.permitType) ? basic.permitType : null;
+      button.disabled = true; button.setAttribute("aria-busy", "true"); results.replaceChildren(); say("Requesting suggestions...");
+      try {
+        const lang = window.SafePermitI18n && typeof window.SafePermitI18n.getLanguage === "function" && window.SafePermitI18n.getLanguage() === "ar" ? "ar" : "en";
+        const answer = await api.call("POST", "ai/suggestions", { workTitle: String(basic.workTitle).slice(0, 120), description: basic.description ? String(basic.description).slice(0, 2000) : null, permitType: type, language: lang,
+          existingHazards: collectHazards().map(function (h) { return String(h.hazard || "").slice(0, 200); }).filter(Boolean).slice(0, 20) });
+        message.hidden = true;
+        if (answer.status === "ABSTAINED") { say("The assistant could not make suggestions:"); message.textContent += " " + (answer.abstainReason || ""); }
+        else if (!answer.suggestions.length) say("No automated suggestions were returned.");
+        answer.suggestions.forEach(function (item) { results.append(card(item)); });
+        if (answer.missingInformation && answer.missingInformation.length) { const p = document.createElement("p"); p.textContent = translateValue("Information that would help:") + " " + answer.missingInformation.join("; "); results.append(p); }
+      } catch (error) {
+        say(error && error.code === "AI_OUTPUT_REJECTED" ? "The automated answer did not pass the safety checks and was discarded. Continue manually." : "Automated suggestions are unavailable right now. Continue manually.");
+      } finally { button.disabled = false; button.removeAttribute("aria-busy"); }
+    });
+  })();
 
   document.addEventListener("safepermit:languagechange", function () {
     updateSummary();

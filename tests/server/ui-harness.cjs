@@ -9,8 +9,8 @@
    Run a suite with: Configuration=Release node --test tests/server/<file>.test.cjs */
 const { startHost, delay } = require('./harness.cjs');
 
-async function serverUi({ port }) {
-  const host = await startHost({ port });
+async function serverUi({ port, env = {} }) {
+  const host = await startHost({ port, env });
   const world = await host.company();
   const b = await host.browser();
   let areaIndex = 0;
