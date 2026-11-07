@@ -128,5 +128,23 @@ public sealed class AiTimeoutTests
         }
     }
 
+    [Fact]
+    public async Task The_real_recorded_gemini_503_is_a_transient_transport_failure_that_never_echoes_the_vendors_text()
+    {
+        // tests/.../gemini/smoke-error-503.recorded.json was recorded from a real request on 2026-11-07 ("model is currently experiencing high demand").
+        var once = new ReplayHandler().Then(Fixture("gemini", "smoke-error-503", kind: "recorded"));
+        var provider = new GeminiProvider(new HttpClient(once) { Timeout = Timeout.InfiniteTimeSpan }, Options(retries: 0), "RECORDED_FIXTURE", (_, _) => Task.CompletedTask, new Random(1));
+        var failure = await Assert.ThrowsAsync<AiProviderException>(() => provider.CompleteAsync(Request(), default));
+        Assert.Equal(AiFailureKind.Transport, failure.Kind);
+        Assert.Contains("503", failure.Message); Assert.DoesNotContain("high demand", failure.Message);
+
+        // With retries allowed (the normal service) the same 503 is retried within bounds and a later success is returned.
+        var retried = new ReplayHandler().Then(Fixture("gemini", "smoke-error-503", kind: "recorded")).Then(Fixture("gemini", "success"));
+        var delays = new List<TimeSpan>();
+        var service = new GeminiProvider(new HttpClient(retried) { Timeout = Timeout.InfiniteTimeSpan }, Options(retries: 2), "RECORDED_FIXTURE", (span, _) => { delays.Add(span); return Task.CompletedTask; }, new Random(1));
+        Assert.NotNull((await service.CompleteAsync(Request(), default)).RawJson);
+        Assert.Equal(2, retried.Requests.Count); Assert.Single(delays);
+    }
+
     private static AiProviderRequest Request() => AiRequestBuilder.Build(AiSmokeCommand.Scenario, new FileHazardLibrary((string?)null));
 }

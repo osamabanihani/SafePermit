@@ -54,9 +54,9 @@ if ($Vendor -eq 'gemini') {
         "I understand the request text is fixed and synthetic, and the answer is stored as a fixture only if I read it first")
 }
 foreach ($q in $questions) {
-    if ((Read-Host $q) -ne 'yes') { Write-Host "Not confirmed. Nothing was sent."; exit 3 }
+    $answer = (Read-Host $q); if (($answer -replace '[^A-Za-z]', '') -ne 'yes') { Write-Host "Not confirmed. Nothing was sent."; exit 3 }
 }
-if ((Read-Host "Type exactly: I APPROVE ONE REAL REQUEST") -ne 'I APPROVE ONE REAL REQUEST') { Write-Host "Not approved. Nothing was sent."; exit 3 }
+$phrase = (Read-Host "Type exactly: I APPROVE ONE REAL REQUEST"); if (($phrase.Trim() -replace '\s+', ' ') -cne 'I APPROVE ONE REAL REQUEST') { Write-Host "Not approved. Nothing was sent."; exit 3 }
 
 $secure = Read-Host "Paste the $Vendor test key (hidden)" -AsSecureString
 $ptr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)

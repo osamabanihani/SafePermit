@@ -627,7 +627,7 @@ public sealed class AiAdapterTests
                 Assert.DoesNotContain("\"authorization\"", text, StringComparison.OrdinalIgnoreCase);
                 Assert.DoesNotContain("x-api-key", text, StringComparison.OrdinalIgnoreCase);
                 var name = Path.GetFileName(file).Replace(".recorded.json", "");
-                var (p, _, _) = Build(provider, new ReplayHandler().Then(Fixture(provider, name, kind: "recorded")));
+                var (p, _, _) = Build(provider, new ReplayHandler().Then(Fixture(provider, name, kind: "recorded")), Options(retries: 0));   // one recorded response each: a recorded 503 is retryable and would otherwise ask for a second one
                 try { await p.CompleteAsync(Request(), default); } catch (AiProviderException) { /* a recorded error is a valid recording */ }
             }
         }
