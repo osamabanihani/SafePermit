@@ -440,7 +440,7 @@ public sealed class AiAdapterTests
 
     // ---------------------------------------------------------------- through the service: safety, minimisation, switches, cost
     private static AiAnalysisService Service(IAiProvider provider, AiOptions options, AiUsageMeter? meter = null) =>
-        new(provider, new FileHazardLibrary((string?)null), Microsoft.Extensions.Options.Options.Create(options), NullLogger<AiAnalysisService>.Instance, meter);
+        new(provider, new FileHazardLibrary((string?)null), Microsoft.Extensions.Options.Options.Create(options), new AiActivationGate(() => ActivationDecision.Allow()), NullLogger<AiAnalysisService>.Instance, meter);   // the activation policy has its own tests (AiActivationTests)
 
     [Theory]
     [InlineData("openai")] [InlineData("anthropic")] [InlineData("gemini")]

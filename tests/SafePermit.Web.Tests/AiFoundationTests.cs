@@ -38,7 +38,7 @@ public sealed class AiFoundationTests
     private static AiAnalysisInput Input(string title = "Replace contactor", string? description = "Replace a faulty contactor.", string? type = "elec", string lang = "en") => new(title, description, type, lang, []);
 
     private static AiAnalysisService Service(IAiProvider provider, AiOptions? options = null, IHazardLibrary? library = null) =>
-        new(provider, library ?? EmptyLibrary(), Options.Create(options ?? new AiOptions { Enabled = true, Provider = "mock", EvaluationReference = "TEST-EVAL-1", TimeoutSeconds = 5 }), NullLogger<AiAnalysisService>.Instance);
+        new(provider, library ?? EmptyLibrary(), Options.Create(options ?? new AiOptions { Enabled = true, Provider = "mock", EvaluationReference = "TEST-EVAL-1", TimeoutSeconds = 5 }), new AiActivationGate(() => ActivationDecision.Allow()), NullLogger<AiAnalysisService>.Instance);   // the activation policy has its own tests (AiActivationTests)
 
     private sealed class CountingProvider(Func<AiProviderRequest, string> script) : IAiProvider
     {

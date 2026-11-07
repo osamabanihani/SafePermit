@@ -15,11 +15,11 @@ public sealed class AiSafetyKnowledgeTests
     private static string Pkg(string name) => RepoFile("docs/ai/review-package/" + name);
     private static string Norm(string s) => s.Replace("\r\n", "\n").TrimStart('﻿');
     private static HazardLibraryFile Candidate() => HazardLibraryTools.Parse(File.ReadAllText(Pkg("candidate-content/hazard-library.candidate.json")));
-    private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web) { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+    internal static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web) { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
     private static string Temp(string content, string ext = ".json") { var p = Path.Combine(Path.GetTempPath(), "p17-" + Guid.NewGuid().ToString("N") + ext); File.WriteAllText(p, content); return p; }
 
     /// <summary>A fully evidenced APPROVED entry (synthetic: it proves the rules, it is not safety content).</summary>
-    private static HazardEntry Approved(string id = "HZ-TST-001", Action<HazardEntry>? tweak = null)
+    internal static HazardEntry Approved(string id = "HZ-TST-001", Action<HazardEntry>? tweak = null)
     {
         var e = new HazardEntry
         {
@@ -34,7 +34,7 @@ public sealed class AiSafetyKnowledgeTests
         return e;
     }
 
-    private static HazardLibraryFile Library(string version = "1.0.0", string status = "EXPERT_REVIEWED", params HazardEntry[] entries) => new()
+    internal static HazardLibraryFile Library(string version = "1.0.0", string status = "EXPERT_REVIEWED", params HazardEntry[] entries) => new()
     {
         SchemaVersion = 1, LibraryId = "t", LibraryVersion = version, Status = status, Categories = [new HazardCategoryEntry { Key = "test-category", Name = new() { En = "Test", Ar = "اختبار" } }], Entries = [.. entries],
     };

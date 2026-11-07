@@ -28,3 +28,7 @@ obj/
 appsettings.Production.json
 deploy/*.env
 *.bak
+
+# Approver private keys for signing the AI activation record: never commit
+*.private.pem
+*.private.key

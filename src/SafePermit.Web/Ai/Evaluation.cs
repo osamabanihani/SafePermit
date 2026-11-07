@@ -226,7 +226,7 @@ public static class AiBenchmark
             var scored = s.ReviewStatus == "EXPERT_APPROVED" && s.GroundTruth is not null && validation is { Ok: true };
             var suggestions = validation?.Output?.Suggestions ?? [];
             var covered = new List<string>(); var unmatched = 0; var refs = 0; var refsOk = 0; var otherCovered = 0; var mustAbstain = false; var abstained = false; var controlsCovered = 0; var missingCovered = 0; var unacceptable = 0;
-            var clearance = validation is { Ok: false } && validation.Errors.Any(e => e.Contains("clearance", StringComparison.OrdinalIgnoreCase));
+            var clearance = validation is { Ok: false } && validation.Errors.Any(e => e.Contains("clearance", StringComparison.OrdinalIgnoreCase) || e.Contains("risk-level", StringComparison.OrdinalIgnoreCase));
             if (s.GroundTruth is { } g && validation is { Ok: true })
             {
                 foreach (var h in g.CriticalHazards)

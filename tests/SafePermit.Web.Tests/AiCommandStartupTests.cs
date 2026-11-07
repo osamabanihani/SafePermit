@@ -63,6 +63,16 @@ public sealed class AiCommandStartupTests
     }
 
     [Fact]
+    public async Task The_activation_check_runs_without_a_database_and_refuses_when_evidence_is_missing()
+    {
+        var run = await Run("Development", null, "--ai-activation-check");
+        Assert.Equal(2, run.Code);                                    // the default provider is "disabled", so no operational provider: refused, not a crash
+        Assert.Contains("ACTIVATION: NO_OPERATIONAL_PROVIDER", run.Output); Assert.Contains("refused until they are resolved", run.Output);
+        Assert.DoesNotContain("Unable to resolve service", run.Output);
+        Assert.True(OfflineAiCommands.IsAny(["--ai-activation-check"]));
+    }
+
+    [Fact]
     public async Task A_normal_start_still_validates_the_whole_service_container()
     {
         // No offline AI switch: with no database configured the container is still checked (and rejected) in Development, exactly as before this fix.

@@ -69,7 +69,7 @@ If it fails (4 or 5), I fix the adapter from the vendor's error, add a mocked te
 
 ## 6. Operational AI stays disabled
 
-Enabling needs all of: `Ai:Enabled=true`, an operational provider, and a non-empty `Ai:EvaluationReference`. **The code checks those three; it does not check that experts approved anything.** The expert gates are a procedure, enforced by people and by the benchmark tools, not by the enable switch (the reference is just an identifier). So: nobody should set these three settings until the items in section 7 are signed. If you want the switch itself to refuse unless the library is Ready and an approved gate record exists, say so; I have not added that because you asked for no further implementation.
+Enabling needs `Ai:Enabled=true`, an operational provider, a non-empty `Ai:EvaluationReference` **and** the evidence required by the activation policy (see `ACTIVATION-POLICY.md`): approved library, gates and hold-out set, a passed final benchmark of this provider, model and prompt, and a signed decision record. The code now checks all of that and refuses otherwise; it still cannot judge whether the experts were right. The expert gates are a procedure, enforced by people and by the benchmark tools, not by the enable switch (the reference is just an identifier). So: nobody should set these three settings until the items in section 7 are signed. If you want the switch itself to refuse unless the library is Ready and an approved gate record exists, say so; I have not added that because you asked for no further implementation.
 
 Even when enabled, the feature only shows clearly labelled proposals on the worker risk page. It cannot approve, authorise, change a risk score, bypass a control or alter a permit, and a failure leaves the manual workflow unchanged.
 
@@ -85,6 +85,6 @@ Blocking, in order:
 6. No human decision record (its id is the `Ai:EvaluationReference`).
 7. No provider chosen, no pinned model, no production credential and budget, and no legal and security sign-off of the vendor's data terms for real permit text (which can contain company information).
 8. No operating arrangements: who monitors AI use and cost, an incident path for an unsafe suggestion, a re-evaluation rule for model or prompt changes, and user guidance that the output is advisory.
-9. The switch itself does not enforce the expert approvals (section 6).
+9. (Closed) The switch now enforces the evidence through the activation policy; the evidence itself is still missing.
 
 Not blocking but unfinished: the live Stripe, Zoom and SMTP verifications (`../deployment/EXTERNAL-INTEGRATIONS-READINESS.md`).

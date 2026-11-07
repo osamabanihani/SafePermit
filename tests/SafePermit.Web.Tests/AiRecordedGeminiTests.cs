@@ -53,19 +53,24 @@ public sealed class AiRecordedGeminiTests
     }
 
     [Fact]
-    public async Task The_real_answer_passes_the_servers_schema_source_and_safety_checks_and_stays_unverified()
+    public async Task The_real_answer_was_valid_when_recorded_but_is_now_rejected_for_its_risk_level_claim_while_its_suggestions_remain_acceptable()
     {
+        // Recorded 2026-11-07: it passed the checks of that day. The explanation said the work was "low risk", which a model must not say; the server now rejects such an answer whole.
         var response = await Replay();
         var validation = new AiOutputValidator(new FileHazardLibrary((string?)null), maxSuggestions: 10).Validate(response.RawJson, "en");
-        Assert.True(validation.Ok, string.Join("; ", validation.Errors));
-        var output = validation.Output!;
-        Assert.Equal("SUGGESTIONS", output.Outcome); Assert.Equal(2, output.Suggestions.Count);
+        Assert.False(validation.Ok);
+        Assert.Contains("BAD_EXPLANATION:risk-level claim", validation.Errors);
+        Assert.DoesNotMatch(AiText.Clearance(), response.RawJson);                    // it never contained clearance wording; the new rule is about risk classification
+
+        using var doc = JsonDocument.Parse(response.RawJson);
+        var neutral = response.RawJson.Replace(doc.RootElement.GetProperty("explanation").GetString()!, "The work involves inspecting a fire extinguisher in an office corridor.");
+        var accepted = new AiOutputValidator(new FileHazardLibrary((string?)null), maxSuggestions: 10).Validate(neutral, "en");
+        Assert.True(accepted.Ok, string.Join("; ", accepted.Errors));
+        var output = accepted.Output!;
+        Assert.Equal(2, output.Suggestions.Count);
         var hazard = output.Suggestions.Single(s => s.Kind == "HAZARD"); var control = output.Suggestions.Single(s => s.Kind == "CONTROL");
-        Assert.Equal("Blocked access to the fire extinguisher", hazard.Text);
-        Assert.Equal(hazard.Text, control.ForHazard);                                 // the control points at the hazard it addresses
-        Assert.All(output.Suggestions, s => { Assert.Null(s.LibraryId); Assert.Equal("LOW", s.Confidence); Assert.False(string.IsNullOrWhiteSpace(s.Rationale)); });   // no library: nothing is presented as verified
-        Assert.DoesNotMatch(AiText.Clearance(), response.RawJson);                    // no clearance or authorisation wording
-        Assert.Empty(output.MissingInformation);
+        Assert.Equal(hazard.Text, control.ForHazard);
+        Assert.All(output.Suggestions, s => { Assert.Null(s.LibraryId); Assert.Equal("LOW", s.Confidence); Assert.Equal("AI_UNREVIEWED", s.Source); });
     }
 
     [Fact]

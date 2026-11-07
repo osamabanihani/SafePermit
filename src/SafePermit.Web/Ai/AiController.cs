@@ -14,7 +14,7 @@ namespace SafePermit.Web.Ai;
 public sealed record AiSuggestionsRequest([Required, StringLength(120)] string WorkTitle, [StringLength(2000)] string? Description, [StringLength(40)] string? PermitType,
     [Required, StringLength(2)] string Language, [MaxLength(20)] IReadOnlyList<string>? ExistingHazards);
 
-public sealed record AiStatusView(bool Enabled, string LibraryState, int ApprovedLibraryEntries);
+public sealed record AiStatusView(bool Enabled, string LibraryState, int ApprovedLibraryEntries, bool ActivationBlocked = false);
 public sealed record AiSuggestionsView(string Status, string PromptVersion, string Disclaimer, string? AbstainReason, string? Explanation, IReadOnlyList<string> MissingInformation, IReadOnlyList<AiSuggestion> Suggestions);
 
 /// <summary>
@@ -30,7 +30,7 @@ public sealed class AiController(AiAnalysisService service, IOptions<AiOptions> 
     private string UserId => User.FindFirst(ClaimTypes.NameIdentifier)!.Value;
 
     [HttpGet("status")]
-    public IActionResult Status() => Ok(new AiStatusView(service.IsEnabled, service.LibraryState.ToString().ToUpperInvariant(), service.ApprovedLibraryEntries));
+    public IActionResult Status() => Ok(new AiStatusView(service.IsEnabled, service.LibraryState.ToString().ToUpperInvariant(), service.ApprovedLibraryEntries, service.ActivationBlocked));
 
     [HttpPost("suggestions")]
     public async Task<IActionResult> Suggestions([FromBody] AiSuggestionsRequest request, CancellationToken cancel)
@@ -78,6 +78,7 @@ public static class AiServiceExtensions
             var path = (configuration.GetSection("Ai").Get<AiOptions>() ?? new AiOptions()).LibraryPath;
             return new FileHazardLibrary(Path.IsPathRooted(path) ? path : Path.Combine(environment.ContentRootPath, path));
         });
+        services.AddSingleton(sp => AiActivationGate.ForApplication(sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<AiOptions>>(), sp.GetRequiredService<IHazardLibrary>(), environment.ContentRootPath, !environment.IsDevelopment()));
         services.AddSingleton<AiRateLimiter>();
         services.AddScoped<AiAnalysisService>();
         return services;

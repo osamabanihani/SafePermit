@@ -12,6 +12,10 @@ public sealed class AiOptions
     /// <summary>Identifier of the signed-off provider evaluation (see docs/ai/BENCHMARK-PLAN.md). Required before the feature can be enabled.</summary>
     public string? EvaluationReference { get; set; }
     public string LibraryPath { get; set; } = "content/hazard-library.json";
+    /// <summary>The signed decision record that allows operational use (see AiActivationPolicy). Without a valid one the feature stays off whatever the other switches say.</summary>
+    public string ActivationRecordPath { get; set; } = "content/ai-activation.json";
+    /// <summary>Approvers whose signatures authenticate the decision record: name plus PUBLIC key (base64 SubjectPublicKeyInfo, ECDSA P-256). Set in the environment or secret store (Ai__ActivationApprovers__0__Name, ...), never in the content folder, so that editing content files cannot forge an approval.</summary>
+    public List<TrustedApprover> ActivationApprovers { get; set; } = [];
     public int TimeoutSeconds { get; set; } = 20;
     public int MaxSuggestions { get; set; } = 10;
     public int RequestsPerMinute { get; set; } = 6;
@@ -35,6 +39,13 @@ public sealed class AiOptions
 /// sent to the browser. The model has no default on purpose: model names change and the evaluation decides which one is used. Prices are what the operator pays, in
 /// USD per million tokens, and are only used to estimate cost.
 /// </summary>
+public sealed class TrustedApprover
+{
+    public string? Name { get; set; }
+    /// <summary>Public key only. The matching private key stays with the person.</summary>
+    public string? PublicKey { get; set; }
+}
+
 public sealed class ProviderCredentials
 {
     public string? ApiKey { get; set; }

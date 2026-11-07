@@ -18,7 +18,7 @@ A person the organisation recognises as competent in industrial safety for the t
 | 6 | The hold-out scenarios and their ground truth (written by experts, kept separate from the development set) | Template and annotation sheet | As above | `scenarios.holdout.json` |
 | 7 | Acceptance gates: which metrics, thresholds, HARD or ADVISORY, minimum sample | `evaluation/gates.proposed.json`, `EVALUATION-GATES.md` | At least two named reviewers, **before any run** | Gates file status APPROVED with names and date |
 | 8 | Adjudication of results: unmatched suggestions, every critical omission, fabricated controls, language quality | Benchmark report, adjudication file | Reviewer per provider run | Adjudication file |
-| 9 | Decision whether any provider is acceptable for any use | Comparison and gate reports | Safety lead and owner | Architecture decision record (id becomes `Ai:EvaluationReference`) |
+| 9 | Decision whether any provider is acceptable for any use | Comparison and gate reports | Safety lead and owner | Decision record (id becomes `Ai:EvaluationReference`), **cryptographically signed by two configured approvers** (`ACTIVATION-POLICY.md`) |
 
 ## What the software enforces
 

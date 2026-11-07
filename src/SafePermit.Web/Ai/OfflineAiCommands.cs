@@ -4,5 +4,5 @@ namespace SafePermit.Web.Ai;
 public static class OfflineAiCommands
 {
     public static bool IsAny(string[] args) =>
-        HazardLibraryCommand.IsRun(args) || AiBenchmarkPlanCommand.IsRun(args) || EvalDatasetCommand.IsRun(args) || AiPromptHashCommand.IsRun(args) || AiSmokeCommand.IsRun(args) || AiBenchmarkCommand.IsRun(args);
+        HazardLibraryCommand.IsRun(args) || AiBenchmarkPlanCommand.IsRun(args) || EvalDatasetCommand.IsRun(args) || AiPromptHashCommand.IsRun(args) || AiSmokeCommand.IsRun(args) || AiBenchmarkCommand.IsRun(args) || AiActivationCommand.IsRun(args) || AiActivationSignatures.IsKeygen(args) || AiActivationSignatures.IsSign(args);
 }

@@ -17,13 +17,18 @@ public sealed record AiAnalysisResult(string Status, AiOutput? Output, string? P
 /// Runs one analysis: checks the switches, minimises and delimits the input, asks the provider, and validates what comes back. It holds no database context and no
 /// reference to permits, users or approvals, so it has no way to change any of them; its only product is a validated list of proposals.
 /// </summary>
-public sealed class AiAnalysisService(IAiProvider provider, IHazardLibrary library, IOptions<AiOptions> options, Microsoft.Extensions.Logging.ILogger<AiAnalysisService> log, AiUsageMeter? meter = null)
+public sealed class AiAnalysisService(IAiProvider provider, IHazardLibrary library, IOptions<AiOptions> options, AiActivationGate activation, Microsoft.Extensions.Logging.ILogger<AiAnalysisService> log, AiUsageMeter? meter = null)
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
     private AiOptions Options => options.Value;
 
-    /// <summary>Enabled needs the switch, a provider that can answer, and a recorded evaluation sign-off.</summary>
-    public bool IsEnabled => Options.Enabled && provider.IsOperational && !string.IsNullOrWhiteSpace(Options.EvaluationReference);
+    /// <summary>
+    /// Enabled needs the switch, a provider that can answer, a recorded evaluation reference AND the activation policy: an approved library, approved gates, an approved hold-out set, a passed final
+    /// benchmark of this provider, model and prompt, and a signed decision record. Missing or inconsistent evidence keeps AI off (fail closed); the manual workflow is unaffected.
+    /// </summary>
+    public bool IsEnabled => Options.Enabled && provider.IsOperational && !string.IsNullOrWhiteSpace(Options.EvaluationReference) && activation.IsAllowed;
+    /// <summary>True when the switch is on but the evidence does not allow use (shown to administrators; details are in the log and `--ai-activation-check`).</summary>
+    public bool ActivationBlocked => Options.Enabled && !activation.IsAllowed;
     public HazardLibraryState LibraryState => library.State;
     public int ApprovedLibraryEntries => library.ApprovedCount;
 

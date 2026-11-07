@@ -35,6 +35,11 @@ A benchmark can run without approved library content, but then reference accurac
 - [ ] Adjudicate and record results; decide, with the owner, whether any model is acceptable for any use. This produces the decision record whose id becomes `Ai:EvaluationReference`.
 - [ ] Define monitoring, incident handling and the triggers for re-evaluation (new model, prompt, library change, any critical-omission incident).
 
+## Priority 6: the decision record (signed)
+
+- [ ] Two named approvers each create their own key (`--ai-activation-keygen`, on their own machine) and give the **public** key to the owner, who adds it to the deployment configuration (`Ai:ActivationApprovers`), not to the content folder.
+- [ ] Prepare the decision record (`docs/ai/activation/ai-activation.record.template.json`) with the provider, model, prompt hash, both names and the evidence hashes, then **each approver signs it** with `--ai-activation-sign` after reading what it covers. A record that is only edited, not signed, is refused.
+
 ## What not to do
 
 Do not approve by silence, copy standard text you may not copy, accept a candidate because it "looks right", sign a source you did not read, or approve gates after seeing results.

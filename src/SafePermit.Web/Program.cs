@@ -78,11 +78,37 @@ if (SafePermit.Web.Ai.AiSmokeCommand.IsRun(args))
     return await SafePermit.Web.Ai.AiSmokeCommand.RunAsync(args, app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<SafePermit.Web.Ai.AiOptions>>().Value, !app.Environment.IsDevelopment(), Console.Out);
 }
 
+if (SafePermit.Web.Ai.AiActivationSignatures.IsKeygen(args))
+{
+    // For an approver, on their own machine: makes a key pair; the private key never leaves them.
+    return await SafePermit.Web.Ai.AiActivationSignatures.KeygenAsync(args, Console.Out);
+}
+
+if (SafePermit.Web.Ai.AiActivationSignatures.IsSign(args))
+{
+    // For an approver: signs the decision record with their own private key after they have read what it covers.
+    return await SafePermit.Web.Ai.AiActivationSignatures.SignAsync(args, Console.Out);
+}
+
+if (SafePermit.Web.Ai.AiActivationCommand.IsRun(args))
+{
+    // Reads files only: reports whether the evidence would allow operational AI.
+    return await SafePermit.Web.Ai.AiActivationCommand.RunAsync(app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<SafePermit.Web.Ai.AiOptions>>(), app.Services.GetRequiredService<SafePermit.Web.Ai.IHazardLibrary>(), app.Environment.ContentRootPath, !app.Environment.IsDevelopment(), Console.Out);
+}
+
 if (SafePermit.Web.Ai.AiBenchmarkCommand.IsRun(args))
 {
     // Offline evaluation of providers on a scenario file; it never serves requests and never enables the feature. Real providers are contacted only with --live.
     return await SafePermit.Web.Ai.AiBenchmarkCommand.RunAsync(args, app.Services.GetRequiredService<SafePermit.Web.Ai.IAiProvider>(), app.Services.GetRequiredService<SafePermit.Web.Ai.IHazardLibrary>(),
         app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<SafePermit.Web.Ai.AiOptions>>(), Console.Out, app.Services.GetRequiredService<IHttpClientFactory>(), !app.Environment.IsDevelopment());
+}
+
+// AI switched on without the evidence that allows it: the application still starts (the manual workflow must never depend on AI) and AI stays off. Say why, once.
+if (builder.Configuration.GetValue("Ai:Enabled", false))
+{
+    var activation = app.Services.GetRequiredService<SafePermit.Web.Ai.AiActivationGate>().Current;
+    if (!activation.Allowed)
+        app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("SafePermit.Ai").LogWarning("Ai:Enabled is true but operational AI is refused: {Problems}", string.Join(" | ", activation.Problems));
 }
 
 // Outside Development a configuration error stops the host before it serves anything; warnings are logged once.
