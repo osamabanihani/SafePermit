@@ -10,14 +10,16 @@ using SafePermit.Web.Security;
 namespace SafePermit.Web.Controllers;
 
 public sealed record PermitTypeView(string Id, string Name, string Code, string Status, string ControlLevel, int ValidityHours, string SafetyReview,
-    bool ChecklistRequired, bool RiskAssessmentRequired, string Description, DateTime CreatedAt);
+    bool ChecklistRequired, bool RiskAssessmentRequired, string Description, DateTime CreatedAt, bool RequiresIsolation = false);
 public sealed record PermitTypeRequest(
     [Required, StringLength(70, MinimumLength = 3)] string Name,
     [Required, StringLength(20, MinimumLength = 1)] string Code,
     string? Status,
     string? ControlLevel,
     int ValidityHours,
-    [Required, StringLength(1000, MinimumLength = 10)] string Description);
+    [Required, StringLength(1000, MinimumLength = 10)] string Description,
+    /// <summary>When true, a permit of this type cannot pass the Safety stage, final approval or activation without a verified LOTO isolation, whatever the worker answered on the checklist. Omitted = unchanged.</summary>
+    bool? RequiresIsolation = null);
 
 /// <summary>
 /// Work categories (electrical, hot work, ...). Everyone with a product role reads the active ones; only an Admin with settings.manage
@@ -70,8 +72,9 @@ public sealed class PermitTypesController(SafePermitDbContext db, OrganizationPr
         if (type is null) return NotFound(new ErrorResponse("PERMIT_TYPE_NOT_FOUND", "No such permit type."));
         var code = request.Code.Trim().ToUpperInvariant();
         if (await db.PermitTypes.AnyAsync(t => t.OrganizationId == type.OrganizationId && t.Code == code && t.Id != id, cancel)) return Conflict(new ErrorResponse("PERMIT_TYPE_CODE_IN_USE", "This permit type code already exists."));
+        var isolationBefore = type.RequiresIsolation;
         Apply(type, request, code, status, level);
-        audit.Add("PERMIT_TYPE_UPDATED", ActorId, "permit_type", id);
+        audit.Add("PERMIT_TYPE_UPDATED", ActorId, "permit_type", id, type.RequiresIsolation != isolationBefore ? $"{{\"requiresIsolation\":{(type.RequiresIsolation ? "true" : "false")},\"was\":{(isolationBefore ? "true" : "false")}}}" : null);
         await db.SaveChangesAsync(cancel);
         return Ok(ToView(type));
     }
@@ -113,9 +116,10 @@ public sealed class PermitTypesController(SafePermitDbContext db, OrganizationPr
         type.DefaultValidityHours = request.ValidityHours;
         // The maximum is never below the default and keeps the schema's usual floor of 12 hours.
         type.MaxValidityHours = Math.Max(12, request.ValidityHours);
+        if (request.RequiresIsolation is { } isolation) type.RequiresIsolation = isolation;
         type.UpdatedAt = DateTime.UtcNow;
     }
 
     internal static PermitTypeView ToView(PermitType t) =>
-        new(t.Id, t.Name, t.Code, t.IsActive ? "ACTIVE" : "INACTIVE", t.ControlLevel, t.DefaultValidityHours, "Required", true, true, t.Description ?? "", t.CreatedAt);
+        new(t.Id, t.Name, t.Code, t.IsActive ? "ACTIVE" : "INACTIVE", t.ControlLevel, t.DefaultValidityHours, "Required", true, true, t.Description ?? "", t.CreatedAt, t.RequiresIsolation);
 }

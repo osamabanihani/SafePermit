@@ -51,7 +51,10 @@ public sealed class SafetyService(SafePermitDbContext db)
                                   where r.PermitId == permit.Id && i.Code == "loto" && r.YesNoNa == "YES"
                                   select r.Id).AnyAsync(cancel);
         // The supervisor stage is exempt: the Safety Officer records the isolation after it, so requiring it earlier would deadlock the chain.
-        var lotoRequired = lotoAnswered && permit.Status is not (PermitStatus.PendingSupervisor or PermitStatus.Returned);
+        // A work type that requires isolation (permit_types.requires_isolation, set by the company) needs a verified LOTO isolation whatever the worker answered on the checklist: the requirement comes from the
+        // kind of work, not from the requester's own declaration. Types without the flag keep the checklist-driven rule.
+        var typeRequiresIsolation = await db.PermitTypes.AsNoTracking().AnyAsync(t => t.Id == permit.PermitTypeId && t.RequiresIsolation, cancel);
+        var lotoRequired = (lotoAnswered || typeRequiresIsolation) && permit.Status is not (PermitStatus.PendingSupervisor or PermitStatus.Returned);
         var unverifiedGates = gates.Count(s => s != SafetyStatus.Verified);
         var toVerify = isolations.Count(s => s is not (SafetyStatus.Verified or SafetyStatus.Released));
         var missing = lotoRequired && isolations.Count == 0;

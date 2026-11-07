@@ -330,6 +330,7 @@ public sealed class PermitsController(SafePermitDbContext db, AccessContext acce
         if (permit is null || !await CanSeeAsync(permit, cancel)) return NotFound(new ErrorResponse("PERMIT_NOT_FOUND", "No such permit."));
         var denied = await AdminAsync(PermissionKeys.PermitActivate, cancel);
         if (denied is not null) return denied;
+        if (permit.RequestedById == UserId) return Forbidden("SELF_AUTHORIZATION", "You cannot activate a permit you requested yourself.");
         if (request?.Version is not null && request.Version != permit.Version) return Stale();
         if (permit.Status != PermitStatus.Approved) return Conflict(new ErrorResponse("NOT_APPROVED", "Only an approved permit can be activated."));
         var now = DateTime.UtcNow;
@@ -356,6 +357,7 @@ public sealed class PermitsController(SafePermitDbContext db, AccessContext acce
         if (permit is null || !await CanSeeAsync(permit, cancel)) return NotFound(new ErrorResponse("PERMIT_NOT_FOUND", "No such permit."));
         var denied = await AdminAsync(PermissionKeys.PermitClose, cancel);
         if (denied is not null) return denied;
+        if (permit.RequestedById == UserId) return Forbidden("SELF_AUTHORIZATION", "You cannot close a permit you requested yourself.");
         if (request.Version is not null && request.Version != permit.Version) return Stale();
         if (permit.Status != PermitStatus.Active) return Conflict(new ErrorResponse("NOT_ACTIVE", "Only an active permit can be closed."));
         var closureBlocker = await safety.ClosureBlockerAsync(permit, cancel);
