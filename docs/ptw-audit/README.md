@@ -21,6 +21,7 @@ Prepared from the real code, database schema, running application and automated 
 | [d3/02-feature-inventory-and-traceability.md](d3/02-feature-inventory-and-traceability.md) | D3 feature inventory and feature-to-workflow traceability matrix (every existing feature preserved) |
 | [d3/03-ui-workflow-and-navigation.md](d3/03-ui-workflow-and-navigation.md) | D3 screens and role-based navigation |
 | [d3/04-migration-impact-phases-and-acceptance-tests.md](d3/04-migration-impact-phases-and-acceptance-tests.md) | D3 migration impact, phases, acceptance tests |
+| [d3/05-decision-D3-1-issuer-identity.md](d3/05-decision-D3-1-issuer-identity.md) | **D3-1 decision brief**: who is the authorised issuer (options, recommendation, questions for HSE, blank decision record) |
 
 ## Verdict in one page
 
