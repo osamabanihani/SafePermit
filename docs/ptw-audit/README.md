@@ -17,6 +17,10 @@ Prepared from the real code, database schema, running application and automated 
 | [I-implementation-plan.md](I-implementation-plan.md) | I. Phased plan with acceptance criteria |
 | [J-test-and-validation-report.md](J-test-and-validation-report.md) | J. What was actually tested, and what was not |
 | [K-final-engineering-report.md](K-final-engineering-report.md) | K. Changes made, results, commits, remaining work |
+| [d3/01-lifecycle-and-authorization-model.md](d3/01-lifecycle-and-authorization-model.md) | **D3** seven-stage issue, pre-start and start-authorisation lifecycle, authorisation model, HSE decisions |
+| [d3/02-feature-inventory-and-traceability.md](d3/02-feature-inventory-and-traceability.md) | D3 feature inventory and feature-to-workflow traceability matrix (every existing feature preserved) |
+| [d3/03-ui-workflow-and-navigation.md](d3/03-ui-workflow-and-navigation.md) | D3 screens and role-based navigation |
+| [d3/04-migration-impact-phases-and-acceptance-tests.md](d3/04-migration-impact-phases-and-acceptance-tests.md) | D3 migration impact, phases, acceptance tests |
 
 ## Verdict in one page
 

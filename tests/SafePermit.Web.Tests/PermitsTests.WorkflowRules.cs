@@ -14,8 +14,17 @@ namespace SafePermit.Web.Tests;
 /// </summary>
 public sealed partial class PermitsApiTests
 {
-    private async Task<JsonElement> PermitTypeAsync(HttpClient admin, string typeId) =>
-        (await Json(await admin.GetAsync("/api/permit-types?includeInactive=true"))).EnumerateArray().Single(t => t.GetProperty("id").GetString() == typeId);
+    /// <summary>The stored work type, read straight from the test database (the list endpoint is scoped to one company, which depends on what other tests created).</summary>
+    private async Task<JsonElement> PermitTypeAsync(HttpClient admin, string typeId)
+    {
+        using var scope = app.Services.CreateScope();
+        var type = await scope.ServiceProvider.GetRequiredService<SafePermitDbContext>().PermitTypes.AsNoTracking().SingleAsync(x => x.Id == typeId);
+        return JsonSerializer.SerializeToElement(new
+        {
+            id = type.Id, name = type.Name, code = type.Code, status = type.IsActive ? "ACTIVE" : "INACTIVE", controlLevel = type.ControlLevel, validityHours = type.DefaultValidityHours,
+            description = type.Description ?? "", requiresIsolation = type.RequiresIsolation,
+        });
+    }
 
     private static object TypeUpdate(JsonElement type, bool? requiresIsolation) => new
     {
