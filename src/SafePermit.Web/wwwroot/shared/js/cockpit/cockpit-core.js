@@ -319,6 +319,7 @@
     if (state.open.filters) {
       const panel = el("div", "spc-pop__panel spc-filter");
       panel.id = "spc-filter-panel";
+      const scope=el("p","spc-field__note",tr("Filters apply to the chart and table only. Lists below remain unfiltered."));scope.id="spc-filter-scope";panel.setAttribute("aria-describedby",scope.id);panel.append(scope);
       const search = el("label", "spc-field");
       search.append(el("span", "", tr("Search")));
       const input = el("input", "");
@@ -706,7 +707,7 @@
       const hint = el('p', 'spc-empty', tr('Read-only records. This interface has no lifecycle action for these statuses.'));
       const list = el('ul', 'spc-items');
       model.other.forEach(item => { const permit = ctx.all.find(p => String(p.id) === item.id); if (permit) list.append(permitItem(ctx, permit)); });
-      other.append(heading, hint, list); container.append(other);
+      other.append(heading, hint, el('p','spc-empty',tr('Filters apply to the chart and table only. Lists below remain unfiltered.')), list); container.append(other);
     }
     translate(container);
     return true;

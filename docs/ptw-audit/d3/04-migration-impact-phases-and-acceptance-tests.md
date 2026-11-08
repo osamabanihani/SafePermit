@@ -4,7 +4,7 @@
 
 | Item | Change | Existing data |
 |---|---|---|
-| Statuses | new string values (`ISSUED`, `PRESTART_VERIFIED`, `READY_TO_START`, `COMPLETED`); status is a string column, so no schema break | all existing rows keep their values |
+| Statuses | new string values (`ISSUED`, `PRESTART_VERIFIED`, `READY_TO_START`, `COMPLETED`); the existing `CK_permits_status` explicitly excludes them; a reviewed additive rollout needs an intentional constraint migration only after approval | all existing rows keep their values |
 | `permits` | nullable columns `lifecycle_model` (default `LEGACY`), `valid_from`, `valid_until`, `issue_conditions`, `prestart_verified_at/by`, `start_authorized_at/by`, `completed_at`; `issued_at/by` and `actual_start_at` already exist | existing rows get `lifecycle_model = LEGACY`; `issued_at/by` stay as written (issue and start were one act); nothing rewritten |
 | `organization_settings` | key `lifecycle_model` (default `LEGACY`) | none |
 | Reused unused tables | `permit_workers` (acknowledgements), `permit_status_transitions` (allowed-transition reference, optional), `inspections` and `inspection_findings` (pre-start, check-ins), `permit_extensions`, `attachments` | empty today; no data to migrate |
@@ -12,7 +12,7 @@
 | Permissions | new keys `permit.issue`, `permit.authorize.start`, `prestart.verify`; added to the reference data, **granted to nobody by default** | existing role-permission links untouched |
 | Audit | new action names; old ones unchanged | history untouched |
 | In-flight permits | finish under the model they were created under | no reinterpretation, no forced re-approval |
-| Rollback | set the company back to LEGACY (new permits only); migrations are additive and reversible by dropping the added nullable columns | no data loss |
+| Rollback | set the company back to LEGACY (new permits only); keep all staged columns/evidence once populated; disable new staged enrollment while in-flight permits retain their model; destructive down-migrations require a separate reviewed data-preservation plan | never assume dropping populated columns is lossless |
 
 ## 2. Compatibility checklist applied to every phase
 
@@ -24,7 +24,7 @@ For each change: list affected features and API contracts (use the traceability 
 |---|---|---|---|
 | **D3-P0 (done in this step)** | design documents; **feature-surface guards** that fail if any API endpoint, sidebar destination, permit status, permission or audit action recorded in the baseline disappears | none (no behaviour change) | guards pass; every existing suite passes |
 | **D3-P1** | foundation, no policy: a `PermitLifecycle` model (states, display names, allowed transitions, live and terminal sets) used by tests; tests that prove every transition the server performs is known to the model; client status maps tolerate unknown statuses | none (observational) | existing behaviour byte-for-byte; every transition in complete real-API journeys is in the model |
-| **D3-P2** | reference data for the new permissions and the `lifecycle_model` setting (default LEGACY); admin setting screen that is read-only until approved | D3-0, D3-1 | no role gains any power; setting visible and audited |
+| **D3-P2** | reference data for the new permissions and the `lifecycle_model` setting (default LEGACY); admin setting screen that is read-only until approved | inert metadata may follow consolidated S5; appointments, grants and activation still require D3-0/D3-1 approval | no role gains any power; setting read-only and audited |
 | **D3-P3** | STAGED model server side: issue, withdraw, pre-start checks, briefing and acknowledgements, start authorisation, start, completion, handback; QR and reports and email extended | D3-1 to D3-11 | the acceptance tests in section 4 |
 | **D3-P4** | screens for the new roles' queues in both languages; navigation additions for STAGED only | as P3 | layout, asset and browser journey tests pass for each role in Arabic and English |
 | **D3-P5** | extension, handover, planned suspension | D3-3, D3-5 | extension cannot proceed without re-verification |

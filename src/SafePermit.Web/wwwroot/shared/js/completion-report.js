@@ -178,10 +178,12 @@
     const set = node('fieldset', undefined, 'sp-cr__field'); set.append(node('legend', legend));
     if (hint) set.append(node('p', hint, 'sp-cr__hint'));
     set.append(body);
+    const legendNode=set.querySelector('legend');
+    if(legendNode){legendNode.id='report-field-'+(body.name||body.querySelector('textarea')?.name||body.querySelector('input')?.name||'group');body.querySelectorAll?.('textarea').forEach(t=>t.setAttribute('aria-labelledby',legendNode.id));if(body.tagName==='TEXTAREA')body.setAttribute('aria-labelledby',legendNode.id);}
     const error = node('p', undefined, 'sp-cr__error'); error.setAttribute('role', 'alert'); set.append(error);
     return set;
   }
-  function area(name, current, rows) { const t = node('textarea'); t.name = name; t.rows = rows || 2; t.maxLength = 500; t.value = current || ''; return t; }
+  function area(name, current, rows) { const t = node('textarea'); t.name = name; t.id = 'report-'+name; t.rows = rows || 2; t.maxLength = 500; t.value = current || ''; return t; }
 
   // The worker's form (also used to rewrite a returned report).
   function mountWorker(host, permit, done) {
@@ -212,7 +214,7 @@
     planned.forEach((h, i) => {
       const body = node('div'); const was = prev?.hazards?.[i];
       body.append(node('p', pick('Planned controls: ', 'الإجراءات المخططة: ') + (text(h.controls) || '—'), 'sp-cr__hint'), choice('hazard' + i, Object.entries(WORKED).map(([k, v]) => [k, pick(...v)]), was?.controlsWorked),
-        node('label', pick('If they did not fully work, what happened?', 'إن لم تعمل كليًا، ماذا حدث؟'), 'sp-cr__sub'), area('hazardComment' + i, was?.comment, 2));
+        Object.assign(node('label', pick('If they did not fully work, what happened?', 'إن لم تعمل كليًا، ماذا حدث؟'), 'sp-cr__sub'),{htmlFor:'report-hazardComment'+i}), area('hazardComment' + i, was?.comment, 2));
       form.append(keyed(field('2.' + (i + 1) + ' ' + pick('Hazard: ', 'الخطر: ') + text(h.hazard), body), 'hazard' + i));
     });
     const unplannedBody = node('div'); unplannedBody.append(choice('unplannedHad', [['none', pick('No', 'لا')], ['yes', pick('Yes', 'نعم')]], prev ? (prev.unplanned.had ? 'yes' : 'none') : ''), area('unplannedDescription', prev?.unplanned?.description, 2));

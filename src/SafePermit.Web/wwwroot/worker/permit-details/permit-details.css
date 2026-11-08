@@ -848,3 +848,6 @@
 .sp-worker-next-step__feedback:not(:empty){margin:12px 0 0;color:var(--sp-text-soft)}
 .sp-worker-next-step__feedback[data-state=error]{color:var(--sp-danger)}
 .details-correction-link[hidden]{display:none}
+
+/* Nested Stop Work uses its own surface tokens, not the hero's pale copy color. */
+.details-hero .sp-worker-stop p { color: var(--sp-text); }

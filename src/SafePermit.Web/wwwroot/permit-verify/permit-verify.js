@@ -9,7 +9,12 @@
     const warn = document.querySelector('.warn'); if (warn) warn.remove();
     [...document.querySelectorAll('main > p')].filter(p => /production QR verification endpoint/.test(p.textContent)).forEach(p => p.remove());
     const say = (tag, text, cls) => { const n = document.createElement(tag); n.textContent = text; if (cls) n.className = cls; return n; };
-    let result = null;
+    let result = null, failure = null;
+    function renderFailure(){
+      if(!failure)return;
+      idEl.textContent=failure==='invalid'?pick('Not verified','غير متحقق'):pick('Unavailable','غير متاح');
+      box.replaceChildren(say('p',failure==='invalid'?pick('This code is not a genuine SafePermit permit code, or the permit no longer exists. Do not rely on it.','الرمز غير صالح أو التصريح لم يعد موجودًا. لا تعتمد عليه.'):pick('The permit could not be checked. Do not start or continue work on the strength of this page.','تعذّر التحقق من التصريح. لا تبدأ العمل أو تواصله اعتمادًا على هذه الصفحة.')));
+    }
     const pick = (en, ar) => document.documentElement.lang === 'ar' ? ar : en;
     function renderResult(v) {
       const authorized = v.authorized === true && v.status === 'ACTIVE';
@@ -25,16 +30,16 @@
       for (const [key, value] of rows) { const p = document.createElement('p'); p.append(say('b', key + ': '), document.createTextNode(String(value))); box.append(p); }
       box.append(say('p', pick('This is the permit standing at the time shown. Check that it matches the permit and the work in front of you.', 'هذه حالة التصريح في الوقت الموضّح. تحقّق من مطابقتها للتصريح والعمل أمامك.')));
     }
-    document.addEventListener('safepermit:languagechange', () => { if (result) renderResult(result); });
+    document.addEventListener('safepermit:languagechange', () => { if (result) renderResult(result); else renderFailure(); });
     (async () => {
       try {
         const response = await fetch(new URL('../api/verify/permit?t=' + encodeURIComponent(token), location.href), { credentials: 'omit', cache: 'no-store', headers: { Accept: 'application/json' } });
-        if (response.status === 404 || !token) { idEl.textContent = pick('Not verified', 'غير متحقق'); box.replaceChildren(say('p', pick('This code is not a genuine SafePermit permit code, or the permit no longer exists. Do not rely on it.', 'الرمز غير صالح أو التصريح لم يعد موجودًا. لا تعتمد عليه.'))); return; }
+        if (response.status === 404 || !token) { failure='invalid';renderFailure();return; }
         if (!response.ok) throw new Error(String(response.status));
         result = await response.json();
         if (result.verified !== true || typeof result.permitNumber !== 'string') throw new Error('Invalid verification response');
         renderResult(result);
-      } catch (_) { result = null; idEl.textContent = pick('Unavailable', 'غير متاح'); box.replaceChildren(say('p', pick('The permit could not be checked. Do not start or continue work on the strength of this page.', 'تعذّر التحقق من التصريح. لا تبدأ العمل أو تواصله اعتمادًا على هذه الصفحة.'))); }
+      } catch (_) { result=null;failure='unavailable';renderFailure(); }
     })();
     return;
   }
