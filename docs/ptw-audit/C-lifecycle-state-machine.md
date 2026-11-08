@@ -4,7 +4,7 @@ Part 1 is what the server enforces now (verified in code and by tests). Part 2 i
 
 ## Part 1: current states and transitions
 
-All transitions go through `PermitService.TransitionAsync` or an equivalent version-guarded `UPDATE ... WHERE version = @expected`; a lost race returns "stale" and changes nothing. Every transition writes an `audit_logs` row; most send a notification.
+All changes to an existing permit's status go through `PermitService.TransitionAsync`, which checks the legacy transition table and requires a transaction. Its UPDATE matches the expected source status and version. A lost race returns "stale" and changes nothing. The transaction commits the status, audit row and queued notifications together. `PermitTransactions` restores tracked values after rollback so the SQL Server execution strategy can retry the whole operation. New permits are initially inserted as `DRAFT` through the existing creation endpoint.
 
 | # | From | To | Actor (guard) | Preconditions | Evidence | Audit |
 |---|---|---|---|---|---|---|

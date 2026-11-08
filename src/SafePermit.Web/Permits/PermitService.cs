@@ -101,13 +101,15 @@ public sealed class PermitService(SafePermitDbContext db, PermitConfiguration co
     /// <summary>
     /// THE ONE PATH for changing a permit's status. The move must be a transition of the lifecycle model (<see cref="PermitLifecycle"/>, otherwise <see cref="InvalidPermitTransitionException"/> and nothing is
     /// written), and it is optimistic: it succeeds only when nobody changed the permit since it was read (version check in the same UPDATE). The caller sets the columns that belong to the transition; status,
-    /// version and updated_at are always set here. <paramref name="reload"/> false keeps the caller's in-memory permit as it was read (for callers that go on using the previous status or hold an untracked copy).
+    /// version and updated_at are always set here. The caller must own a transaction that also saves the audit, notifications and related records before committing. Authorisation and safety gates stay with
+    /// the calling action. <paramref name="reload"/> false keeps the caller's in-memory permit as it was read (for callers that go on using the previous status or hold an untracked copy).
     /// </summary>
     public async Task<bool> TransitionAsync(Permit permit, string status, Action<UpdateSettersBuilder<Permit>> columns, CancellationToken cancel, bool reload = true)
     {
         PermitLifecycle.Require(permit.Status, status);
-        var expected = permit.Version; var now = DateTime.UtcNow;
-        var rows = await db.Permits.Where(p => p.Id == permit.Id && p.Version == expected).ExecuteUpdateAsync(setters =>
+        if (db.Database.CurrentTransaction is null) throw new InvalidOperationException("A permit transition requires a transaction that includes its audit and related records.");
+        var expected = permit.Version; var from = permit.Status; var now = DateTime.UtcNow;
+        var rows = await db.Permits.Where(p => p.Id == permit.Id && p.Version == expected && p.Status == from).ExecuteUpdateAsync(setters =>
         {
             setters.SetProperty(p => p.Status, status).SetProperty(p => p.Version, expected + 1).SetProperty(p => p.UpdatedAt, now);
             columns(setters);
@@ -126,14 +128,18 @@ public sealed class PermitService(SafePermitDbContext db, PermitConfiguration co
         var changed = 0;
         foreach (var id in ids)
         {
-            var permit = await db.Permits.SingleOrDefaultAsync(p => p.Id == id, cancel);
-            if (permit is null || !expiring.Contains(permit.Status) || permit.PlannedEndAt > moment) continue;
-            var from = permit.Status;
-            if (!await TransitionAsync(permit, PermitStatus.Expired, s => s.SetProperty(p => p.ExpiredAt, moment), cancel)) continue;
-            audit.Add("PERMIT_EXPIRED", null, "permit", id, JsonSerializer.Serialize(new { from, to = PermitStatus.Expired, system = true }, Json), permit.OrganizationId);
-            await notifier.PermitAsync(permit, PermitStatus.Expired);
-            await db.SaveChangesAsync(cancel);
-            changed++;
+            var expired = await PermitTransactions.ExecuteAsync(db, async () =>
+            {
+                var permit = await db.Permits.SingleOrDefaultAsync(p => p.Id == id, cancel);
+                if (permit is null || !expiring.Contains(permit.Status) || permit.PlannedEndAt > moment) return false;
+                var from = permit.Status;
+                if (!await TransitionAsync(permit, PermitStatus.Expired, s => s.SetProperty(p => p.ExpiredAt, moment), cancel)) return false;
+                audit.Add("PERMIT_EXPIRED", null, "permit", id, JsonSerializer.Serialize(new { from, to = PermitStatus.Expired, system = true }, Json), permit.OrganizationId);
+                await notifier.PermitAsync(permit, PermitStatus.Expired);
+                await db.SaveChangesAsync(cancel);
+                return true;
+            }, expired => expired, cancel);
+            if (expired) changed++;
         }
         return changed;
     }

@@ -339,10 +339,15 @@ public sealed class PermitsController(SafePermitDbContext db, AccessContext acce
         var review = await safety.ReviewAsync(permit, cancel);
         if (!review.Eligible) return Conflict(new ErrorResponse("SAFETY_BLOCKED", "Safety blockers: " + string.Join("; ", review.Blockers)));
         var by = UserId;
-        if (!await service.TransitionAsync(permit, PermitStatus.Active, s => s.SetProperty(p => p.ActualStartAt, now).SetProperty(p => p.IssuedAt, now).SetProperty(p => p.IssuedById, by), cancel)) return Stale();
-        audit.Add("PERMIT_ACTIVATED", by, "permit", permit.Id);
-        await notifier.PermitAsync(permit, PermitStatus.Active);
-        await db.SaveChangesAsync(cancel);
+        var failure = await InTransactionAsync(async () =>
+        {
+            if (!await service.TransitionAsync(permit, PermitStatus.Active, s => s.SetProperty(p => p.ActualStartAt, now).SetProperty(p => p.IssuedAt, now).SetProperty(p => p.IssuedById, by), cancel)) return Stale();
+            audit.Add("PERMIT_ACTIVATED", by, "permit", permit.Id);
+            await notifier.PermitAsync(permit, PermitStatus.Active);
+            await db.SaveChangesAsync(cancel);
+            return null;
+        }, cancel);
+        if (failure is not null) return failure;
         return Ok(await ViewAsync(permit, cancel));
     }
 
@@ -368,10 +373,15 @@ public sealed class PermitsController(SafePermitDbContext db, AccessContext acce
             withoutReport = !acknowledged;
         }
         var now = DateTime.UtcNow; var by = UserId;
-        if (!await service.TransitionAsync(permit, PermitStatus.Closed, s => s.SetProperty(p => p.ClosedAt, now).SetProperty(p => p.ClosedById, by).SetProperty(p => p.ClosureNotes, note).SetProperty(p => p.ActualEndAt, now).SetProperty(p => p.ClosedWithoutReport, withoutReport), cancel)) return Stale();
-        audit.Add(withoutReport ? "PERMIT_CLOSED_WITHOUT_REPORT" : "PERMIT_CLOSED", by, "permit", permit.Id);
-        await notifier.PermitAsync(permit, PermitStatus.Closed);
-        await db.SaveChangesAsync(cancel);
+        var failure = await InTransactionAsync(async () =>
+        {
+            if (!await service.TransitionAsync(permit, PermitStatus.Closed, s => s.SetProperty(p => p.ClosedAt, now).SetProperty(p => p.ClosedById, by).SetProperty(p => p.ClosureNotes, note).SetProperty(p => p.ActualEndAt, now).SetProperty(p => p.ClosedWithoutReport, withoutReport), cancel)) return Stale();
+            audit.Add(withoutReport ? "PERMIT_CLOSED_WITHOUT_REPORT" : "PERMIT_CLOSED", by, "permit", permit.Id);
+            await notifier.PermitAsync(permit, PermitStatus.Closed);
+            await db.SaveChangesAsync(cancel);
+            return null;
+        }, cancel);
+        if (failure is not null) return failure;
         return Ok(await ViewAsync(permit, cancel));
     }
 
@@ -386,10 +396,15 @@ public sealed class PermitsController(SafePermitDbContext db, AccessContext acce
         if (permit.Status is not (PermitStatus.Approved or PermitStatus.Stopped)) return Conflict(new ErrorResponse("NOT_CANCELLABLE", "Only an approved or stopped permit can be cancelled."));
         var reason = (request.Reason ?? "").Trim();
         if (reason.Length < 3) return Bad("REASON_REQUIRED", "Write the reason for cancelling (3 characters or more).");
-        if (!await service.TransitionAsync(permit, PermitStatus.Cancelled, s => s.SetProperty(p => p.CancellationReason, reason), cancel)) return Stale();
-        audit.Add("PERMIT_CANCELLED", UserId, "permit", permit.Id, JsonSerializer.Serialize(new { reason }, Json));
-        await notifier.PermitAsync(permit, PermitStatus.Cancelled, reason);
-        await db.SaveChangesAsync(cancel);
+        var failure = await InTransactionAsync(async () =>
+        {
+            if (!await service.TransitionAsync(permit, PermitStatus.Cancelled, s => s.SetProperty(p => p.CancellationReason, reason), cancel)) return Stale();
+            audit.Add("PERMIT_CANCELLED", UserId, "permit", permit.Id, JsonSerializer.Serialize(new { reason }, Json));
+            await notifier.PermitAsync(permit, PermitStatus.Cancelled, reason);
+            await db.SaveChangesAsync(cancel);
+            return null;
+        }, cancel);
+        if (failure is not null) return failure;
         return Ok(await ViewAsync(permit, cancel));
     }
 
@@ -541,18 +556,8 @@ public sealed class PermitsController(SafePermitDbContext db, AccessContext acce
         ResidualLikelihood = rl, ResidualSeverity = rs, ResidualRiskScore = rl * rs, ResidualRiskLevel = PermitConfiguration.LevelOf(ready.Bands, rl * rs), CreatedById = UserId,
     };
 
-    private async Task<IActionResult?> InTransactionAsync(Func<Task<IActionResult?>> work, CancellationToken cancel)
-    {
-        IActionResult? result = null;
-        var strategy = db.Database.CreateExecutionStrategy();
-        await strategy.ExecuteAsync(async () =>
-        {
-            await using var transaction = await db.Database.BeginTransactionAsync(cancel);
-            result = await work();
-            if (result is null) await transaction.CommitAsync(cancel); else await transaction.RollbackAsync(cancel);
-        });
-        return result;
-    }
+    private Task<IActionResult?> InTransactionAsync(Func<Task<IActionResult?>> work, CancellationToken cancel) =>
+        PermitTransactions.ExecuteAsync(db, work, result => result is null, cancel);
 
     private async Task<bool> IsAdminAsync(string userId, CancellationToken cancel) =>
         await access.SiteScopeAsync(userId, RoleKeys.Admin, cancel) is null || await access.SiteScopeAsync(userId, RoleKeys.SystemAdmin, cancel) is null;

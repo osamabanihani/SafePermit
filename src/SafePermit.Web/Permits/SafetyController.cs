@@ -309,16 +309,8 @@ public sealed class SafetyController(SafePermitDbContext db, AccessContext acces
                       select new SafetyRecordView(c.Id, p.Id, p.PermitNumber, c.Title, c.UnsafeCondition, c.LocationReference, c.Status, c.ClosureEvidence, u == null ? null : u.FullName, c.ClosedAt, r.FullName, c.ResumptionConditions, c.Version, c.CreatedAt, c.UpdatedAt)).ToListAsync(cancel);
     }
 
-    private async Task InTransactionAsync(Func<Task> work, CancellationToken cancel)
-    {
-        var strategy = db.Database.CreateExecutionStrategy();
-        await strategy.ExecuteAsync(async () =>
-        {
-            await using var transaction = await db.Database.BeginTransactionAsync(cancel);
-            await work();
-            await transaction.CommitAsync(cancel);
-        });
-    }
+    private Task InTransactionAsync(Func<Task> work, CancellationToken cancel) =>
+        PermitTransactions.ExecuteAsync(db, async () => { await work(); return true; }, _ => true, cancel);
 
     private ObjectResult Bad(string code, string message) => StatusCode(StatusCodes.Status400BadRequest, new ErrorResponse(code, message));
     private ObjectResult Forbidden(string code, string message) => StatusCode(StatusCodes.Status403Forbidden, new ErrorResponse(code, message));

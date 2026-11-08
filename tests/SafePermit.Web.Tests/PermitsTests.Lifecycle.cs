@@ -94,7 +94,12 @@ public sealed partial class PermitsApiTests
 
         // A known move works through the same function and bumps the version.
         var fresh = await db.Permits.SingleAsync(p => p.Id == id);
-        Assert.True(await service.TransitionAsync(fresh, PermitStatus.PendingSupervisor, _ => { }, default));
+        await db.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+        {
+            await using var transaction = await db.Database.BeginTransactionAsync();
+            Assert.True(await service.TransitionAsync(fresh, PermitStatus.PendingSupervisor, _ => { }, default));
+            await transaction.CommitAsync();
+        });
         Assert.Equal(PermitStatus.PendingSupervisor, fresh.Status); Assert.Equal(versionBefore + 1, fresh.Version);
 
         // And through the HTTP API a stale or out-of-order request is still refused as before (no new error type reaches a user).
