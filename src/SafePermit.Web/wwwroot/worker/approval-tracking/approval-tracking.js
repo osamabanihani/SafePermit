@@ -382,7 +382,7 @@
 
     const status = submitted.notFound
       ? "Permit not found"
-      : submitted.status || "Pending Supervisor Review";
+      : submitted.status || "Unknown permit status";
 
     const submittedAt =
       formatTimestamp(submitted.submittedAt);
@@ -687,7 +687,9 @@
       setStepState("supervisor", "current");
     } else {
       currentStage = status;
-      currentNote = "Unrecognized permit status — not verified";
+      currentNote = "Read-only records. This interface has no lifecycle action for these statuses.";
+      workerAction = currentNote;
+      nextStage = "—";
     }
 
     if (missingEvidence) {

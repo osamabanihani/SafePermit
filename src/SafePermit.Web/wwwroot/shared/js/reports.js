@@ -45,7 +45,7 @@
   };
   const FILTER_LABELS = { status: ['Status', 'الحالة'], siteId: ['Site', 'الموقع'], from: ['From date', 'من تاريخ'], to: ['To date', 'إلى تاريخ'], userId: ['Person', 'الشخص'], action: ['Action code', 'رمز الإجراء'] };
   const STATUS_OPTIONS = {
-    permits: ['DRAFT', 'PENDING_SUPERVISOR_REVIEW', 'PENDING_SAFETY_REVIEW', 'PENDING_ADMIN_APPROVAL', 'APPROVED', 'ACTIVE', 'RETURNED_FOR_CORRECTION', 'REJECTED', 'STOPPED', 'EXPIRED', 'CLOSED', 'CANCELLED'],
+    permits: root.SafePermitStatusDisplay.codes,
     tasks: ['open', 'completed', 'overdue'], risks: ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'], agreements: ['pending-payment', 'paid-awaiting-setup', 'active'], invoices: ['issued', 'paid'],
   };
   const STATES = {
@@ -102,7 +102,12 @@
       const label = E('label', pick(FILTER_LABELS[key][0], FILTER_LABELS[key][1])); label.htmlFor = id;
       let input;
       if (key === 'from' || key === 'to') { input = E('input'); input.type = 'date'; }
-      else if (key === 'status' && STATUS_OPTIONS[state.id]) { input = E('select'); input.append(new Option(pick('All', 'الكل'), '')); for (const v of STATUS_OPTIONS[state.id]) input.append(new Option(v.replace(/_/g, ' ').toLowerCase(), v)); }
+      else if (key === 'status' && STATUS_OPTIONS[state.id]) {
+        input = E('select'); input.append(new Option(pick('All', 'الكل'), ''));
+        const values = [...STATUS_OPTIONS[state.id]];
+        if (state.filters.status && !values.includes(state.filters.status)) values.push(state.filters.status);
+        for (const v of values) input.append(new Option(state.id === 'permits' ? root.SafePermitStatusDisplay.label(v) : v.replace(/_/g, ' ').toLowerCase(), v));
+      }
       else if (key === 'siteId') { input = E('select'); input.append(new Option(pick('All sites', 'كل المواقع'), '')); for (const s of state.sites) input.append(new Option(s.name, s.id)); }
       else if (key === 'userId' && state.users.length) { input = E('select'); input.append(new Option(pick('Anyone', 'أي شخص'), '')); for (const u of state.users) input.append(new Option(u.fullName || u.name, u.id)); }
       else { input = E('input'); input.type = 'text'; input.maxLength = 80; input.autocomplete = 'off'; }
@@ -157,7 +162,7 @@
       for (const c of report.columns) { const th = E('th', labelOf(c)); th.scope = 'col'; if (c.type === 'number') th.className = 'is-number'; hr.append(th); }
       thead.append(hr);
       const tbody = E('tbody');
-      for (const row of report.rows) { const tr = E('tr'); row.forEach((v, i) => { const c = report.columns[i], td = E('td', cell(v, c.type)); if (c.type === 'number') td.className = 'is-number'; tr.append(td); }); tbody.append(tr); }
+      for (const row of report.rows) { const tr = E('tr'); row.forEach((v, i) => { const c = report.columns[i], value = report.id === 'permits' && c.key === 'status' ? root.SafePermitStatusDisplay.label(v) : cell(v, c.type), td = E('td', value); if (report.id === 'permits' && c.key === 'status') td.className = 'sp-report__permit-status'; if (c.type === 'number') td.className = 'is-number'; tr.append(td); }); tbody.append(tr); }
       t.append(cap, thead, tbody); wrap.append(t); return wrap;
     }
 

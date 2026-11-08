@@ -9,6 +9,7 @@ const records=[{id:'PTW-1038',status:'Stopped',previousStatusBeforeStop:'Pending
 const listeners={};
 const window={SafePermitData:{repository:{listKnownPermits:async()=>records,getPermit:async id=>records.find(p=>p.id===id),savePermit:async p=>{records[0]=p;return p;}}},addEventListener:(n,cb)=>{listeners[n]=cb}};
 const ctx={window,document:{documentElement:{lang:'en'},getElementById:node},localStorage:{getItem:k=>storage[k]??null,setItem:(k,v)=>storage[k]=v},alert:()=>{throw Error('Unexpected alert')},console};
+vm.runInNewContext(fs.readFileSync(require('node:path').join(__dirname,'../src/SafePermit.Web/wwwroot/shared/js/permit-status-display.js'),'utf8'),ctx);
 vm.runInNewContext(code,ctx);
 setImmediate(()=>{
  assert.match(node('activePermitList').innerHTML,/PTW-1038/);

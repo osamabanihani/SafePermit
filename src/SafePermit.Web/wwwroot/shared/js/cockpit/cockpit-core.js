@@ -699,6 +699,15 @@
     renderToolbar(state, ctx);
     refreshDeck(state);
     renderLists(state, ctx);
+    container.querySelector('[data-other-statuses]')?.remove();
+    if (model.other?.length) {
+      const other = el('section', 'spc-lists'); other.dataset.otherStatuses = '';
+      const heading = el('h2', 'spc-panel__title', tr('Other permit statuses')); heading.id = 'dash-other-title';
+      const hint = el('p', 'spc-empty', tr('Read-only records. This interface has no lifecycle action for these statuses.'));
+      const list = el('ul', 'spc-items');
+      model.other.forEach(item => { const permit = ctx.all.find(p => String(p.id) === item.id); if (permit) list.append(permitItem(ctx, permit)); });
+      other.append(heading, hint, list); container.append(other);
+    }
     translate(container);
     return true;
   }

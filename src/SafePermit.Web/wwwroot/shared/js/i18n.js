@@ -175,6 +175,7 @@
   function translateRuntime(value) {
     const source = normalize(value);
     if (!source) return value;
+    if (window.SafePermitStatusDisplay?.isDisplayPhrase(source)) return window.SafePermitStatusDisplay.label(source, getLanguage());
     const data = locale();
     if (Object.prototype.hasOwnProperty.call(data.runtime || {}, source)) {
       return data.runtime[source];

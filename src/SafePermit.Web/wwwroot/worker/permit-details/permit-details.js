@@ -302,7 +302,7 @@
       if (note) note.textContent = noteText || "Current stage";
     }
 
-    const status = submitted.status || "Pending Supervisor Review";
+    const status = submitted.status || "Unknown permit status";
     const supervisorDecision = submitted.supervisorDecision || null;
     const safetyDecision = submitted.safetyDecision || null;
     const adminDecision = submitted.adminDecision || null;
@@ -427,7 +427,7 @@
       titleCase(basic.supervisor);
 
     const status =
-      submitted.status || "Pending Supervisor Review";
+      submitted.status || "Unknown permit status";
 
     document.getElementById("permitId").textContent =
       submitted.id || "PTW-0000";
@@ -495,6 +495,7 @@
       Expired:[pick('Permit expired','انتهى التصريح'),pick('The scheduled end time passed, so this permit can no longer be used for work. If the work is not finished, ask your supervisor for a new task or permit.','انتهى الوقت المحدد، فلا يمكن استخدام هذا التصريح للعمل. إذا لم ينته العمل فاطلب من المشرف مهمة أو تصريحًا جديدًا.')],
       Cancelled:[pick('Permit cancelled','تم إلغاء التصريح'),pick('Admin cancelled this permit. It cannot be activated or used for work. Contact your supervisor if the work is still needed.','ألغى الأدمن هذا التصريح. لا يمكن تفعيله ولا استعماله للعمل. راجع المشرف إذا كان العمل ما زال مطلوبًا.')]
     };
+    if (window.SafePermitStatusDisplay && !window.SafePermitStatusDisplay.isLegacy(status)) messages[status] = [window.SafePermitStatusDisplay.label(status), pick('Read-only record. This interface has no lifecycle action for this status.', 'سجل للقراءة فقط. لا يوجد إجراء لدورة العمل لهذه الحالة في هذه الواجهة.')];
     nextPanel.hidden=!messages[status];
     if(messages[status]){
       const title=document.createElement('h2'),description=document.createElement('p');title.textContent=messages[status][0];description.textContent=messages[status][1];nextPanel.append(title,description);

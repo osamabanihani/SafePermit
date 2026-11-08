@@ -9,20 +9,32 @@
     const warn = document.querySelector('.warn'); if (warn) warn.remove();
     [...document.querySelectorAll('main > p')].filter(p => /production QR verification endpoint/.test(p.textContent)).forEach(p => p.remove());
     const say = (tag, text, cls) => { const n = document.createElement(tag); n.textContent = text; if (cls) n.className = cls; return n; };
+    let result = null;
+    const pick = (en, ar) => document.documentElement.lang === 'ar' ? ar : en;
+    function renderResult(v) {
+      const authorized = v.authorized === true && v.status === 'ACTIVE';
+      const status = window.SafePermitStatusDisplay.label(v.status);
+      const when = s => Number.isFinite(Date.parse(s)) ? new Date(s).toLocaleString(document.documentElement.lang === 'ar' ? 'ar-JO' : 'en-GB') : '—';
+      idEl.textContent = v.permitNumber;
+      const rows = [
+        [pick('Result', 'النتيجة'), authorized ? pick('AUTHORIZED — the permit is Active within its time window', 'مصرّح — التصريح نشط ضمن وقته المحدد') : pick('NOT AUTHORIZED — permit status is ', 'غير مصرّح — حالة التصريح ') + status + (v.status === 'ACTIVE' ? pick(' but outside its time window', ' لكن خارج وقته المحدد') : '')],
+        [pick('Status', 'الحالة'), status], [pick('Valid from', 'صالح من'), when(v.validFrom)], [pick('Valid until', 'صالح حتى'), when(v.validUntil)],
+        [pick('Work type', 'نوع العمل'), v.workType], [pick('Location', 'الموقع'), v.site + ' · ' + v.area], [pick('Checked at', 'وقت التحقق'), when(v.checkedAt)],
+      ];
+      box.replaceChildren(say('h2', authorized ? pick('Verified by the server', 'تم التحقق من الخادم') : pick('Verified by the server — not authorized', 'تم التحقق من الخادم — غير مصرّح بالعمل')));
+      for (const [key, value] of rows) { const p = document.createElement('p'); p.append(say('b', key + ': '), document.createTextNode(String(value))); box.append(p); }
+      box.append(say('p', pick('This is the permit standing at the time shown. Check that it matches the permit and the work in front of you.', 'هذه حالة التصريح في الوقت الموضّح. تحقّق من مطابقتها للتصريح والعمل أمامك.')));
+    }
+    document.addEventListener('safepermit:languagechange', () => { if (result) renderResult(result); });
     (async () => {
       try {
         const response = await fetch(new URL('../api/verify/permit?t=' + encodeURIComponent(token), location.href), { credentials: 'omit', cache: 'no-store', headers: { Accept: 'application/json' } });
-        if (response.status === 404 || !token) { idEl.textContent = 'Not verified'; box.replaceChildren(say('p', 'This code is not a genuine SafePermit permit code, or the permit no longer exists. Do not rely on it.')); return; }
+        if (response.status === 404 || !token) { idEl.textContent = pick('Not verified', 'غير متحقق'); box.replaceChildren(say('p', pick('This code is not a genuine SafePermit permit code, or the permit no longer exists. Do not rely on it.', 'الرمز غير صالح أو التصريح لم يعد موجودًا. لا تعتمد عليه.'))); return; }
         if (!response.ok) throw new Error(String(response.status));
-        const v = await response.json();
-        idEl.textContent = v.permitNumber;
-        const when = s => new Date(s).toLocaleString();
-        const rows = [['Result', v.authorized ? 'AUTHORIZED — the permit is Active within its time window' : 'NOT AUTHORIZED — permit status is ' + v.status + (v.status === 'ACTIVE' ? ' but outside its time window' : '')],
-          ['Status', v.status], ['Valid from', when(v.validFrom)], ['Valid until', when(v.validUntil)], ['Work type', v.workType], ['Location', v.site + ' · ' + v.area], ['Checked at', when(v.checkedAt)]];
-        box.replaceChildren(say('h2', v.authorized ? 'Verified by the server' : 'Verified by the server — not authorized'));
-        for (const [k, val] of rows) { const p = document.createElement('p'); p.append(say('b', k + ': '), document.createTextNode(String(val))); box.append(p); }
-        box.append(say('p', 'This is the permit standing at the time shown. Check that it matches the permit and the work in front of you.'));
-      } catch (_) { idEl.textContent = 'Unavailable'; box.replaceChildren(say('p', 'The permit could not be checked. Do not start or continue work on the strength of this page.')); }
+        result = await response.json();
+        if (result.verified !== true || typeof result.permitNumber !== 'string') throw new Error('Invalid verification response');
+        renderResult(result);
+      } catch (_) { result = null; idEl.textContent = pick('Unavailable', 'غير متاح'); box.replaceChildren(say('p', pick('The permit could not be checked. Do not start or continue work on the strength of this page.', 'تعذّر التحقق من التصريح. لا تبدأ العمل أو تواصله اعتمادًا على هذه الصفحة.'))); }
     })();
     return;
   }

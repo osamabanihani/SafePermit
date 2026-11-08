@@ -11,7 +11,7 @@ let notify={};try{notify=JSON.parse(window.localStorage.getItem('safePermitAdmin
 const kindOf=p=>({'Pending Admin Approval':'reviewAssignment',Approved:'finalApproval',Expired:'permitExpiry','Returned for Correction':'returnedRejected',Rejected:'returnedRejected'}[p.status]||'');
 if(actor){
  const previous=items;
- items=window.SafePermitData.readKnownPermits().filter(p=>['Pending Admin Approval','Approved','Active','Stopped','Expired','Returned for Correction','Rejected'].includes(p.status)).map(p=>({
+ items=window.SafePermitData.readKnownPermits().filter(p=>(['Pending Admin Approval','Approved','Active','Stopped','Expired','Returned for Correction','Rejected'].includes(p.status)||!window.SafePermitStatusDisplay.isLegacy(p.status))).map(p=>({
   id:p.id+':'+(p.revision||1)+':'+p.status+':'+(p.updatedAt||p.submittedAt||'legacy'),kind:kindOf(p),
   type:p.status==='Pending Admin Approval'?'approval':'lifecycle',
   // The worker asked to close an Active permit: that is the next thing the admin has to do for it.

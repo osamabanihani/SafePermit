@@ -14,6 +14,7 @@
   function installServerAdapter(){
     const apiBase=new URL('../../api/',document.currentScript?document.currentScript.src:root.location.href).href;
     const cache={tasks:[],queue:[],sites:[],types:[]};
+    let readError=false;
     const pad=n=>String(n).padStart(2,'0');
     const utc=iso=>new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(iso)?iso:iso+'Z');
     const localParts=iso=>{const d=utc(iso);return {date:d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()),time:pad(d.getHours())+':'+pad(d.getMinutes())};};
@@ -47,13 +48,14 @@
           cache.sites=(await call('GET','sites')).map(s=>({id:s.id,name:s.name,areas:s.areas.map(a=>({id:a.id,name:a.name}))}));
           cache.types=await call('GET','permit-types');
         }
-      }catch(error){cache.tasks=[];cache.queue=[];throw error;}
+        readError=false;
+      }catch(error){readError=true;cache.tasks=[];cache.queue=[];throw error;}
     }
     const fire=()=>root.dispatchEvent(new CustomEvent('safepermit:assignments-updated'));
     // The first copy is fetched synchronously (same origin, once per page): the permit wizard reads the task while the page is still being built.
     (function firstLoad(){
       const who=role();if(!who)return;
-      const read=path=>{try{const request=new XMLHttpRequest();request.open('GET',apiBase+path,false);request.setRequestHeader('Accept','application/json');request.withCredentials=true;request.send();return request.status===200?JSON.parse(request.responseText):null;}catch(_){return null;}};
+      const read=path=>{try{const request=new XMLHttpRequest();request.open('GET',apiBase+path,false);request.setRequestHeader('Accept','application/json');request.withCredentials=true;request.send();if(request.status!==200)throw Error('Read failed');return JSON.parse(request.responseText);}catch(_){readError=true;return null;}};
       if(who==='safety'){const rows=read('tasks?queue=safety');if(rows)cache.queue=rows.map(legacy);}
       else if(who==='worker'||who==='supervisor'){const rows=read('tasks');if(rows)cache.tasks=rows.map(legacy);}
       if(who==='supervisor'){const sites=read('sites'),types=read('permit-types');if(sites)cache.sites=sites.map(s=>({id:s.id,name:s.name,areas:s.areas.map(a=>({id:a.id,name:a.name}))}));if(types)cache.types=types;}
@@ -63,8 +65,8 @@
     const hazardsOf=list=>(list||[]).map(h=>({hazard:h.hazard,controls:h.controls,initialLikelihood:Number(h.initialLikelihood),initialSeverity:Number(h.initialSeverity),residualLikelihood:Number(h.residualLikelihood),residualSeverity:Number(h.residualSeverity)}));
     const scopeBody=input=>({title:input.title,description:input.description,permitTypeId:input.permitType,siteId:input.siteId,areaId:input.areaId,plannedStartAt:toIso(input.startDate,input.startTime),plannedEndAt:toIso(input.endDate,input.endTime)});
     const EDITABLE_PERMIT=['DRAFT','RETURNED_FOR_CORRECTION','REJECTED','CANCELLED','EXPIRED'];
-    const permitFor=(task,worker)=>{const mine=(task.permits||[]).filter(p=>p.workerId===String((worker||{}).id));const p=mine.find(x=>!['REJECTED','CANCELLED','EXPIRED'].includes(x.status))||mine[0];return p?{id:p.permitId,permitNumber:p.permitNumber,status:p.status}:null;};
-    const activePermitOf=(task,worker)=>{const p=permitFor(task,worker);return p&&!['REJECTED','CANCELLED','EXPIRED'].includes(p.status)?p:null;};
+    const permitFor=(task,worker)=>{const mine=(task.permits||[]).filter(p=>p.workerId===String((worker||{}).id));const p=mine.find(x=>!['REJECTED','CANCELLED','EXPIRED'].includes(x.status))||mine[0];return p?{id:p.permitNumber||p.permitId,serverId:p.permitId,permitNumber:p.permitNumber,status:root.SafePermitStatusDisplay?root.SafePermitStatusDisplay.value(p.status):p.status,serverStatus:p.status}:null;};
+    const activePermitOf=(task,worker)=>{const p=permitFor(task,worker);return p&&!['REJECTED','CANCELLED','EXPIRED'].includes(p.serverStatus)?p:null;};
     // ---- The wizard keeps its working copy in this browser (account-scoped drafts, never a permit); only the final submit reaches the server.
     const fingerprint=basic=>JSON.stringify(Object.fromEntries(Object.keys(basic||{}).filter(key=>!['_draftMeta','workerName'].includes(key)).sort().map(key=>[key,basic[key]])));
     const storageOf=()=>root.SafePermitAccountData?.storage||root.localStorage;
@@ -129,7 +131,7 @@
     }
     root.document.addEventListener('DOMContentLoaded',paintWizardProgress);
     root.document.addEventListener('safepermit:languagechange',paintWizardProgress);
-    root.SafePermitAssignments=Object.freeze({serverMode:true,ready,refresh:()=>load().then(fire),
+    root.SafePermitAssignments=Object.freeze({serverMode:true,ready,get readError(){return readError;},refresh:()=>load().then(fire),
       locations:()=>cache.sites,read:()=>cache.tasks,list:()=>cache.tasks,get:id=>cache.tasks.concat(cache.queue).find(t=>t.id===text(id))||null,
       safetyQueue:()=>cache.queue,stageOf:t=>t.stage||'released',baselineMissing,cleanHazards,
       permitTypes:()=>cache.types.filter(t=>t.status==='ACTIVE'),typeAvailable:()=>true,
@@ -142,7 +144,7 @@
       release:id=>mutate(()=>call('POST','tasks/'+encodeURIComponent(id)+'/release')),
       // The permit workflow is not on the server yet (slice 4e): these report no permit, no drafts and no evidence.
       scopeLock:task=>(task.permits||[]).some(p=>!EDITABLE_PERMIT.includes(p.status))?'The scope cannot be changed: a permit under review or approved exists for this task. Return it for correction or reject it first.':'',
-      workerPermit:permitFor,activePermit:(task,worker)=>{const p=permitFor(task,worker);return p&&!['REJECTED','CANCELLED','EXPIRED'].includes(p.status)?p:null;},rejectedPermit:()=>null,
+      workerPermit:permitFor,activePermit:(task,worker)=>{const p=permitFor(task,worker);return p&&!['REJECTED','CANCELLED','EXPIRED'].includes(p.serverStatus)?p:null;},rejectedPermit:()=>null,
       drafts,switchDraft,preserveDraft,correctionDraft,wizardReadiness,
       isWorker:(task,user)=>!!user&&task.workers.some(w=>w.id===String(user.id)),isSupervisor:(task,user)=>!!user&&task.supervisorId===String(user.id),canReview:(permit,user)=>{const u=user||account();return !!u&&String((permit&&permit.basicInfo&&permit.basicInfo.supervisorAccountId)||'')===String(u.id);},
       areaName:basic=>text(basic&&basic.area),supervisorName:()=>'',validateBasic:()=>{},fingerprint,evidenceContext,evidenceMatches,evidenceIsCurrent});

@@ -6701,7 +6701,9 @@
     "Safety overview": "ملخص السلامة",
     "Actions to take": "الإجراءات المطلوبة",
     "Permits awaiting your decision": "تصاريح بانتظار قرارك",
-    "Select a cell, hazard or safety check to inspect its records here. Open a permit to make a decision.": "اختر مربعاً أو خطراً أو فحص سلامة لعرض سجلاته هنا. افتح التصريح لاتخاذ القرار."
+    "Select a cell, hazard or safety check to inspect its records here. Open a permit to make a decision.": "اختر مربعاً أو خطراً أو فحص سلامة لعرض سجلاته هنا. افتح التصريح لاتخاذ القرار.",
+    "Other permit statuses": "حالات تصاريح أخرى",
+    "Read-only records. This interface has no lifecycle action for these statuses.": "سجلات للقراءة فقط. لا يوجد إجراء لدورة العمل لهذه الحالات في هذه الواجهة."
   },
   "commercial": {
     "pricing": "الاشتراك"

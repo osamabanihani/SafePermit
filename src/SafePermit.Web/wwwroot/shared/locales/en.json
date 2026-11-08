@@ -6547,7 +6547,9 @@
     "Safety overview": "Safety overview",
     "Actions to take": "Actions to take",
     "Permits awaiting your decision": "Permits awaiting your decision",
-    "Select a cell, hazard or safety check to inspect its records here. Open a permit to make a decision.": "Select a cell, hazard or safety check to inspect its records here. Open a permit to make a decision."
+    "Select a cell, hazard or safety check to inspect its records here. Open a permit to make a decision.": "Select a cell, hazard or safety check to inspect its records here. Open a permit to make a decision.",
+    "Other permit statuses": "Other permit statuses",
+    "Read-only records. This interface has no lifecycle action for these statuses.": "Read-only records. This interface has no lifecycle action for these statuses."
   },
   "commercial": {
     "pricing": "Plans"

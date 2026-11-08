@@ -20,12 +20,15 @@
    }));
    const reportReview=permit.completionReport?.review;
    if(reportReview?.at)rows.push({id:['report',permit.id,reportReview.at,reportReview.decision].join(':'),at:reportReview.at,title:reportReview.decision==='acknowledge'?pick('Final report acknowledged','تم تأكيد استلام التقرير النهائي'):pick('Final report returned — please clarify','أُعيد التقرير النهائي — يرجى التوضيح'),body:[permit.id,name,reportReview.reviewer,reportReview.comment].filter(Boolean).join(' · '),href:detail,type:'permit'});
+   if(root.SafePermitStatusDisplay&&!root.SafePermitStatusDisplay.isLegacy(permit.status))rows.push({id:['status',permit.id,permit.version||1,permit.status].join(':'),at:permit.submittedAt||permit.createdAt,title:root.SafePermitStatusDisplay.label(permit.status),body:permit.id+' · '+name,href:detail,type:'permit'});
    if(['Active','Stopped','Closed','Rejected','Returned for Correction','Approved','Cancelled','Expired'].includes(permit.status)){
     const labels={Active:['Permit activated','تم تفعيل التصريح'],Stopped:['Work stopped — review required','تم إيقاف العمل — تلزم المراجعة'],Closed:['Permit closed','تم إغلاق التصريح'],Rejected:['Permit rejected','تم رفض التصريح'],'Returned for Correction':['Changes requested — review and correct','مطلوب تصحيح — راجع الملاحظات وعدّل الطلب'],Approved:['Final approval — awaiting activation','اعتماد نهائي — بانتظار التفعيل'],Cancelled:['Permit cancelled','تم إلغاء التصريح'],Expired:['Permit expired — end time passed','انتهى التصريح — مرّ وقت الانتهاء']};
     const decision=Object.values(permit).find(v=>v&&typeof v==='object'&&v.newStatus===permit.status&&v.reviewedAt);
     if(!decision)rows.push({id:['lifecycle',permit.id,permit.revision||1,permit.status,permit.updatedAt||''].join(':'),at:permit.updatedAt||permit.submittedAt,title:pick(...labels[permit.status]),body:permit.id+' · '+name+(permit.status==='Approved'?pick(' · Do not start until activation.',' · لا تبدأ قبل التفعيل.') : '')+(permit.status==='Cancelled'&&permit.cancelReason?' · '+permit.cancelReason:''),href:detail,type:'permit'});
    }
   });
+  const statuses=new Map(root.SafePermitData.readPermits().map(p=>[String(p.id),p.status]));
+  rows.forEach(row=>{const id=new URLSearchParams(row.href.split('?')[1]||'').get('id');if(statuses.has(id))row.body+=' · '+pick('Current permit status: ','حالة التصريح الحالية: ')+root.SafePermitStatusDisplay.label(statuses.get(id));});
   return [...new Map(rows.map(item=>[item.id,item])).values()].sort((a,b)=>(Date.parse(b.at)||0)-(Date.parse(a.at)||0));
  }
  function readIds(){const values=JSON.parse(storage().getItem(key)||'[]');if(!Array.isArray(values)||values.some(v=>typeof v!=='string'))throw Error('Notification read state is unavailable.');return new Set(values);}

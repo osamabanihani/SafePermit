@@ -97,3 +97,5 @@ html[data-theme="dark"] .active-actions [data-action="cancel"]:hover:not(:disabl
 .active-stat { display: flex; flex-direction: column; justify-content: space-between; }
 
 .active-summary > [hidden] { display: none !important; }
+
+.active-status[data-status-other="true"] { inline-size: auto; max-inline-size: 100%; white-space: normal; overflow-wrap: anywhere; color: var(--sp-muted); background: var(--sp-theme-surface-soft, var(--sp-surface-raised)); }

@@ -227,10 +227,11 @@
   }
   // What the supervisor should look at first: permits waiting for review, then open work, then finished tasks.
   const FINISHED=['Closed','Expired','Cancelled'];
-  const GROUPS=[['review','Needs your review','بحاجة إلى مراجعتك'],['hazards','Hazards before release','المخاطر قبل الإطلاق'],['open','In progress','قيد التنفيذ'],['finished','Finished','منتهية']];
+  const GROUPS=[['review','Needs your review','بحاجة إلى مراجعتك'],['hazards','Hazards before release','المخاطر قبل الإطلاق'],['open','In progress','قيد التنفيذ'],['finished','Finished','منتهية'],['other','Other permit statuses','حالات تصاريح أخرى']];
   function taskGroup(task){
     if(api.stageOf(task)!=='released')return 'hazards';
     const permits=task.workers.map(w=>api.workerPermit(task,w));
+    if(permits.some(p=>p&&window.SafePermitStatusDisplay&&!SafePermitStatusDisplay.isLegacy(p.status)))return 'other';
     if(permits.some(p=>p?.status==='Pending Supervisor Review'))return 'review';
     const ended=Date.parse(task.endDate+'T'+task.endTime)<=Date.now();
     return ended||permits.every(p=>p&&FINISHED.includes(p.status))?'finished':'open';
@@ -254,17 +255,32 @@
     bar.querySelectorAll('.sp-task-filter').forEach(chip=>{
       chip.textContent=pick(chip.dataset.en,chip.dataset.ar)+' · '+counts[chip.dataset.view];
       chip.setAttribute('aria-pressed',String(view===chip.dataset.view));
+      chip.hidden=chip.dataset.view==='other'&&!counts.other&&view!=='other';
     });
     return bar;
   }
   function render(){
+    if(api.readError){
+      list.replaceChildren();feedback.dataset.state='error';
+      message(pick('Work assignments could not be loaded. Retry the server request.','تعذر تحميل تكليفات العمل. أعد محاولة الطلب من الخادم.'),true);
+      const retry=node('button',pick('Retry','إعادة المحاولة'));retry.type='button';retry.className='btn btn-secondary';
+      retry.addEventListener('click',async()=>{retry.disabled=true;try{await api.refresh();}catch(_){/* render the recoverable error */}render();});
+      feedback.append(retry);return;
+    }
+    if (window.SafePermitData?.permitsAvailable === false) {
+      list.replaceChildren();
+      feedback.dataset.state = 'error';
+      message(pick('Permit statuses are unavailable. Retry the server request before preparing a permit.', 'حالات التصاريح غير متاحة. أعد محاولة الطلب من الخادم قبل تجهيز تصريح.'), true);
+      return;
+    }
+    if (feedback.dataset.state === 'error') message('');
     if(!accessState())return;
     list.replaceChildren();const tasks=api.list();
     feedback.dataset.state=tasks.length?'ready':'empty';
     if(!tasks.length){list.append(node('h3',pick(worker?'No tasks assigned to your account yet':'No assignments created yet',worker?'لم تُسند مهام إلى حسابك بعد':'لم تُنشأ تكليفات بعد')),node('p',pick(worker?'Signed in as '+user.name+'. Ask your supervisor to select this account when assigning work. No permit request is needed until a task is assigned.':'Create a task above and select its workers. Each worker will see their own request under My tasks.',worker?'أنت داخل بحساب '+user.name+'. اطلب من المشرف اختيار هذا الحساب عند إسناد المهمة. لا تحتاج طلب تصريح قبل أن تُكلّف بمهمة.':'أنشئ المهمة أعلاه وحدد عمالها. يظهر لكل عامل طلبه الخاص ضمن مهامي.')));return;}
     if(worker){tasks.forEach(task=>list.append(workerTask(task)));return;}
     const grouped=tasks.map(task=>({task,group:taskGroup(task)}));
-    const counts={all:grouped.length,review:0,hazards:0,open:0,finished:0};grouped.forEach(g=>{counts[g.group]++;});
+    const counts={all:grouped.length,review:0,hazards:0,open:0,finished:0,other:0};grouped.forEach(g=>{counts[g.group]++;});
     toolbar(counts);
     const haystack=task=>[task.title,task.description,task.site,task.area,...task.workers.map(w=>w.name)].join(' ').toLowerCase();
     const shown=grouped.filter(g=>(view==='all'||g.group===view)&&(!query||haystack(g.task).includes(query)));
@@ -343,4 +359,5 @@
     }
   }catch(error){message(error.message,true);document.getElementById('taskEditor').hidden=true;}})();
   window.addEventListener('storage',()=>{try{render();}catch(error){message(error.message,true);}});
+  window.addEventListener('safepermit:permits-updated',()=>{try{render();}catch(error){message(error.message,true);}});
 })();

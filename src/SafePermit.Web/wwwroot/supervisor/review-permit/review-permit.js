@@ -166,7 +166,7 @@
     document.getElementById("workerMeta").textContent = "Worker: " + worker;
     document.getElementById("locationMeta").textContent = site + " · " + area;
     document.getElementById("scheduleMeta").textContent = formatDateTime(basic.startDate, basic.startTime) + " → " + formatDateTime(basic.endDate, basic.endTime);
-    document.getElementById("heroStatus").textContent = permit.status || "Pending Supervisor Review";
+    document.getElementById("heroStatus").textContent = permit.status || "Unknown permit status";
 
     document.getElementById("infoPermitType").textContent = permitType;
     document.getElementById("infoWorker").textContent = worker;
@@ -333,7 +333,7 @@
       decision: decision,
       comment: comment.value.trim(),
       previousStatus:
-        currentPermit.status || "Pending Supervisor Review",
+        currentPermit.status || "Unknown permit status",
       newStatus: statusMap[decision],
       reviewedAt: new Date().toISOString()
     };

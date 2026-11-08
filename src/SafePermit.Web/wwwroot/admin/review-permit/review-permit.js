@@ -347,7 +347,7 @@
       formatDateTime(basic.startDate, basic.startTime) + " → " +
       formatDateTime(basic.endDate, basic.endTime);
 
-    document.getElementById("permitStatus").textContent = permit.status || "Pending Admin Approval";
+    document.getElementById("permitStatus").textContent = permit.status || "Unknown permit status";
 
     const heroRisk = document.getElementById("heroResidualRisk");
     heroRisk.textContent = residualRisk.label;
@@ -527,7 +527,7 @@
       role: "Admin",
       decision: decision,
       comment: comment.value.trim(),
-      previousStatus: currentPermit.status || "Pending Admin Approval",
+      previousStatus: currentPermit.status || "Unknown permit status",
       newStatus: newStatus,
       reviewedAt: new Date().toISOString()
     };
@@ -690,7 +690,9 @@
     reviewMessage.className = "admin-review-message";
     // A permit that has not reached this stage has no Admin decision yet; say so instead of implying one.
     const beforeAdminStage = ["Draft", "Pending Supervisor Review", "Pending Safety Review"].includes(currentPermit.status);
-    reviewMessage.textContent = beforeAdminStage
+    reviewMessage.textContent = !window.SafePermitStatusDisplay.isLegacy(currentPermit.status)
+      ? "Read-only records. This interface has no lifecycle action for these statuses."
+      : beforeAdminStage
       ? "This permit has not reached Admin Approval yet. Open it again after the Supervisor and Safety reviews are complete."
       : "Final Admin decision already recorded: " + currentPermit.status + ".";
   }

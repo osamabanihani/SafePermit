@@ -423,7 +423,7 @@
       formatDateTime(basic.endDate, basic.endTime);
 
     document.getElementById("permitStatus").textContent =
-      permit.status || "Pending Safety Review";
+      permit.status || "Unknown permit status";
 
     const heroRisk = document.getElementById("heroResidualRisk");
     heroRisk.textContent = residualRisk.label;
@@ -483,7 +483,7 @@
     renderHazards(permit);
     renderChecklist(permit);
 
-    const canReview = (permit.status || "Pending Safety Review") === "Pending Safety Review";
+    const canReview = (permit.status || "Unknown permit status") === "Pending Safety Review";
 
     decisionInputs.forEach(function (input) {
       input.disabled = !canReview;
@@ -650,7 +650,7 @@
       decision: decision,
       comment: comment.value.trim(),
       previousStatus:
-        currentPermit.status || "Pending Safety Review",
+        currentPermit.status || "Unknown permit status",
       newStatus: newStatus,
       reviewedAt: new Date().toISOString(),
       worker: basic.workerName || currentPermit.workerName || "—",

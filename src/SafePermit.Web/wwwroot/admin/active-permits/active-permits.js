@@ -17,7 +17,7 @@
     return {id:String(p.id),worker:b.workerName||p.workerName||b.requestedBy||p.worker||'Worker',
       type:b.workTitle||p.workTitle||b.workType||b.permitType||p.permitType||p.type||'General Work',
       site:[b.site,b.area].filter(Boolean).join(' · ')||p.site||p.area||p.location||'Site',
-      status:p.status||'Approved',end:(b.endDate||b.endTime ? (b.endDate&&b.endTime ? b.endDate+'T'+b.endTime : '') : (p.end||p.endDateTime||'')),
+      status:p.status || "Unknown permit status",end:(b.endDate||b.endTime ? (b.endDate&&b.endTime ? b.endDate+'T'+b.endTime : '') : (p.end||p.endDateTime||'')),
       start:(b.startDate&&b.startTime ? b.startDate+'T'+b.startTime : ''),
       closureRequest:p.closureRequest&&typeof p.closureRequest==='object'?p.closureRequest:null,
       report:p.completionReport&&typeof p.completionReport==='object'?p.completionReport:null,needsReport:!!b.assignmentId,
@@ -54,7 +54,7 @@
       // Never override a canonical stopped permit with an older lifecycle cache.
       if(!canonicalIds.has(p.id) && p.status!=='Stopped' && override && override.status && p.status!=='Rejected') return {...p,status:override.status};
       return p;
-    }).filter(p=>visibleStatuses.has(p.status));
+    }).filter(p=>visibleStatuses.has(p.status)||!window.SafePermitStatusDisplay.isLegacy(p.status));
   }
   // Fail closed on absent, malformed, or date-only expiration values for activation.
   function expirationCheck(value, now = Date.now()) {
@@ -169,7 +169,7 @@
       const note=p.status==='Stopped' ? '<p class="active-stop-note">On hold — previous status: '+escapeText(p.previousStatusBeforeStop||'Unknown')+'. Resumption requires authorized review.</p>' : p.status==='Expired' ? '<p class="active-stop-note">'+activationMessage('Ended automatically when its scheduled end time passed'+(p.expiredAt?' ('+new Date(p.expiredAt).toLocaleString()+')':'')+'. It cannot be activated or used for work.','انتهى تلقائيًا عند مرور وقت الانتهاء المحدد'+(p.expiredAt?' ('+new Date(p.expiredAt).toLocaleString()+')':'')+'. لا يمكن تفعيله أو استعماله للعمل.')+'</p>' : '';
       return '<article class="active-card"><div><h3>'+escapeText(p.id)+'</h3><p>'+escapeText(p.type)+' · '+escapeText(p.worker)+'</p>'+note+'</div>'+
       '<div class="active-meta"><span>Site / Area</span><strong>'+escapeText(p.site)+'</strong></div>'+
-      '<div class="active-meta"><span>Status</span><strong><span class="active-status" data-status="'+escapeText(p.status)+'">'+escapeText(p.status)+'</span></strong></div>'+
+      '<div class="active-meta"><span>Status</span><strong><span class="active-status" data-status-other="'+String(!window.SafePermitStatusDisplay.isLegacy(p.status))+'" data-status="'+escapeText(p.status)+'">'+escapeText(p.status)+'</span></strong></div>'+
       '<div class="active-meta"><span>End / validity</span><strong>'+escapeText(p.end&&Number.isFinite(new Date(p.end).getTime())?new Date(p.end).toLocaleString():'—')+'</strong>'+(expiredActive?'<small>Expired or unverified validity — do not rely on this Active status for work.</small>':'')+'</div>'+ 
       '<div class="active-actions"><a class="sp-btn sp-btn--secondary" href="../review-permit/?id='+encodeURIComponent(p.id)+'">View</a>'+
       (p.status==='Approved'?'<button class="sp-btn sp-btn--primary" data-action="activate" data-id="'+escapeText(p.id)+'"'+(activateBlock?' disabled title="'+escapeText(activateBlock.reason)+'"':'')+'>Activate</button>':'')+

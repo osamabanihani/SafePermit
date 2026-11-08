@@ -109,7 +109,7 @@
     const data = opts.data || root.SafePermitData;
     const now = Number.isFinite(opts.now) ? opts.now : Date.now();
     const list = (Array.isArray(permits) ? permits : []).filter(p => p && text(p.id));
-    const out = { role, total: list.length, action: [], blocked: [], waiting: [], recent: [], tiles: [] };
+    const out = { role, total: list.length, action: [], blocked: [], waiting: [], recent: [], tiles: [], other: [] };
     const counts = { ready: 0, blockedAtStage: 0, activeClear: 0, active: 0, resumeRequests: 0, activatable: 0, returnedReady: 0, blockedAll: 0 };
 
     list.forEach(function (permit) {
@@ -118,6 +118,10 @@
       const model = S.evaluate(permit, { review, reviewError: review == null, now, data });
       const problems = S.problems(model);
       const status = statusOf(permit);
+      if (root.SafePermitStatusDisplay && !root.SafePermitStatusDisplay.isLegacy(status)) {
+        out.other.push(itemFor(permit, model, [], { ready: false }));
+        return;
+      }
       // Approval and activation also require the permit's own evidence (data-adapter rules).
       if (data && (STAGE.supervisor === status || STAGE.safety === status || STAGE.admin === status || status === "Approved" || status === "Active")) {
         if (!data.hasCompleteChecklist(permit)) problems.push({ code: "checklist", text: "Safety checklist incomplete" });
@@ -360,6 +364,12 @@
       }
       grid.append(section);
     });
+    if (model.other?.length) {
+      const other = panel('other', 'Other permit statuses', 'Read-only records. This interface has no lifecycle action for these statuses.', model.other.length);
+      const ul = el('ul', 'sp-rdash__list');
+      model.other.forEach(item => ul.append(permitRow(item, role, 'other')));
+      other.append(ul); grid.append(other);
+    }
     container.append(grid);
 
     const source = el("p", "sp-rdash__source");

@@ -122,6 +122,19 @@
   }
 
   function createDynamicNotificationForPermit(permit) {
+    if (permit?.id && !window.SafePermitStatusDisplay.isLegacy(permit.status)) {
+      const item = document.createElement('article'); item.className = 'safety-notification-item is-unread';
+      item.dataset.id = 'status:' + permit.id + ':' + permit.version; item.dataset.dynamic = 'true'; item.dataset.type = 'system'; item.dataset.read = 'false';
+      item.dataset.search = [permit.id, permit.status, permit.basicInfo?.workTitle].join(' ').toLowerCase();
+      const content = document.createElement('div'); content.className = 'safety-notification-item__content';
+      const title = document.createElement('h2'); title.textContent = window.SafePermitStatusDisplay.value(permit.status);
+      const text = document.createElement('p'); text.textContent = permit.id + ' · ' + (permit.basicInfo?.workTitle || '');
+      const footer = document.createElement('div'); footer.className = 'safety-notification-item__footer';
+      const open = document.createElement('a'); open.href = '../permit-details/?id=' + encodeURIComponent(permit.id); open.textContent = 'Open permit';
+      const read = document.createElement('button'); read.type = 'button'; read.dataset.markRead = ''; read.textContent = 'Mark as read';
+      footer.append(open, read); content.append(title, text, footer); item.append(content); notificationsList.prepend(item);
+      return;
+    }
     if (!permit || !permit.id || (permit.status !== "Pending Safety Review" && permit.status !== "Stopped")) {
       return;
     }

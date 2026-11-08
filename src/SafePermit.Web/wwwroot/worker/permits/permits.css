@@ -786,3 +786,5 @@
 .sp-worker-status-links a[aria-current=page]{background:var(--color-accent);color:var(--color-on-accent);border-color:var(--color-accent)}
 .sp-worker-status-links a:focus-visible{outline:2px solid var(--color-focus);outline-offset:3px}
 .sp-refined .permits-panel .permit-open{width:auto;min-width:36px;white-space:normal;padding:8px 10px;height:auto;font-size:.8125rem}
+
+.status-badge--other { white-space: normal; overflow-wrap: anywhere; max-inline-size: 100%; color: var(--sp-muted); background: var(--sp-theme-surface-soft, var(--sp-surface-raised)); }

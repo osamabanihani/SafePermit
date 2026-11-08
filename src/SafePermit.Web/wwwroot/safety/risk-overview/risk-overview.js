@@ -160,7 +160,7 @@
       '<aside class="risk-card__side">' +
         '<div><span>Permit Status</span><strong class="risk-status' +
           (permit.status === "Active" ? ' risk-status--active' : '') + '">' +
-          escapeHTML(permit.status || "Pending Safety Review") +
+          escapeHTML(permit.status || "Unknown permit status") +
         '</strong></div>' +
         '<div><span>Work Start</span><strong>' +
           escapeHTML((basic.startDate || "Scheduled") + (basic.startTime ? " · " + basic.startTime : "")) +

@@ -479,8 +479,22 @@
     const pad = n => String(n).padStart(2, '0');
     const utc = iso => iso ? (/[zZ]|[+-]\d\d:?\d\d$/.test(iso) ? iso : iso + 'Z') : null;
     const parts = iso => { const d = new Date(utc(iso)); return {date:d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()), time:pad(d.getHours())+':'+pad(d.getMinutes())}; };
-    let permits = [];
+    let permits = [], readError = null;
     const byAnyId = new Map();
+
+    function showReadError() {
+      const doc = root.document, host = doc.querySelector('main');
+      if (!host) return;
+      let banner = doc.getElementById('permitReadError');
+      if (!readError) { banner?.remove(); return; }
+      if (!banner) { banner = doc.createElement('section'); banner.id = 'permitReadError'; banner.className = 'sp-notice'; banner.setAttribute('role', 'alert'); banner.setAttribute('data-i18n-ignore', ''); host.prepend(banner); }
+      const ar = doc.documentElement.lang === 'ar', message = doc.createElement('p'), retry = doc.createElement('button');
+      message.textContent = ar ? 'تعذّر تحميل حالات التصاريح من الخادم. أعد المحاولة قبل اتخاذ أي إجراء.' : 'Permit statuses could not be loaded from the server. Retry before taking action.';
+      retry.type = 'button'; retry.className = 'sp-btn sp-btn--secondary'; retry.textContent = ar ? 'إعادة المحاولة' : 'Retry';
+      retry.addEventListener('click', () => refresh(true)); banner.replaceChildren(message, retry);
+    }
+    root.document.addEventListener('DOMContentLoaded', showReadError);
+    root.document.addEventListener('safepermit:languagechange', showReadError);
 
     function toLegacy(view) {
       const start = parts(view.plannedStartAt), end = parts(view.plannedEndAt), id = view.permitNumber, account = root.SafePermitAccounts && root.SafePermitAccounts.sessionAccount && root.SafePermitAccounts.sessionAccount();
@@ -491,7 +505,7 @@
         residualLikelihood:h.residualLikelihood, residualSeverity:h.residualSeverity, residualScore:h.residualScore, source:String(h.source).toLowerCase()}))};
       const answered = view.checklist.filter(c => c.answer);
       const safetyChecklist = {permitId:id, confirmed:view.checklistConfirmed === true, answers:answered.map(c => ({item:c.item, label:c.prompt, required:c.required, answer:String(c.answer).toLowerCase(), comment:c.comment || ''}))};
-      const record = {id, serverId:view.id, version:view.version, status:STATUS[view.status] || view.status, workTitle:view.title, workerName:view.requestedByName, workerId:view.requestedById, location:view.siteName + ' - ' + view.areaName,
+      const record = {id, serverId:view.id, version:view.version, status:root.SafePermitStatusDisplay ? root.SafePermitStatusDisplay.value(view.status) : (Object.prototype.hasOwnProperty.call(STATUS, view.status) ? STATUS[view.status] : "Unknown permit status"), serverStatus:view.status, workTitle:view.title, workerName:view.requestedByName, workerId:view.requestedById, location:view.siteName + ' - ' + view.areaName,
         permitType:view.permitTypeName, permitTypeId:view.permitTypeId, permitTypeName:view.permitTypeName, basicInfo, riskAssessment, safetyChecklist, revision:view.revision + 1, submittedAt:utc(view.submittedAt), createdAt:utc(view.createdAt),
         resubmittedAt:view.revision > 0 ? utc(view.submittedAt) : null, activatedAt:utc(view.activatedAt), closedAt:utc(view.closedAt), closureNote:view.closureNotes || undefined, closedWithoutReport:view.closedWithoutReport || undefined,
         cancelReason:view.cancellationReason || undefined, expiredAt:utc(view.expiredAt), approvedAt:utc(view.approvedAt), auditTrail:[], workflowHistory:[], supervisorDecision:null, safetyDecision:null, adminDecision:null,
@@ -545,8 +559,10 @@
         request.setRequestHeader('Accept', 'application/json');
         request.withCredentials = true;
         request.send();
-        adopt(request.status === 200 ? JSON.parse(request.responseText) : []);
-      } catch (_) { adopt([]); }
+        if (request.status !== 200) throw Error('Permit read failed');
+        adopt(JSON.parse(request.responseText)); readError = null;
+      } catch (error) { adopt([]); readError = error; }
+      showReadError();
     }
     async function call(method, path, body) {
       const csrf = method === 'GET' ? null : (await (await root.fetch(apiBase + 'auth/csrf', {credentials:'same-origin'})).json()).token;
@@ -557,7 +573,8 @@
     }
     root.SafePermitServerApi = Object.freeze({call});
     async function refresh(announce) {
-      try { adopt(await call('GET', 'permits')); } catch (_) { /* keep the last copy; the next call retries */ }
+      try { adopt(await call('GET', 'permits')); readError = null; } catch (error) { adopt([]); readError = error; }
+      showReadError();
       if (announce) root.dispatchEvent && root.dispatchEvent(new CustomEvent('safepermit:permits-updated'));
     }
     const get = id => { const p = byAnyId.get(String(id)); return p ? clone(p) : null; };
@@ -627,10 +644,10 @@
       proto.removeItem = function (key) { if (this === root.localStorage && (list.includes(key) || key === latest)) return; return nativeRemove.call(this, key); };
     })();
     const readAll = () => clone(permits);
-    return {repository, readPermits:readAll, readKnownPermits:readAll, getPermit:get, savePermit:repository.savePermit, applyDecision:repository.applyDecision, expireOverdue:async () => 0};
+    return {repository, readPermits:readAll, readKnownPermits:readAll, getPermit:get, savePermit:repository.savePermit, applyDecision:repository.applyDecision, expireOverdue:async () => 0, permitsAvailable:() => !readError};
   }
   const serverBound = /(?:^|;\s*)safepermit_mode=server/.test((root.document && root.document.cookie) || '') ? serverBindings() : null;
-  root.SafePermitData = Object.freeze({ expireOverdue:serverBound ? serverBound.expireOverdue : expireOverdue, mode:serverBound ? "server" : "demo", validateWorkerCount, validateBasicInfo, validateSubmission,
+  root.SafePermitData = Object.freeze({ get permitsAvailable() { return !serverBound || serverBound.permitsAvailable(); }, expireOverdue:serverBound ? serverBound.expireOverdue : expireOverdue, mode:serverBound ? "server" : "demo", validateWorkerCount, validateBasicInfo, validateSubmission,
     readPermits:serverBound ? serverBound.readPermits : readPermits, readKnownPermits:serverBound ? serverBound.readKnownPermits : readKnownPermits, getPermit:serverBound ? serverBound.getPermit : getPermit,
     savePermit:serverBound ? serverBound.savePermit : savePermit, applyDecision:serverBound ? serverBound.applyDecision : repository.applyDecision, validateTransition, hasApprovalEvidence, hasCoherentApprovalTrail,
     hasCompleteChecklist, hasAcceptableRisk, endHasPassed, repository:serverBound ? serverBound.repository : repository });

@@ -7,6 +7,7 @@
     const ar = document.documentElement.lang === 'ar', pick = (en, arText) => ar ? arText : en;
     // A notification says what the permit needs from the supervisor, not just its stored status word.
     function describe(permit) {
+      if (!window.SafePermitStatusDisplay.isLegacy(permit.status)) return { title: window.SafePermitStatusDisplay.value(permit.status), icon: "i" };
       const basic = permit.basicInfo || {}, end = Date.parse((basic.endDate || '') + 'T' + (basic.endTime || ''));
       if (permit.completionReport && String(permit.completionReport.status).toLowerCase() === 'submitted') return { title: pick('Final work report awaiting your review', 'تقرير العمل النهائي بانتظار مراجعتك'), icon: 'R' };
       if (permit.status === 'Pending Supervisor Review') return { title: pick('Permit awaiting your review', 'تصريح بانتظار مراجعتك'), icon: 'R' };
@@ -20,7 +21,7 @@
     const ownerName = permit => {
       try { return window.SafePermitAccounts.listUsers().find(u => String(u.id) === String(permit.ownerAccountId))?.name || ''; } catch (_) { return ''; }
     };
-    window.SafePermitData.readKnownPermits().filter(p => ['Pending Supervisor Review','Active','Stopped','Cancelled','Expired'].includes(p.status) && (p.status !== 'Active' || !!describe(p))).sort((a, b) => stamp(b) - stamp(a)).forEach(permit => {
+    window.SafePermitData.readKnownPermits().filter(p => (['Pending Supervisor Review','Active','Stopped','Cancelled','Expired'].includes(p.status) || !window.SafePermitStatusDisplay.isLegacy(p.status)) && (p.status !== 'Active' || !!describe(p))).sort((a, b) => stamp(b) - stamp(a)).forEach(permit => {
       const info = describe(permit);
       const item = document.createElement('article');item.className = 'notification-item is-unread';
       item.dataset.read = 'false';item.dataset.type = permit.status === 'Pending Supervisor Review' ? 'review' : 'active';

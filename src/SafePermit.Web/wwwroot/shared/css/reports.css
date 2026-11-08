@@ -37,3 +37,6 @@
   .sp-report__main { padding: 14px; }
 }
 @media (prefers-reduced-motion: no-preference) { .sp-report__nav button { transition: background .15s, border-color .15s; } }
+
+/* Keep bilingual lifecycle labels readable inside the horizontally scrollable report. */
+.sp-report__table .sp-report__permit-status { min-inline-size: 12rem; }

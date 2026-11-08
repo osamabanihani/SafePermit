@@ -81,10 +81,13 @@ public sealed class FeatureSurfaceTests(AppFixture app)
         // A new status must be known to the client maps too, or pages and reports would show it wrongly.
         var adapter = File.ReadAllText(Path.Combine(Wwwroot, "shared/js/data-adapter.js"));
         var reports = File.ReadAllText(Path.Combine(Wwwroot, "shared/js/reports.js"));
+        var display = File.ReadAllText(Path.Combine(Wwwroot, "shared/js/permit-status-display.js"));
+        Assert.Contains("SafePermitStatusDisplay.value(view.status)", adapter);
+        Assert.Contains("permits: root.SafePermitStatusDisplay.codes", reports);
         foreach (var status in statuses)
         {
             Assert.True(adapter.Contains(status + ":"), $"status {status} is missing from the display map in shared/js/data-adapter.js");
-            Assert.True(reports.Contains("'" + status + "'"), $"status {status} is missing from the status list in shared/js/reports.js");
+            Assert.True(display.Contains("'" + status + "'"), $"status {status} is missing from the shared client/report display catalog");
         }
     }
 
