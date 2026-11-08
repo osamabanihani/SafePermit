@@ -16,7 +16,8 @@ if(/^PTW-[A-Z0-9-]{1,24}$/.test(requestedContext)){
 }
 function el(tag,classes,text){const x=document.createElement(tag);if(classes)x.className=classes;if(text!==undefined)x.textContent=text;return x;}
 if(window.SafePermitAccountData && !window.SafePermitAccountData.samplesAllowed()) {
- const note=el("p","record-controls",api.serverMode?"Permit safety gates, Digital LOTO and Stop-Work records are stored on the server and shared by every signed-in user. The other collections on this page are still stored in this browser only.":"Shared safety records stored in this browser. Existing records are not personal activity of this new account; creating an account does not reset safety records.");
+ const note=el("p","record-controls",api.serverMode?"":"Shared safety records stored in this browser. Existing records are not personal activity of this new account; creating an account does not reset safety records.");
+ if(api.serverMode){const updateNotice=()=>{note.textContent=document.documentElement.lang==="ar"?"تُحفظ مجموعات السلامة العشر في الخادم. يحدد الخادم الوصول حسب دورك وموقعك والتصريح؛ وجود السجل لا يعني السماح ببدء العمل.":"All ten safety collections are stored on the server. Access is checked by role, site and permit; a recorded item does not authorize work.";};updateNotice();document.addEventListener("safepermit:languagechange",updateNotice);}
  note.id="suite-record-scope";
  $("suite-list").before(note);
 }

@@ -113,7 +113,8 @@ public class AppFixture : WebApplicationFactory<Program>, IAsyncLifetime
         using var scope = Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<SafePermitDbContext>();
         var suffix = Guid.NewGuid().ToString("N")[..6];
-        var org = await db.Organizations.FirstOrDefaultAsync() ?? new Organization { LegalName = "Test Org", DisplayName = "Test Org", Slug = "test-" + suffix };
+        // Match OrganizationProvider's installation company. Foreign-membership fixtures must not randomly become the task's company.
+        var org = await db.Organizations.OrderBy(o => o.CreatedAt).FirstOrDefaultAsync() ?? new Organization { LegalName = "Test Org", DisplayName = "Test Org", Slug = "test-" + suffix };
         if (db.Entry(org).State == EntityState.Detached) db.Organizations.Add(org);
         var site = new Site { OrganizationId = org.Id, Code = "S" + suffix, Name = "Site " + suffix, Status = active ? "ACTIVE" : "INACTIVE" };
         db.Sites.Add(site);
