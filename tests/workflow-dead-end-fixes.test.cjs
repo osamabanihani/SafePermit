@@ -6,7 +6,7 @@ const basic=(dates,extra)=>({permitType:'hot-work',workTitle:'Pipe repair',descr
 function engine(files,extra){
   const mem=new Map();
   const root={localStorage:{getItem:k=>mem.get(k)??null,setItem:(k,v)=>mem.set(k,String(v)),removeItem:k=>mem.delete(k)},dispatchEvent(){},
-    CustomEvent:class{constructor(type,options){this.type=type;this.detail=options?.detail}},console,...extra};
+    URL,URLSearchParams,CustomEvent:class{constructor(type,options){this.type=type;this.detail=options?.detail}},console,...extra};
   root.window=root;root.globalThis=root;vm.createContext(root);
   files.forEach(file=>vm.runInContext(shared(file),root));
   return {root,mem};
@@ -125,6 +125,7 @@ async function adminCancelAndClose(){
       savePermit:async p=>{saves.push(p);const i=records.findIndex(r=>r.id===p.id);records[i]=p;return p}}},
     SafePermitSafety:{list:async()=>stops},SafePermitAccounts:{sessionAccount:()=>({id:'a1',name:'Ada Admin'})},addEventListener(){}};
   const ctx={window,document:{documentElement:{lang:'en'},getElementById:node},localStorage:{getItem:()=>null,setItem(){}},console};
+  vm.runInNewContext(shared("permit-status-display.js"),ctx);
   vm.runInNewContext(code,ctx);
   await new Promise(resolve=>setImmediate(resolve));
   const html=()=>node('activePermitList').innerHTML;
@@ -206,7 +207,7 @@ async function submissionExpiry(){
 // A cancelled permit must read as cancelled to the worker, never as "under review".
 async function workerSeesCancelled(){
   const worker={id:'w1',createdAt:'t1',role:'Worker',name:'Wael Worker'};
-  const {root}=engine(['data-adapter.js','worker-updates.js'],{
+  const {root}=engine(['data-adapter.js','permit-status-display.js','worker-updates.js'],{
     addEventListener(){},document:{addEventListener(){},documentElement:{lang:'en'},querySelector:()=>null},
     SafePermitAccounts:{sessionAccount:()=>worker},SafePermitAssignments:{list:()=>[],workerPermit:()=>null}});
   await root.SafePermitData.repository.savePermit({id:'PTW-9300',status:'Cancelled',cancelReason:'Work package withdrawn',
@@ -214,7 +215,7 @@ async function workerSeesCancelled(){
   const rows=root.SafePermitWorkerUpdates.list().filter(row=>/PTW-9300/.test(row.body));
   assert.equal(rows.length,1);assert.equal(rows[0].title,'Permit cancelled');assert.match(rows[0].body,/Work package withdrawn/);
   const source=fs.readFileSync(path.join(__dirname,'../src/SafePermit.Web/wwwroot/worker/permits/permits.js'),'utf8');
-  const statusGroup=vm.runInNewContext('('+/function statusGroup\(status\)\{[^\n]*\}/.exec(source)[0].replace('function statusGroup','function')+')');
+  const statusGroup=vm.runInNewContext('('+/function statusGroup\(status\)\{[^\n]*\}/.exec(source)[0].replace('function statusGroup','function')+')',{window:root});
   assert.equal(statusGroup('Cancelled'),'cancelled');
   assert.equal(statusGroup('Rejected'),'rejected');assert.equal(statusGroup('Pending Safety Review'),'pending');
 }

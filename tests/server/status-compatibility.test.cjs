@@ -6,7 +6,7 @@ const crypto = require('node:crypto');
 const { serverUi } = require('./ui-harness.cjs');
 
 test('S3 status display remains safe across workspaces, reports, notifications and signed QR', { timeout: 900000 }, async t => {
-  const ui = await serverUi({ port: 5331 });
+  const ui = await serverUi({ port: 5333 });
   const { b, people, host, world } = ui;
   const out = path.join(host.repo, 'docs/qa/s3-status-compatibility');
   const errors = [];

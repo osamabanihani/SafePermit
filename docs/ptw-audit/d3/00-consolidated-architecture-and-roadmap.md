@@ -160,7 +160,7 @@ The full traceability matrix is `02-feature-inventory-and-traceability.md`. The 
 | S1 | `PermitLifecycle` model as data (legacy transitions, terminal and live sets) with consistency tests and real-API journey characterisation (return, stop, resume, reject, cancel, close) | **done** (`PermitLifecycle.cs`, `PermitLifecycleTests`, `PermitsTests.Lifecycle`); used by the runtime guard introduced in S2 | none for known legacy transitions |
 | S2 | one server function through which every permit status write passes, asserting the transition is in the model (fails closed on an unknown one) | **implemented in `ed9626f`, transaction and retry hardening added on 2026-11-08**. `TransitionAsync` requires an enclosing transaction and matches both source status and version; activation, closure, cancellation and expiry commit with audit and outbox. Recovery and verification are recorded in [06-s2-recovery-and-verification.md](06-s2-recovery-and-verification.md). | successful legacy journeys retain their existing states and gates; partial writes on failure are rolled back |
 | S3 | client status maps and report lists tolerate unknown statuses and carry labels for the staged statuses | implemented 2026-11-08; shared bilingual display catalog, neutral read-only fallbacks, assignments/report/QR compatibility. Verification: [07-s3-status-compatibility-and-verification.md](07-s3-status-compatibility-and-verification.md). Proposed statuses are display-only. | none under LEGACY |
-| S4 | policy-record infrastructure (`policy_documents`, approval workflow, hash and approvals), inert | after S2 | none |
+| S4 | Implemented inert `ptw_policy_*` records, independent authenticated signatures and immutable evidence; architecture `10`, verification `11` | after S2; post-S3 remediation `2aafaf3` | none |
 | S5 | reference data: new permission keys (granted to nobody), `lifecycle_model` setting (LEGACY), read-only admin display | after S4 | none |
 | S6 | shadow evaluation of the proposed issuer rules (needs the appointment register) | after D3-1 is at least drafted; observation only | none |
 
@@ -183,7 +183,7 @@ Set the company back to LEGACY (new permits only). Permits keep the model they w
 
 ## 7. Which safe phase begins first
 
-**D3-P1, the foundation.** S1, S2 and S3 are implemented. S2 hardening was finalized locally in `3a57bf1`; S3 verification is recorded in `07`. **STOP after S3: S4 and later work require a separate explicit user instruction.** S4 policy-record infrastructure and S5 reference data remain unimplemented. Display compatibility does not approve a safety policy or activate the staged lifecycle. D3-P3 (the staged lifecycle and the issuer model) starts only when the blocking decisions in section 3 are approved and recorded.
+**D3-P1, the foundation.** S1–S4 are implemented. S2 hardening was finalized locally in `3a57bf1`; S3 verification is recorded in `07`, post-S3 remediation in `09` (`2aafaf3`), and the explicitly requested inert S4 foundation in `10`/`11`. **STOP after S4: review and separate approval are required before S5.** S5 reference data/read-only readiness display remains unimplemented. S4 tables have been exercised only on disposable databases, not SafePermit_Dev; no policy can affect operations. Display compatibility does not approve a safety policy or activate the staged lifecycle. D3-P3 (the staged lifecycle and the issuer model) starts only when the blocking decisions in section 3 are approved and recorded.
 
 ## 8. Honest limits
 
