@@ -89,6 +89,7 @@
       { id: "notifications", group: "system", en: "Notifications", ar: "الإشعارات", route: "admin/notifications/", icon: "notifications" },
       { id: "subscription", group: "system", en: "Subscription & invoices", ar: "الاشتراك والفواتير", route: "admin/subscription/", icon: "reports" },
       { id: "settings", group: "system", en: "Settings", ar: "الإعدادات", route: "admin/settings/", icon: "settings" },
+      { id: "ptw-readiness", group: "system", en: "PTW readiness", ar: "جاهزية دورة التصاريح", route: "admin/ptw-readiness/", icon: "settings" },
       { id: "ai", group: "system", en: "AI assistant", ar: "المساعد الذكي", route: "admin/dashboard/#ai-assistant-entry", icon: "ai", ai: true },
       { id: "profile", group: "system", en: "Profile", ar: "الملف الشخصي", route: "admin/profile/", icon: "profile" }
     ] }

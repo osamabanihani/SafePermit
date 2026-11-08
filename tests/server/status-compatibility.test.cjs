@@ -140,6 +140,8 @@ test('S3 status display remains safe across workspaces, reports, notifications a
       await b.until(() => document.getElementById('reportBody').textContent.includes('حالة تصريح غير معروفة'), 'Arabic report label');
       await noOverflow(); await shot('report-unknown-ar-desktop');
       await b.goto('/admin/reports/?report=permits&status=FUTURE_REVIEW');
+      // Navigation completion is not completion of the report's asynchronous API render.
+      await b.until(() => !!document.querySelector('#reportBody tbody tr'), 'report reload completed');
       assert.equal(await b.eval(() => document.getElementById('rf-status').value), 'FUTURE_REVIEW');
       reportError = true;
       await b.eval(() => document.querySelector('.sp-report__filters').requestSubmit());
@@ -153,6 +155,8 @@ test('S3 status display remains safe across workspaces, reports, notifications a
     });
 
     await t.test('a signed QR displays the authoritative code and cannot authorize an unknown or proposed status', async () => {
+      // This test must not inherit Arabic if a preceding subtest fails before its cleanup.
+      await ui.language('en');
       const mac = crypto.createHmac('sha256', 'harness-qr-signing-key-0123456789abcdef').update('permit-qr:v1:' + permit.id).digest().subarray(0, 16).toString('base64url');
       for (const value of ['FUTURE_REVIEW', 'READY_TO_START', 'COMPLETED']) {
         status = value;

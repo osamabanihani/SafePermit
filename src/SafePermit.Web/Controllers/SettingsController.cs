@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -17,7 +18,10 @@ public sealed record SettingsRequest(
     int DefaultPermitValidity,
     int MaximumPermitDuration,
     [Required] NotificationOptions Notifications,
-    int? Version);
+    int? Version)
+{
+    [JsonExtensionData] public Dictionary<string, JsonElement>? AdditionalFields { get; init; }
+}
 
 /// <summary>
 /// Company settings the Admin page edits: default and maximum length of new tasks, which Admin notifications appear and the expiry alert lead
@@ -47,6 +51,8 @@ public sealed class SettingsController(SafePermitDbContext db, OrganizationProvi
     [Authorize(Policy = Policies.SettingsAdmin)]
     public async Task<IActionResult> Put([FromBody] SettingsRequest request, CancellationToken cancel)
     {
+        if (request.AdditionalFields?.Keys.Any(key => key.Replace("_", "").Replace("-", "").Equals("lifecyclemodel", StringComparison.OrdinalIgnoreCase)) == true)
+            return Conflict(new ErrorResponse("LIFECYCLE_MODE_LOCKED", "Lifecycle mode is read-only in this release; staged activation is unavailable."));
         if (!ModelState.IsValid) return BadRequest(new ErrorResponse("INVALID_REQUEST", "Enter a valid support email address."));
         if (!DefaultHours.Contains(request.DefaultPermitValidity)) return BadRequest(new ErrorResponse("INVALID_DEFAULT", "Default permit validity must be 4, 8, 12 or 24 hours."));
         if (!MaximumHours.Contains(request.MaximumPermitDuration)) return BadRequest(new ErrorResponse("INVALID_MAXIMUM", "Maximum permit duration must be 8, 12, 24 or 48 hours."));

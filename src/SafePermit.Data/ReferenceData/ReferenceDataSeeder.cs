@@ -60,6 +60,16 @@ public static class PermissionKeys
     public const string PermitApproveAdmin = "permit.approve.admin";
     public const string PermitActivate = "permit.activate";
     public const string PermitClose = "permit.close";
+    // S5 reference vocabulary only. No role is granted these and no operational handler uses them.
+    public const string PermitIssue = "permit.issue";
+    public const string PermitAuthorizeStart = "permit.authorize.start";
+    public const string PrestartVerify = "prestart.verify";
+    public const string IssuerAppoint = "issuer.appoint";
+
+    public static readonly IReadOnlyList<string> StagedReferenceKeys = Array.AsReadOnly(new[]
+    {
+        PermitIssue, PermitAuthorizeStart, PrestartVerify, IssuerAppoint,
+    });
 }
 
 /// <summary>Idempotent: inserts missing roles, permissions and links; never deletes or rewrites what an administrator changed.</summary>
@@ -90,7 +100,7 @@ public sealed class ReferenceDataSeeder(SafePermitDbContext db)
         var existingRoles = await db.Roles.ToDictionaryAsync(r => r.Key, cancel);
         int rolesAdded = 0, permissionsAdded = 0, linksAdded = 0;
 
-        foreach (var key in Roles.SelectMany(r => r.Permissions).Distinct())
+        foreach (var key in Roles.SelectMany(r => r.Permissions).Concat(PermissionKeys.StagedReferenceKeys).Distinct())
         {
             if (existingPermissions.ContainsKey(key)) continue;
             var permission = new Permission { Key = key, Description = key.Replace('.', ' ') };

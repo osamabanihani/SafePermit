@@ -95,6 +95,9 @@ public static class AuthSetup
         services.AddHostedService<SafePermit.Web.Commercial.PaymentReconciliationService>();
         services.AddHostedService<SafePermit.Web.Permits.PermitExpiryService>();
         services.AddScoped<OrganizationProvider>();
+        services.AddScoped<SafePermit.Web.PolicyRecords.PtwInfrastructure>();
+        services.AddScoped<SafePermit.Web.PolicyRecords.PtwPolicyAvailabilityFilter>();
+        services.AddScoped<SafePermit.Web.PolicyRecords.PtwCompanyAccess>();
         services.AddAuthorizationBuilder()
             .AddPolicy(Policies.SignedIn, p => p.AddRequirements(new AccessRequirement([], allowPasswordChangePending: true)))
             .AddPolicy(Policies.Worker, p => p.AddRequirements(new AccessRequirement([RoleKeys.Worker])))

@@ -16,7 +16,7 @@ public sealed class PtwPolicyMigrationTests
         await using var app = new AppFixture(); await app.InitializeAsync();
         try
         {
-            using var scope = app.Services.CreateScope(); var db = scope.ServiceProvider.GetRequiredService<SafePermitDbContext>(); var applied = (await db.Database.GetAppliedMigrationsAsync()).ToArray(); var previous = applied[^2]; var last = applied[^1]; Assert.EndsWith("AddInertPtwPolicies", last); var roles = await db.Roles.CountAsync();
+            using var scope = app.Services.CreateScope(); var db = scope.ServiceProvider.GetRequiredService<SafePermitDbContext>(); await db.GetService<IMigrator>().MigrateAsync(Web.PolicyRecords.PtwInfrastructure.S4Migration); var applied = (await db.Database.GetAppliedMigrationsAsync()).ToArray(); var previous = applied[^2]; var last = applied[^1]; Assert.EndsWith("AddInertPtwPolicies", last); var roles = await db.Roles.CountAsync();
             var migrator = db.GetService<IMigrator>(); await migrator.MigrateAsync(previous); Assert.DoesNotContain(last, await db.Database.GetAppliedMigrationsAsync()); Assert.Equal(roles, await db.Roles.CountAsync()); // Exercise the review SQL as well as the EF Up path already applied by AppFixture.
             var root = new DirectoryInfo(AppContext.BaseDirectory);
             while (root is not null && !File.Exists(Path.Combine(root.FullName, "SafePermit.slnx"))) root = root.Parent;

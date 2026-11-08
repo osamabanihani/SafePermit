@@ -91,5 +91,11 @@ public class SafePermitDbContext(DbContextOptions<SafePermitDbContext> options) 
     public DbSet<PtwPolicyVersion> PtwPolicyVersions => Set<PtwPolicyVersion>();
     public DbSet<PtwPolicyAttestation> PtwPolicyAttestations => Set<PtwPolicyAttestation>();
     public DbSet<PtwPolicyEvent> PtwPolicyEvents => Set<PtwPolicyEvent>();
-    protected override void OnModelCreating(ModelBuilder modelBuilder) { ModelConfiguration.Apply(modelBuilder); PtwPolicyConfiguration.Apply(modelBuilder); }
+    public DbSet<OrganizationLifecycleSetting> OrganizationLifecycleSettings => Set<OrganizationLifecycleSetting>();
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        ModelConfiguration.Apply(modelBuilder);
+        PtwPolicyConfiguration.Apply(modelBuilder);
+        OrganizationLifecycleSettingConfiguration.Apply(modelBuilder);
+    }
 }

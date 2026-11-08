@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "pulsing-dot",
+        "value": "*",
+        "files": [
+          "src/SafePermit.Web/wwwroot/admin/ptw-readiness/index.html"
+        ],
+        "createdAt": "2026-11-08T19:48:31.481Z",
+        "reason": "Intentional inherited page loader requested by the user: dots indicate actual pending page resources and dismiss on readiness; not an operational live-status indicator."
+      }
+    ]
+  }
+}

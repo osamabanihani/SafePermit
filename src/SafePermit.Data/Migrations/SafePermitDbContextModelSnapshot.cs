@@ -2131,6 +2131,32 @@ namespace SafePermit.Data.Migrations
                     b.ToTable("organizations", (string)null);
                 });
 
+            modelBuilder.Entity("SafePermit.Data.Entities.OrganizationLifecycleSetting", b =>
+                {
+                    b.Property<string>("OrganizationId")
+                        .HasColumnType("char(36)")
+                        .HasColumnName("organization_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2(3)")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("LifecycleModel")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasDefaultValue("LEGACY")
+                        .HasColumnName("lifecycle_model");
+
+                    b.HasKey("OrganizationId");
+
+                    b.ToTable("organization_lifecycle_settings", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_organization_lifecycle_legacy", "[lifecycle_model] = N'LEGACY' COLLATE Latin1_General_100_BIN2 AND DATALENGTH([lifecycle_model]) = 12");
+                        });
+                });
+
             modelBuilder.Entity("SafePermit.Data.Entities.OrganizationMembership", b =>
                 {
                     b.Property<string>("Id")
@@ -6452,6 +6478,15 @@ namespace SafePermit.Data.Migrations
                     b.Navigation("Permit");
 
                     b.Navigation("Recipient");
+                });
+
+            modelBuilder.Entity("SafePermit.Data.Entities.OrganizationLifecycleSetting", b =>
+                {
+                    b.HasOne("SafePermit.Data.Entities.Organization", null)
+                        .WithOne()
+                        .HasForeignKey("SafePermit.Data.Entities.OrganizationLifecycleSetting", "OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("SafePermit.Data.Entities.OrganizationMembership", b =>

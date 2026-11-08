@@ -53,6 +53,11 @@ public static class WorkspacePages
                 _ => new[] { RoleKeys.Admin, RoleKeys.SystemAdmin },
             };
             var problem = await access.CheckAsync(context.User, policyRoles, companyWideOnly: workspace is "admin" or "platform-owner", allowPasswordChangePending: false, cancel: context.RequestAborted);
+            if (problem == AccessProblem.None && workspace == "admin" && context.Request.Path.StartsWithSegments("/admin/ptw-readiness"))
+            {
+                var companyAccess = context.RequestServices.GetRequiredService<SafePermit.Web.PolicyRecords.PtwCompanyAccess>();
+                if (!await companyAccess.MayReadAsync(context.User, context.RequestAborted)) problem = AccessProblem.MissingRole;
+            }
             switch (problem)
             {
                 case AccessProblem.None:

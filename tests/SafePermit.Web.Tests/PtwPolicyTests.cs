@@ -183,4 +183,19 @@ public sealed class PtwPolicyTests(AppFixture app)
         Assert.True(after.GetProperty("integrityValid").GetBoolean());
     }
 
+    [Fact]
+    public async Task Approval_cannot_advance_after_the_prior_review_trust_is_revoked()
+    {
+        using var w = await Setup();
+        var d = await Submit(w, await Draft(w));
+        await Sign(w.Review, d, "REVIEW", 0, w.R);
+        var payload = await Read(await w.Approve.PostJsonAsync(Route(d) + "/signing-payload", new { action = "APPROVE", keyId = "key-1" }));
+        app.Services.GetRequiredService<IConfiguration>()["PtwPolicies:Reviewers:0:ValidUntil"] = DateTimeOffset.UtcNow.AddMinutes(-1).ToString("O");
+        var result = await w.Approve.PostJsonAsync(Route(d) + "/attestations", Signed(payload, "APPROVE", 1, w.A));
+        Assert.Equal(HttpStatusCode.Conflict, result.StatusCode);
+        var after = await Read(await w.Admin.GetAsync(Route(d)));
+        Assert.Equal("REVIEWED", after.GetProperty("version").GetProperty("status").GetString());
+        Assert.Single(after.GetProperty("attestations").EnumerateArray());
+    }
+
 }

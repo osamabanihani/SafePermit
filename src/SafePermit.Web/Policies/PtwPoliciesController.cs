@@ -26,6 +26,7 @@ public sealed record PolicyAttestRequest([Required] string Action, [Required, St
 // Intentionally no consumer in PermitService, lifecycle, AI, billing or safety evaluation.
 [ApiController, Route("api/ptw-policies"), AutoValidateAntiforgeryToken, RequestSizeLimit(150000)]
 [Authorize(Policy = Security.Policies.AnyRole)]
+[ServiceFilter(typeof(PtwPolicyAvailabilityFilter))]
 public sealed class PtwPoliciesController(SafePermitDbContext db, OrganizationProvider organizations, AccessContext access, AuditWriter audit, IConfiguration config) : ControllerBase
 {
     private string Actor => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
@@ -84,12 +85,23 @@ public sealed class PtwPoliciesController(SafePermitDbContext db, OrganizationPr
     }
     private static PtwPolicyAttestation Attestation(PtwPolicyVersion v, string actor, PolicyReviewerTrust t, string action, int revision, DateTimeOffset at, string? reason, string signature = "") => new() { VersionId = v.Id, ActorUserId = actor, KeyId = t.KeyId, PublicKey = t.PublicKey, AuthorizationReference = t.AuthorizationReference, CompetenceReference = t.CompetenceReference, EvidenceSha256 = t.EvidenceSha256, TrustValidUntil = t.ValidUntil, Action = action, ExpectedRevision = revision, SignedAt = at.ToUniversalTime(), Reason = (reason ?? "").Trim(), Signature = signature };
     private void Event(PtwPolicyVersion v, string action) { db.PtwPolicyEvents.Add(new() { VersionId = v.Id, Sequence = v.Revision, Action = action, ActorUserId = Actor, ContentHash = v.ContentHash }); audit.Add("PTW_POLICY_" + action, Actor, "ptw_policy_version", v.Id, JsonSerializer.Serialize(new { documentId = v.DocumentId, revision = v.Revision, hash = v.ContentHash, operational = false })); }
+    private async Task<bool> CurrentTrust(PtwPolicyDocument document, IReadOnlyList<PtwPolicyAttestation> records, CancellationToken ct)
+    {
+        if (records.Count == 0) return false;
+        foreach (var record in records)
+        {
+            var trust = Trust(document, record.KeyId, record.Action, DateTimeOffset.UtcNow, record.ActorUserId);
+            if (trust == null || trust.PublicKey != record.PublicKey || trust.AuthorizationReference != record.AuthorizationReference
+                || trust.CompetenceReference != record.CompetenceReference || trust.EvidenceSha256 != record.EvidenceSha256
+                || !await Scope(document.OrganizationId, document.SiteId, false, ct, record.ActorUserId)) return false;
+        }
+        return true;
+    }
     private async Task<object> View(PtwPolicyDocument d, PtwPolicyVersion v, CancellationToken ct)
     {
         var records = await db.PtwPolicyAttestations.AsNoTracking().Where(a => a.VersionId == v.Id).OrderBy(a => a.ExpectedRevision).ToListAsync(ct);
-        var integrity = PtwPolicyIntegrity.RecordValid(d, v, records); var trustNow = true;
-        trustNow = records.Count > 0;
-        foreach (var a in records) { var t = Trust(d, a.KeyId, a.Action, DateTimeOffset.UtcNow, a.ActorUserId); if (t == null || t.PublicKey != a.PublicKey || t.AuthorizationReference != a.AuthorizationReference || t.CompetenceReference != a.CompetenceReference || t.EvidenceSha256 != a.EvidenceSha256 || !await Scope(d.OrganizationId, d.SiteId, false, ct, a.ActorUserId)) trustNow = false; }
+        var integrity = PtwPolicyIntegrity.RecordValid(d, v, records);
+        var trustNow = await CurrentTrust(d, records, ct);
         var events = await db.PtwPolicyEvents.AsNoTracking().Where(e => e.VersionId == v.Id).OrderBy(e => e.Sequence).ToListAsync(ct);
         integrity = integrity && events.Count == v.Revision && events.Select(e => e.Sequence).SequenceEqual(Enumerable.Range(1, v.Revision)) && events.All(e => e.ContentHash == v.ContentHash);
         return new { document = d, version = v, integrityValid = integrity, currentTrustValid = trustNow, technicalApprovalValid = integrity && trustNow && v.Status == "APPROVED", professionalHseValidityVerified = false, operational = false, lifecycleModel = "LEGACY", eligibleForOperationalUse = false, attestations = records.Select(a => new { a.Id, a.Action, a.ActorUserId, a.KeyId, a.SignedAt, a.RecordedAt, a.AuthorizationReference, a.CompetenceReference, a.EvidenceSha256 }), events };
@@ -141,13 +153,13 @@ public sealed class PtwPoliciesController(SafePermitDbContext db, OrganizationPr
     [HttpPost("{id}/versions/{number:int}/signing-payload")]
     public async Task<IActionResult> SigningPayload(string id, int number, PolicySignRequest r, CancellationToken ct)
     {
-        var d = await Document(id, ct); if (d == null) return NotFound(); if (!await Scope(d.OrganizationId, d.SiteId, false, ct)) return NotFound(); var v = await db.PtwPolicyVersions.SingleOrDefaultAsync(v => v.DocumentId == id && v.Number == number, ct); if (v == null) return NotFound(); var now = DateTimeOffset.UtcNow; var t = Trust(d, r.KeyId, r.Action, now); if (t == null) return Error(403, "POLICY_TRUST_NOT_CONFIGURED_OR_AUTHORIZED"); var rows = await db.PtwPolicyAttestations.Where(a => a.VersionId == v.Id).ToListAsync(ct); var problem = StateError(v, Actor, r.Action, rows, r.Reason); if (problem != null) return Error(409, problem); if (!PtwPolicyIntegrity.RecordValid(d, v, rows)) return Error(409, "POLICY_INTEGRITY_FAILED"); var a = Attestation(v, Actor, t, r.Action, v.Revision, now, r.Reason);
+        var d = await Document(id, ct); if (d == null) return NotFound(); if (!await Scope(d.OrganizationId, d.SiteId, false, ct)) return NotFound(); var v = await db.PtwPolicyVersions.SingleOrDefaultAsync(v => v.DocumentId == id && v.Number == number, ct); if (v == null) return NotFound(); var now = DateTimeOffset.UtcNow; var t = Trust(d, r.KeyId, r.Action, now); if (t == null) return Error(403, "POLICY_TRUST_NOT_CONFIGURED_OR_AUTHORIZED"); var rows = await db.PtwPolicyAttestations.Where(a => a.VersionId == v.Id).ToListAsync(ct); var problem = StateError(v, Actor, r.Action, rows, r.Reason); if (problem != null) return Error(409, problem); if (!PtwPolicyIntegrity.RecordValid(d, v, rows)) return Error(409, "POLICY_INTEGRITY_FAILED"); if (r.Action == "APPROVE" && !await CurrentTrust(d, rows, ct)) return Error(409, "POLICY_PRIOR_TRUST_INVALID"); var a = Attestation(v, Actor, t, r.Action, v.Revision, now, r.Reason);
         return Ok(new { payload = PtwPolicyIntegrity.Payload(d, v, a), algorithm = PtwPolicyIntegrity.Algorithm, expectedRevision = v.Revision, signedAt = a.SignedAt, operational = false });
     }
     [HttpPost("{id}/versions/{number:int}/attestations")]
     public async Task<IActionResult> Attest(string id, int number, PolicyAttestRequest r, CancellationToken ct)
     {
-        var d = await Document(id, ct); if (d == null) return NotFound(); if (!await Scope(d.OrganizationId, d.SiteId, false, ct)) return NotFound(); var v = await db.PtwPolicyVersions.SingleOrDefaultAsync(v => v.DocumentId == id && v.Number == number, ct); if (v == null) return NotFound(); if (v.Revision != r.ExpectedRevision) return Error(409, "POLICY_STALE"); var now = DateTimeOffset.UtcNow; var t = Trust(d, r.KeyId, r.Action, now); if (t == null) return Error(403, "POLICY_TRUST_NOT_CONFIGURED_OR_AUTHORIZED"); if (r.SignedAt > now.AddMinutes(1) || r.SignedAt < now.AddMinutes(-10) || r.SignedAt < t.ValidFrom || r.SignedAt >= t.ValidUntil) return Error(400, "POLICY_SIGNATURE_EXPIRED"); var rows = await db.PtwPolicyAttestations.Where(a => a.VersionId == v.Id).ToListAsync(ct); var problem = StateError(v, Actor, r.Action, rows, r.Reason); if (problem != null) return Error(409, problem); if (!PtwPolicyIntegrity.RecordValid(d, v, rows)) return Error(409, "POLICY_INTEGRITY_FAILED"); var a = Attestation(v, Actor, t, r.Action, r.ExpectedRevision, r.SignedAt, r.Reason, r.Signature); if (!PtwPolicyIntegrity.Verify(PtwPolicyIntegrity.Payload(d, v, a), a.Signature, a.PublicKey)) return Error(400, "POLICY_SIGNATURE_INVALID");
+        var d = await Document(id, ct); if (d == null) return NotFound(); if (!await Scope(d.OrganizationId, d.SiteId, false, ct)) return NotFound(); var v = await db.PtwPolicyVersions.SingleOrDefaultAsync(v => v.DocumentId == id && v.Number == number, ct); if (v == null) return NotFound(); if (v.Revision != r.ExpectedRevision) return Error(409, "POLICY_STALE"); var now = DateTimeOffset.UtcNow; var t = Trust(d, r.KeyId, r.Action, now); if (t == null) return Error(403, "POLICY_TRUST_NOT_CONFIGURED_OR_AUTHORIZED"); if (r.SignedAt > now.AddMinutes(1) || r.SignedAt < now.AddMinutes(-10) || r.SignedAt < t.ValidFrom || r.SignedAt >= t.ValidUntil) return Error(400, "POLICY_SIGNATURE_EXPIRED"); var rows = await db.PtwPolicyAttestations.Where(a => a.VersionId == v.Id).ToListAsync(ct); var problem = StateError(v, Actor, r.Action, rows, r.Reason); if (problem != null) return Error(409, problem); if (!PtwPolicyIntegrity.RecordValid(d, v, rows)) return Error(409, "POLICY_INTEGRITY_FAILED"); if (r.Action == "APPROVE" && !await CurrentTrust(d, rows, ct)) return Error(409, "POLICY_PRIOR_TRUST_INVALID"); var a = Attestation(v, Actor, t, r.Action, r.ExpectedRevision, r.SignedAt, r.Reason, r.Signature); if (!PtwPolicyIntegrity.Verify(PtwPolicyIntegrity.Payload(d, v, a), a.Signature, a.PublicKey)) return Error(400, "POLICY_SIGNATURE_INVALID");
         try
         {
             await PermitTransactions.ExecuteAsync(db, async () =>
