@@ -36,6 +36,14 @@ public static class RecoverySql
 public sealed class SqlDatabase(Settings settings) : IDatabase
 {
     private SqlConnection? master;
+    private readonly Func<Statement, Task<List<Dictionary<string, object>>>>? fixtureCatalogueReader;
+    internal const string ServerMetadataPermissionSql = "SELECT HAS_PERMS_BY_NAME(NULL,NULL,'VIEW ANY DEFINITION') AS definitions,HAS_PERMS_BY_NAME(NULL,NULL,'VIEW ANY DATABASE') AS databases;";
+    // Internal test seam for these SELECT-only gates; no CLI setting or alternative connection/TLS path.
+    internal SqlDatabase(Settings settings, Func<Statement, Task<List<Dictionary<string, object>>>> fixtureCatalogueReader) : this(settings)
+        => this.fixtureCatalogueReader = fixtureCatalogueReader;
+    private Task<List<Dictionary<string, object>>> CatalogueRows(Statement query) => fixtureCatalogueReader != null
+        ? fixtureCatalogueReader(query) : ReadCatalogue(query);
+    private async Task<List<Dictionary<string, object>>> ReadCatalogue(Statement query) => await Rows(await Master(), query);
     private string ConnectionString(string database) => new SqlConnectionStringBuilder
     {
         DataSource = settings.Server, InitialCatalog = database, IntegratedSecurity = true, Encrypt = true,
@@ -82,13 +90,24 @@ public sealed class SqlDatabase(Settings settings) : IDatabase
     public Task Lock() => Execute(Query("DECLARE @r int; EXEC @r=sys.sp_getapplock @Resource=N'SafePermitRecovery/v1',@LockMode=N'Exclusive',@LockOwner=N'Session',@LockTimeout=0; IF @r<0 THROW 51000,'OPERATION_ALREADY_RUNNING',1;"));
     private async Task MetadataPermission()
     {
-        var rows = await Rows(await Master(), Query("SELECT HAS_PERMS_BY_NAME(NULL,'SERVER','VIEW ANY DEFINITION') AS definitions,HAS_PERMS_BY_NAME(NULL,'SERVER','VIEW ANY DATABASE') AS databases;"));
-        Guard.Require(rows.Count == 1 && Convert.ToInt32(rows[0]["definitions"]) == 1 && Convert.ToInt32(rows[0]["databases"]) == 1, "SERVER_METADATA_PERMISSION_REQUIRED");
+        List<Dictionary<string, object>> rows;
+        try { rows = await CatalogueRows(Query(ServerMetadataPermissionSql)); }
+        catch (Exception error) when (error is SqlException or InvalidOperationException or DataException or TimeoutException)
+        {
+            // A failed/unknown probe is not a grant. Do not disclose provider diagnostics or continue the catalogue read.
+            throw new Refusal("SERVER_METADATA_PERMISSION_UNAVAILABLE");
+        }
+        if (rows is not { Count: 1 } || rows[0] is not { Count: 2 } row
+            || !row.TryGetValue("definitions", out var definitionValue) || definitionValue is not int definitions
+            || !row.TryGetValue("databases", out var databaseValue) || databaseValue is not int databases
+            || definitions is < 0 or > 1 || databases is < 0 or > 1)
+            throw new Refusal("SERVER_METADATA_PERMISSION_UNAVAILABLE");
+        Guard.Require(definitions == 1 && databases == 1, "SERVER_METADATA_PERMISSION_REQUIRED");
     }
     public async Task<DatabaseIdentity?> Database(string name)
     {
         await MetadataPermission();
-        var rows = await Rows(await Master(), Query("SELECT d.name,r.database_guid,r.family_guid,d.create_date,d.is_read_only,d.state_desc,d.is_encrypted FROM sys.databases d LEFT JOIN sys.database_recovery_status r ON r.database_id=d.database_id WHERE d.name=@name;", ("@name", name)));
+        var rows = await CatalogueRows(Query("SELECT d.name,r.database_guid,r.family_guid,d.create_date,d.is_read_only,d.state_desc,d.is_encrypted FROM sys.databases d LEFT JOIN sys.database_recovery_status r ON r.database_id=d.database_id WHERE d.name=@name;", ("@name", name)));
         if (rows.Count == 0) return null;
         var r = rows.Single();
         Guard.Require(r["database_guid"] is Guid && r["family_guid"] is Guid, "DATABASE_IDENTITY_NOT_VISIBLE");
@@ -97,7 +116,7 @@ public sealed class SqlDatabase(Settings settings) : IDatabase
     public async Task<string[]> PhysicalFiles()
     {
         await MetadataPermission();
-        return (await Rows(await Master(), Query("SELECT physical_name FROM sys.master_files;"))).Select(r => (string)r["physical_name"]).ToArray();
+        return (await CatalogueRows(Query("SELECT physical_name FROM sys.master_files;"))).Select(r => (string)r["physical_name"]).ToArray();
     }
     public Task Backup(string source, string artifact, string setName) => Execute(RecoverySql.Backup(source, artifact, setName));
     public Task Restore(string target, string artifact, Move[] moves) => Execute(RecoverySql.Restore(target, artifact, moves));
