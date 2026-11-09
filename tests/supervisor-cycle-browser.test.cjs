@@ -90,7 +90,7 @@ test('Supervisor cycle: assignment scope, honest figures, no markup injection an
     status:r.querySelector('.sp-assignee__status').textContent,stage:r.querySelector('.sp-assignee__status').dataset.stage,
     action:[...r.querySelectorAll('.sp-assignee__side .sp-btn')].map(a=>a.textContent.trim()+':'+a.getAttribute('href'))}))};});
   assert.equal(assignment.cards,1);assert.equal(assignment.title,'Main panel inspection');
-  assert.deepEqual(assignment.badges,['1 of 1 permits submitted','1 awaiting your review']);
+  assert.deepEqual(assignment.badges,['1 of 1 individual permits recorded','1 awaiting your review']);
   assert.deepEqual(assignment.details,['Location','Work schedule']);assert.deepEqual(assignment.times,['ltr','ltr']);
   assert.equal(assignment.rows.length,1);assert.equal(assignment.rows[0].name,'Walid Worker');
   assert.equal(assignment.rows[0].stage,'Pending Supervisor Review');

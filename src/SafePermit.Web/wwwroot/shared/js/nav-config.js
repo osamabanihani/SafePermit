@@ -50,6 +50,7 @@
       { id: "reviewed", group: "review", en: "Reviewed permits", ar: "تصاريح تمت مراجعتها", route: "supervisor/history/", icon: "history" },
       { id: "returned", group: "review", en: "Returned permits", ar: "تصاريح مُعادة", route: "supervisor/history/?status=returned", icon: "returned" },
       { id: "assignments", group: "team", en: "Work assignments", ar: "تكليفات العمل", route: "supervisor/assignments/", icon: "create" },
+      { id: "completion", group: "team", en: "Final report review", ar: "مراجعة تقارير الإنجاز", route: "supervisor/assignments/?view=reports", icon: "reports" },
       { id: "supervision", group: "team", en: "Active supervision", ar: "الإشراف النشط", route: "supervisor/active-supervision/", match: ["supervisor/permit-details/"], icon: "active" },
       { id: "notifications", group: "account", en: "Notifications", ar: "الإشعارات", route: "supervisor/notifications/", icon: "notifications", badge: { id: "sidebarUnreadBadge" } },
       { id: "ai", group: "account", en: "AI assistant", ar: "المساعد الذكي", route: "supervisor/dashboard/#ai-assistant-entry", icon: "ai", ai: true },

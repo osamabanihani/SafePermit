@@ -202,7 +202,7 @@
       if (state === 'submitted') { const undo = node('button', pick('Withdraw report', 'سحب التقرير')); undo.type = 'button'; undo.className = 'sp-btn sp-btn--secondary'; undo.addEventListener('click', () => run(undo, () => withdraw(permit.id))); host.append(undo); }
       host.append(feedback); host.hidden = false; return;
     }
-    host.append(node('p', pick('When your work is finished, tell your supervisor what actually happened. The Admin can close the permit only after the supervisor acknowledges this report.', 'عند انتهاء عملك، أخبر المشرف بما حدث فعلاً. لا يغلق الأدمن التصريح إلا بعد أن يؤكد المشرف استلام التقرير.')));
+    host.append(node('p', pick('When your work is finished, tell your supervisor what actually happened. Your supervisor acknowledges the report; Admin then reviews closure using the current checks.', 'عند انتهاء عملك، أخبر المشرف بما حدث فعلاً. يؤكد المشرف استلام التقرير، ثم يراجع الأدمن الإغلاق وفق الفحوص الحالية.')));
     if (state === 'returned' && report?.review) {
       host.append(node('h3', pick('Your supervisor asked for clarification', 'طلب المشرف توضيحًا')), node('blockquote', report.review.comment));
     }
@@ -246,7 +246,7 @@
     const state = stateOf(permit), report = reportOf(permit);
     if (!report && !REPORTABLE.includes(permit.status)) { host.hidden = true; return; }
     host.append(node('h2', pick('Final work report', 'التقرير النهائي للعمل')));
-    if (!report) { host.append(node('p', pick('The worker has not submitted the final report yet. The Admin cannot close this permit until you acknowledge it.', 'لم يقدّم العامل التقرير النهائي بعد. لا يستطيع الأدمن إغلاق التصريح حتى تؤكد استلامه.'))); host.hidden = false; return; }
+    if (!report) { host.append(node('p', pick('The worker has not submitted the final report yet. Once submitted, review and acknowledge it or return it with comments. Admin handles closure separately.', 'لم يقدّم العامل التقرير النهائي بعد. عند تقديمه، راجعه وأكد استلامه أو أعده بملاحظات. يتولى الأدمن الإغلاق بشكل منفصل.'))); host.hidden = false; return; }
     host.append(summaryNode(report));
     const feedback = node('p', undefined, 'sp-cr__feedback'); feedback.setAttribute('role', 'status');
     if (state === 'submitted') {
@@ -258,7 +258,7 @@
       ack.addEventListener('click', act(ack, 'acknowledge')); back.addEventListener('click', act(back, 'return'));
       actions.append(ack, back); host.append(label, comment, actions);
     } else {
-      host.append(node('p', state === 'acknowledged' ? pick('You acknowledged this report. The Admin can now close the permit.', 'أكدت استلام هذا التقرير. يستطيع الأدمن الآن إغلاق التصريح.') : pick('Waiting for the worker to answer your request.', 'بانتظار رد العامل على طلبك.'), 'sp-cr__hint'));
+      host.append(node('p', state === 'acknowledged' ? pick('You acknowledged this report. Admin reviews the remaining closure checks.', 'أكدت استلام هذا التقرير. يراجع الأدمن فحوص الإغلاق المتبقية.') : pick('Waiting for the worker to answer your request.', 'بانتظار رد العامل على طلبك.'), 'sp-cr__hint'));
     }
     host.append(feedback); host.hidden = false;
   }

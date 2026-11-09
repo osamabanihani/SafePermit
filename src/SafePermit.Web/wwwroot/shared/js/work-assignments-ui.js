@@ -1,11 +1,37 @@
 (function(){
   'use strict';
   const api=window.SafePermitAssignments;
-  let user=null,sessionError=null,editing=null,beginEdit=()=>{},view='all',query='';
+  let user=null,sessionError=null,editing=null,beginEdit=()=>{},view=new URLSearchParams(location.search).get('view')||'all',query='',supervisorReady=false,refreshing=false;
   try{user=SafePermitAccounts.sessionAccount();}catch(error){sessionError=error;}
   const worker=location.pathname.includes('/worker/'),feedback=document.getElementById('taskFeedback'),list=document.getElementById('taskList');
   const pick=(en,ar)=>document.documentElement.lang==='ar'?ar:en;
   const node=(tag,value)=>{const el=document.createElement(tag);if(value!==undefined)el.textContent=value;return el;};
+  const fullPermit=p=>{
+    if(!p)return p;
+    const detail=window.SafePermitData?.getPermit(p.id);if(!detail)return p;
+    const code=value=>window.SafePermitStatusDisplay?.describe(value).code;
+    // Two API snapshots can disagree after a concurrent change. Neither is a permission fallback.
+    if(code(p.serverStatus||p.status)!==code(detail.serverStatus||detail.status))return {...p,status:'Unknown permit status (conflicting records)',serverStatus:'CONFLICTING_RECORDS'};
+    return detail;
+  };
+  const reportState=p=>String(fullPermit(p)?.completionReport?.status||'').toLowerCase();
+  function requestError(error){
+    const messages={403:['You do not have access to this action. Your inputs were kept.','لا تملك صلاحية هذا الإجراء. احتُفظ بمدخلاتك.'],404:['This assignment is no longer available. Refresh the list.','هذا التكليف لم يعد متاحًا. حدّث القائمة.'],409:['The record changed or this action is no longer available. Refresh and review the current state before trying again.','تغير السجل أو لم يعد الإجراء متاحًا. حدّث الحالة وراجعها قبل إعادة المحاولة.'],503:['The service is unavailable. The outcome is not confirmed; refresh before repeating the action.','الخدمة غير متاحة. لم تُؤكد النتيجة؛ حدّث الحالة قبل تكرار الإجراء.']};
+    return messages[error?.status]?pick(...messages[error.status]):error?.message||pick('Could not confirm the request. Refresh and try again.','تعذر تأكيد الطلب. حدّث الحالة وحاول مجددًا.');
+  }
+  async function runAction(button,work,success){
+    if(button.disabled||refreshing||api.readError||window.SafePermitData?.permitsAvailable===false)return;button.disabled=true;button.setAttribute('aria-busy','true');
+    try{await work();render();message(success());}catch(error){if(api.readError)render();else message(requestError(error),true);}
+    finally{button.disabled=false;button.removeAttribute('aria-busy');}
+  }
+  async function refreshTasks(){
+    if(refreshing)return;refreshing=true;feedback.dataset.state='loading';document.querySelector('.sp-task-records').setAttribute('aria-busy','true');
+    message(pick('Refreshing assignments and permit states…','جارٍ تحديث التكليفات وحالات التصاريح…'));
+    try{await Promise.all([api.refresh?.(),window.SafePermitData?.repository?.listKnownPermits?.()]);render();if(!api.readError&&window.SafePermitData?.permitsAvailable!==false){await initializeSupervisor();message(pick('Assignments and permit states updated.','تم تحديث التكليفات وحالات التصاريح.'));}}
+    catch(error){render();if(!api.readError&&window.SafePermitData?.permitsAvailable!==false)message(requestError(error),true);}
+    finally{refreshing=false;document.querySelector('.sp-task-records').removeAttribute('aria-busy');render();}
+  }
+
   // Schedule values read as people say them ("Tue, 3 Nov 2026 · 09:50"), and a duration saves the reader a subtraction.
   const locale=()=>document.documentElement.lang==='ar'?'ar-JO-u-nu-latn':'en-GB';
   function friendlyStamp(date,time){
@@ -40,7 +66,7 @@
     const arTypes={'':'اختر نوع العمل',electrical:'أعمال كهربائية','hot-work':'أعمال ساخنة',height:'العمل على ارتفاع',confined:'دخول مكان محصور',excavation:'الحفر',general:'صيانة عامة'};
     document.querySelectorAll('#taskForm [name=permitType] option').forEach(option=>{option.textContent=option.dataset.name||pick(types[option.value],arTypes[option.value]);if(option.value)option.hidden=option.disabled=!window.SafePermitAssignments.typeAvailable(option.value);});
   }
-  function message(value,error=false){feedback.textContent=value;feedback.setAttribute('role',error?'alert':'status');}
+  function message(value,error=false){feedback.textContent=value;feedback.setAttribute('role',error?'alert':'status');if(error){feedback.tabIndex=-1;feedback.focus();}}
   function accessState(){
     const expected=worker?'worker':'supervisor';
     if(user?.workspaceRole===expected)return true;
@@ -70,7 +96,7 @@
     list.append(heading,description,link);return false;
   }
   function workerTask(task){
-    const permit=api.workerPermit(task,user),released=!!permit&&!api.activePermit(task,user);
+    const permit=fullPermit(api.workerPermit(task,user)),released=!!permit&&window.SafePermitStatusDisplay?.isLegacy(permit.status)&&!api.activePermit(task,user);
     const draft=(!permit||released)&&api.drafts().find(d=>d.assignmentId===task.id);
     const item=node('article');item.className='sp-task-record sp-worker-task';
     const header=node('div');header.className='sp-worker-task__header';
@@ -91,6 +117,9 @@
     if(permit?.status==='Returned for Correction')link.textContent=pick('Review comments & correct','مراجعة الملاحظات والتصحيح');
     if(permit?.status==='Rejected')link.textContent=pick('Read rejection reason','قراءة سبب الرفض');
     link.className='sp-btn sp-btn--primary';link.href=permit?'../permit-details/?id='+encodeURIComponent(permit.id):'../create-permit/basic-info/?task='+encodeURIComponent(task.id);
+    if(permit?.status==='Draft'){
+      link.textContent=pick('Continue my draft','متابعة مسودتي');link.href='../create-permit/basic-info/?task='+encodeURIComponent(task.id);
+    }
     actions.append(link);
     // A rejected or cancelled permit is closed history; the task is still assigned, so offer a fresh permit.
     if(released){
@@ -99,7 +128,7 @@
       fresh.className='sp-btn sp-btn--primary';fresh.href='../create-permit/basic-info/?task='+encodeURIComponent(task.id);
       link.className='sp-btn sp-btn--secondary';actions.prepend(fresh);
     }
-    footer.append(reference,actions);item.append(header,description,details,footer);
+    footer.append(reference,actions);item.append(header,description,details);if(permit&&window.SafePermitJourney)item.append(SafePermitJourney.summary(fullPermit(permit),'worker'));item.append(footer);
     if(window.SafePermitAssignments&&window.SafePermitAssignments.serverMode)item.append(meetingBlock(task,false));
     return item;
   }
@@ -150,7 +179,7 @@
     const actions=node('div');actions.className='sp-th__actions';
     if(stage==='recommended'){
       const go=node('button',pick('Release to workers','إطلاق المهمة للعمال'));go.type='button';go.className='sp-btn sp-btn--primary';
-      go.addEventListener('click',async()=>{try{await api.release(task.id);render();message(pick('Task released. The workers can now prepare their permits with these hazards.','أُطلقت المهمة. يستطيع العمال الآن تجهيز تصاريحهم بهذه المخاطر.'));}catch(error){message(error.message,true);}});
+      go.addEventListener('click',()=>runAction(go,()=>api.release(task.id),()=>pick('Task released. The workers can now prepare their permits with these hazards.','أُطلقت المهمة. يستطيع العمال الآن تجهيز تصاريحهم بهذه المخاطر.')));
       actions.append(go);
     }
     if(stage==='returned'){
@@ -158,8 +187,8 @@
       const ed=window.SafePermitTaskHazards.editor(host,hazards);
       const fix=node('button',pick('Fix the hazards and send again','تصحيح المخاطر وإعادة الإرسال'));fix.type='button';fix.className='sp-btn sp-btn--primary';
       const send=node('button',pick('Send to the safety officer','إرسال إلى موظف السلامة'));send.type='button';send.className='sp-btn sp-btn--primary';send.hidden=true;
-      fix.addEventListener('click',()=>{host.hidden=false;fix.hidden=true;send.hidden=false;});
-      send.addEventListener('click',async()=>{try{await api.resend(task.id,ed.read());render();message(pick('Sent again to the safety officer.','أُرسلت من جديد إلى موظف السلامة.'));}catch(error){message(error.message,true);}});
+      fix.addEventListener('click',()=>{host.hidden=false;fix.hidden=true;send.hidden=false;host.querySelector('input,textarea,select')?.focus();});
+      send.addEventListener('click',()=>runAction(send,()=>api.resend(task.id,ed.read()),()=>pick('Sent again to the safety officer.','أُرسلت من جديد إلى موظف السلامة.')));
       section.append(host);actions.append(fix,send);
     }
     if(actions.children.length)section.append(actions);
@@ -169,19 +198,19 @@
   function supervisorTask(task){
     // Workers whose permit waits for this supervisor come first, then those who have submitted, then those who have not.
     const rank=r=>r.permit?.status==='Pending Supervisor Review'?0:r.permit?1:2;
-    const rows=task.workers.map(w=>({worker:w,permit:api.workerPermit(task,w)})).sort((a,b)=>rank(a)-rank(b)||a.worker.name.localeCompare(b.worker.name));
+    const rows=task.workers.map(w=>({worker:w,permit:fullPermit(api.workerPermit(task,w))})).sort((a,b)=>rank(a)-rank(b)||a.worker.name.localeCompare(b.worker.name));
     const submitted=rows.filter(r=>r.permit).length,awaiting=rows.filter(r=>r.permit?.status==='Pending Supervisor Review').length;
     const translate=status=>window.SafePermitI18n?.translateValue(status)||status;
     const item=node('article');item.className='sp-task-record sp-supervisor-task';
     const header=node('div');header.className='sp-worker-task__header';
     const badges=node('div');badges.className='sp-supervisor-task__badges';
     const stage=api.stageOf(task),unreleased=stage!=='released';
-    const stageText={'awaiting-safety':pick('With the safety officer','عند موظف السلامة'),recommended:pick('Recommended — ready to release','موصى بها — جاهزة للإطلاق'),returned:pick('Returned by the safety officer','أعادها موظف السلامة')}[stage];
-    const progress=node('span',unreleased?stageText:pick(submitted+' of '+rows.length+' permits submitted',submitted+' من '+rows.length+' تصاريح أُرسلت'));progress.className='sp-worker-task__status';if(unreleased)progress.dataset.stage=stage==='returned'?'Returned for Correction':stage==='recommended'?'Approved':'Pending';
+    const stageText={'awaiting-safety':pick('With the safety officer','عند موظف السلامة'),recommended:pick('Recommended — ready to release','موصى بها — جاهزة للإطلاق'),returned:pick('Returned by the safety officer','أعادها موظف السلامة')}[stage]||pick('Task status unavailable — refresh','حالة المهمة غير متاحة — حدّث القائمة');
+    const progress=node('span',unreleased?stageText:pick(submitted+' of '+rows.length+' individual permits recorded',submitted+' من '+rows.length+' تصاريح فردية مسجلة'));progress.className='sp-worker-task__status';if(unreleased)progress.dataset.stage=stage==='returned'?'Returned for Correction':stage==='recommended'?'Approved':'Pending';
     badges.append(progress);
     if(awaiting){const waiting=node('span',pick(awaiting+' awaiting your review','بانتظار مراجعتك: '+awaiting));waiting.className='sp-worker-task__status';waiting.dataset.stage='Pending';badges.append(waiting);}
     // A supervisor can fix the scope of a task until a worker's permit for it is under review.
-    if(!api.scopeLock(task)){const edit=node('button',pick('Edit scope','تعديل النطاق'));edit.type='button';edit.className='sp-btn sp-btn--secondary';edit.addEventListener('click',()=>beginEdit(task));badges.append(edit);}
+    if(['awaiting-safety','recommended','returned','released'].includes(stage)&&!rows.some(r=>r.permit&&!window.SafePermitStatusDisplay?.isLegacy(r.permit.status))&&!api.scopeLock(task)){const edit=node('button',pick('Edit scope','تعديل النطاق'));edit.type='button';edit.className='sp-btn sp-btn--secondary';edit.addEventListener('click',()=>beginEdit(task));badges.append(edit);}
     header.append(node('h3',task.title),badges);
     const description=node('p',task.description);description.className='sp-worker-task__description';description.dir='auto';
     const details=node('dl');details.className='sp-worker-task__details';
@@ -195,7 +224,7 @@
     rows.forEach(({worker:w,permit})=>{
       const entry=node('li');entry.className='sp-assignee';
       const who=node('div');who.className='sp-assignee__who';who.append(node('strong',w.name));
-      if(permit)who.append(node('small',permit.id));
+      if(permit){who.append(node('small',permit.id));if(window.SafePermitJourney)who.append(SafePermitJourney.summary(fullPermit(permit),'supervisor'));}
       const status=node('span',permit?translate(permit.status):unreleased?pick('Not released yet','لم تُطلق بعد'):pick('Waiting for worker permit','بانتظار تصريح العامل'));
       status.className='sp-worker-task__status sp-assignee__status';status.dataset.stage=permit?.status||'None';
       // Status and actions travel together (other scripts add a QR button beside the link), so they wrap as one group.
@@ -203,7 +232,7 @@
       if(permit){
         const pending=permit.status==='Pending Supervisor Review',open=node('a',pending?pick('Review permit','مراجعة التصريح'):pick('Open permit','فتح التصريح'));
         open.className='sp-btn '+(pending?'sp-btn--primary':'sp-btn--secondary');
-        open.href='../'+(pending?'review-permit':'permit-details')+'/?id='+encodeURIComponent(permit.id);side.append(open);
+        open.href='../'+(pending?'review-permit':'permit-details')+'/?id='+encodeURIComponent(permit.id);side.append(open);if(reportState(permit)==='submitted'){const report=node('a',pick('Review final report','مراجعة التقرير النهائي'));report.className='sp-btn sp-btn--primary';report.href='../permit-details/?id='+encodeURIComponent(permit.id)+'#supervisorCompletionReport';side.append(report);}
       }
       entry.append(who,side);
       list.append(entry);
@@ -227,10 +256,16 @@
   }
   // What the supervisor should look at first: permits waiting for review, then open work, then finished tasks.
   const FINISHED=['Closed','Expired','Cancelled'];
-  const GROUPS=[['review','Needs your review','بحاجة إلى مراجعتك'],['hazards','Hazards before release','المخاطر قبل الإطلاق'],['open','In progress','قيد التنفيذ'],['finished','Finished','منتهية'],['other','Other permit statuses','حالات تصاريح أخرى']];
+  const SUPERVISOR_GROUPS=[['reports','Final reports awaiting review','تقارير إنجاز بانتظار المراجعة'],['review','Needs your review','بحاجة إلى مراجعتك'],['hazards','Hazards before release','المخاطر قبل الإطلاق'],['open','Open assignments','تكليفات مفتوحة'],['finished','Finished','منتهية'],['other','Other permit statuses','حالات تصاريح أخرى']];
+  const WORKER_GROUPS=[['prepare','To prepare','للتجهيز'],['returned','Needs correction','تحتاج تصحيحًا'],['pending','Under review','قيد المراجعة'],['work','Work status','حالة العمل'],['finished','Finished requests','طلبات منتهية'],['other','Other statuses','حالات أخرى']];
+  const GROUPS=worker?WORKER_GROUPS:SUPERVISOR_GROUPS;
+  if(view!=='all'&&!GROUPS.some(g=>g[0]===view))view='all';
+  const hasReports=task=>task.workers.some(w=>reportState(api.workerPermit(task,w))==='submitted');
   function taskGroup(task){
+    if(worker){const p=fullPermit(api.workerPermit(task,user));if(!p||p.status==='Draft')return 'prepare';if(!window.SafePermitStatusDisplay?.isLegacy(p.status))return 'other';if(p.status==='Returned for Correction')return 'returned';if(p.status.startsWith('Pending '))return 'pending';return ['Active','Approved','Stopped'].includes(p.status)?'work':'finished';}
+    if(hasReports(task))return 'reports';
     if(api.stageOf(task)!=='released')return 'hazards';
-    const permits=task.workers.map(w=>api.workerPermit(task,w));
+    const permits=task.workers.map(w=>fullPermit(api.workerPermit(task,w)));
     if(permits.some(p=>p&&window.SafePermitStatusDisplay&&!SafePermitStatusDisplay.isLegacy(p.status)))return 'other';
     if(permits.some(p=>p?.status==='Pending Supervisor Review'))return 'review';
     const ended=Date.parse(task.endDate+'T'+task.endTime)<=Date.now();
@@ -242,15 +277,18 @@
     if(!bar){
       bar=node('div');bar.id='taskToolbar';bar.className='sp-task-toolbar';
       const search=node('input');search.type='search';search.id='taskSearch';search.autocomplete='off';
+      const searchLabel=node('label');searchLabel.htmlFor=search.id;searchLabel.className='sp-task-search-label';
       search.addEventListener('input',()=>{query=search.value.trim().toLowerCase();render();});
       const chips=node('div');chips.className='sp-task-filters';chips.setAttribute('role','group');
       [['all','All','الكل'],...GROUPS].forEach(([key,en,ar])=>{
         const chip=node('button');chip.type='button';chip.className='sp-task-filter';chip.dataset.view=key;chip.dataset.en=en;chip.dataset.ar=ar;
-        chip.addEventListener('click',()=>{view=key;render();});chips.append(chip);
+        chip.addEventListener('click',()=>{view=key;const url=new URL(location.href);url.searchParams.set('view',key);history.replaceState(null,'',url);render();});chips.append(chip);
       });
-      bar.append(search,chips);list.before(bar);
+      bar.append(searchLabel,search,chips);list.before(bar);
     }
     bar.querySelector('input').placeholder=pick('Search by task, location or worker','ابحث بالمهمة أو الموقع أو العامل');
+    bar.querySelector('.sp-task-search-label').textContent=pick('Search assignments','البحث في التكليفات');
+    bar.querySelector('.sp-task-filters').setAttribute('aria-label',pick('Filter assignments','تصفية التكليفات'));
     bar.querySelector('input').setAttribute('aria-label',bar.querySelector('input').placeholder);
     bar.querySelectorAll('.sp-task-filter').forEach(chip=>{
       chip.textContent=pick(chip.dataset.en,chip.dataset.ar)+' · '+counts[chip.dataset.view];
@@ -261,30 +299,36 @@
   }
   function render(){
     if(api.readError){
+      document.getElementById('taskEditor').hidden=true;
+      if(document.getElementById('taskToolbar'))document.getElementById('taskToolbar').hidden=true;
       list.replaceChildren();feedback.dataset.state='error';
       message(pick('Work assignments could not be loaded. Retry the server request.','تعذر تحميل تكليفات العمل. أعد محاولة الطلب من الخادم.'),true);
-      const retry=node('button',pick('Retry','إعادة المحاولة'));retry.type='button';retry.className='btn btn-secondary';
-      retry.addEventListener('click',async()=>{retry.disabled=true;try{await api.refresh();}catch(_){/* render the recoverable error */}render();});
+      const retry=node('button',pick('Refresh assignments','تحديث التكليفات'));retry.type='button';retry.className='sp-btn sp-btn--secondary';
+      retry.addEventListener('click',refreshTasks);
       feedback.append(retry);return;
     }
     if (window.SafePermitData?.permitsAvailable === false) {
+      document.getElementById('taskEditor').hidden=true;
+      if(document.getElementById('taskToolbar'))document.getElementById('taskToolbar').hidden=true;
       list.replaceChildren();
       feedback.dataset.state = 'error';
       message(pick('Permit statuses are unavailable. Retry the server request before preparing a permit.', 'حالات التصاريح غير متاحة. أعد محاولة الطلب من الخادم قبل تجهيز تصريح.'), true);
-      return;
+      const retry=node('button',pick('Refresh assignments and permits','تحديث التكليفات والتصاريح'));retry.type='button';retry.className='sp-btn sp-btn--secondary';retry.addEventListener('click',refreshTasks);feedback.append(retry);return;
     }
     if (feedback.dataset.state === 'error') message('');
     if(!accessState())return;
+    document.getElementById('taskEditor').hidden=worker||!supervisorReady;
     list.replaceChildren();const tasks=api.list();
-    feedback.dataset.state=tasks.length?'ready':'empty';
-    if(!tasks.length){list.append(node('h3',pick(worker?'No tasks assigned to your account yet':'No assignments created yet',worker?'لم تُسند مهام إلى حسابك بعد':'لم تُنشأ تكليفات بعد')),node('p',pick(worker?'Signed in as '+user.name+'. Ask your supervisor to select this account when assigning work. No permit request is needed until a task is assigned.':'Create a task above and select its workers. Each worker will see their own request under My tasks.',worker?'أنت داخل بحساب '+user.name+'. اطلب من المشرف اختيار هذا الحساب عند إسناد المهمة. لا تحتاج طلب تصريح قبل أن تُكلّف بمهمة.':'أنشئ المهمة أعلاه وحدد عمالها. يظهر لكل عامل طلبه الخاص ضمن مهامي.')));return;}
-    if(worker){tasks.forEach(task=>list.append(workerTask(task)));return;}
+    feedback.dataset.state=refreshing?'loading':tasks.length?'ready':'empty';
+    if(!tasks.length){if(document.getElementById('taskToolbar'))document.getElementById('taskToolbar').hidden=true;list.append(node('h3',pick(worker?'No tasks assigned to your account yet':'No assignments created yet',worker?'لم تُسند مهام إلى حسابك بعد':'لم تُنشأ تكليفات بعد')),node('p',pick(worker?'Signed in as '+user.name+'. Ask your supervisor to select this account when assigning work. No permit request is needed until a task is assigned.':'Create a task above and select its workers. Each worker will see their own request under My tasks.',worker?'أنت داخل بحساب '+user.name+'. اطلب من المشرف اختيار هذا الحساب عند إسناد المهمة. لا تحتاج طلب تصريح قبل أن تُكلّف بمهمة.':'أنشئ المهمة أعلاه وحدد عمالها. يظهر لكل عامل طلبه الخاص ضمن مهامي.')));return;}
     const grouped=tasks.map(task=>({task,group:taskGroup(task)}));
-    const counts={all:grouped.length,review:0,hazards:0,open:0,finished:0,other:0};grouped.forEach(g=>{counts[g.group]++;});
+    const counts=Object.fromEntries([['all',grouped.length],...GROUPS.map(([key])=>[key,0])]);grouped.forEach(g=>{counts[g.group]++;});
     toolbar(counts);
+    document.getElementById('taskToolbar').hidden=false;
     const haystack=task=>[task.title,task.description,task.site,task.area,...task.workers.map(w=>w.name)].join(' ').toLowerCase();
     const shown=grouped.filter(g=>(view==='all'||g.group===view)&&(!query||haystack(g.task).includes(query)));
-    if(!shown.length){list.append(node('p',pick('No assignments match. Clear the search or choose another filter.','لا توجد تكليفات مطابقة. امسح البحث أو اختر فلترًا آخر.')));return;}
+    if(!shown.length){list.append(node('p',pick('No assignments match. Clear the search or choose another filter.','لا توجد تكليفات مطابقة. امسح البحث أو اختر فلترًا آخر.')));const clear=node('button',pick('Clear search and filters','مسح البحث والفلاتر'));clear.type='button';clear.className='sp-btn sp-btn--secondary';clear.addEventListener('click',()=>{query='';view='all';document.querySelector('#taskToolbar input').value='';render();});list.append(clear);return;}
+    if(worker){shown.forEach(({task})=>list.append(workerTask(task)));return;}
     GROUPS.forEach(([key,en,ar])=>{
       const rows=shown.filter(g=>g.group===key).sort((a,b)=>key==='finished'?deadline(b.task)-deadline(a.task):deadline(a.task)-deadline(b.task));
       if(!rows.length)return;
@@ -293,13 +337,14 @@
       section.append(heading,...rows.map(g=>supervisorTask(g.task)));list.append(section);
     });
   }
-  language();document.addEventListener('safepermit:languagechange',()=>{language();try{render();}catch(error){message(error.message,true);}});
+  language();document.addEventListener('safepermit:languagechange',()=>{language();pageActions.setAttribute('aria-label',pick('Assignment page actions','إجراءات صفحة التكليفات'));refresh.textContent=pick('Refresh assignments','تحديث التكليفات');pageActions.querySelectorAll('a').forEach(a=>{a.textContent=a.hash==='#taskListTitle'?pick('View assignments','عرض التكليفات'):pick('Plan a task','تخطيط مهمة');});try{render();}catch(error){message(error.message,true);}});
   document.getElementById('taskEditor').hidden=worker;
   if(!accessState())return;
-  (async()=>{try{
-    await api.ready;
-    render();
-    if(!worker){
+  async function initializeSupervisor(){
+    if(worker||supervisorReady||api.readError||window.SafePermitData?.permitsAvailable===false)return;
+    const workers=api.serverMode?await api.workers():SafePermitAccounts.listUsers().filter(u=>u.role==='Worker'&&u.status==='Active');
+    document.getElementById('taskEditor').hidden=false;
+    {
       if(api.serverMode){const select=document.querySelector('#taskForm [name=permitType]');select.replaceChildren(new Option(pick('Select work type','اختر نوع العمل'),''));api.permitTypes().forEach(type=>{const option=new Option(type.name,type.id);option.dataset.name=type.name;select.add(option);});}
       const form=document.getElementById('taskForm'),sites=api.locations(),site=form.elements.siteId,area=form.elements.areaId;
       sites.forEach(s=>site.add(new Option(s.name,s.id)));
@@ -320,7 +365,6 @@
       };
       ['startDate','startTime'].forEach(n=>form.elements[n].addEventListener('change',fillEnd));
       ['endDate','endTime'].forEach(n=>form.elements[n].addEventListener('input',()=>{delete form.elements.endDate.dataset.auto;}));
-      const workers=api.serverMode?await api.workers():SafePermitAccounts.listUsers().filter(u=>u.role==='Worker'&&u.status==='Active');
       const target=document.getElementById('taskWorkers');
       // A list the supervisor can search, tick one by one, or select all at once.
       const bar=node('div'),search=node('input'),allBox=node('label'),all=node('input'),count=node('span'),rowsBox=node('div');
@@ -355,9 +399,15 @@
         message(pick('Editing “'+task.title+'”. Workers keep their assignment; a worker who must correct a permit will see the new scope.','تعديل «'+task.title+'». يبقى العمال مكلّفين؛ والعامل الذي يصحّح تصريحه سيرى النطاق الجديد.'));
         document.getElementById('taskEditor').scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});form.elements.title.focus();
       };
-      form.addEventListener('submit',async event=>{event.preventDefault();const button=form.querySelector('[type=submit]');button.disabled=true;try{const data=Object.fromEntries(new FormData(form));data.workerIds=[...form.querySelectorAll('[name=workerIds]:checked')].map(e=>e.value);data.hazards=hazardEditor.read();if(editing){const wasRecommended=api.stageOf(editing)==='recommended';await api.update(editing.id,data);endEdit();render();message(wasRecommended?pick('Scope updated. Because it changed after the recommendation, the safety officer will review the hazards again before you can release the task.','تم تحديث النطاق. ولأنه تغيّر بعد التوصية، سيراجع موظف السلامة المخاطر من جديد قبل أن تتمكن من إطلاق المهمة.'):pick('Scope updated. Workers with a returned permit will see the new scope when they correct it.','تم تحديث النطاق. العامل الذي أُرجع تصريحه سيرى النطاق الجديد عند التصحيح.'));return;}await api.create(data);form.reset();hazardEditor=window.SafePermitTaskHazards.editor(hazardHost,null);area.replaceChildren(new Option(pick('Select site first','اختر الموقع أولًا'),''));area.disabled=true;render();message(pick('Task saved and sent to the safety officer for a hazard recommendation. You release it to the workers afterwards. Work is not authorized yet.','حُفظت المهمة وأُرسلت إلى موظف السلامة لتوصية المخاطر. تطلقها للعمال بعد ذلك. لم يُسمح ببدء العمل بعد.'));}catch(error){message(error.message,true);}finally{button.disabled=false;}});
+      form.addEventListener('submit',async event=>{event.preventDefault();const button=form.querySelector('[type=submit]');if(button.disabled)return;button.disabled=true;try{const data=Object.fromEntries(new FormData(form));data.workerIds=[...form.querySelectorAll('[name=workerIds]:checked')].map(e=>e.value);data.hazards=hazardEditor.read();if(editing){const wasRecommended=api.stageOf(editing)==='recommended';await api.update(editing.id,data);endEdit();render();message(wasRecommended?pick('Scope updated. Because it changed after the recommendation, the safety officer will review the hazards again before you can release the task.','تم تحديث النطاق. ولأنه تغيّر بعد التوصية، سيراجع موظف السلامة المخاطر من جديد قبل أن تتمكن من إطلاق المهمة.'):pick('Scope updated. Workers with a returned permit will see the new scope when they correct it.','تم تحديث النطاق. العامل الذي أُرجع تصريحه سيرى النطاق الجديد عند التصحيح.'));return;}await api.create(data);form.reset();hazardEditor=window.SafePermitTaskHazards.editor(hazardHost,null);area.replaceChildren(new Option(pick('Select site first','اختر الموقع أولًا'),''));area.disabled=true;render();message(pick('Task saved and sent to the safety officer for a hazard recommendation. You release it to the workers afterwards. Work is not authorized yet.','حُفظت المهمة وأُرسلت إلى موظف السلامة لتوصية المخاطر. تطلقها للعمال بعد ذلك. لم يُسمح ببدء العمل بعد.'));}catch(error){if(api.readError)render();else message(requestError(error),true);}finally{button.disabled=false;}});
     }
-  }catch(error){message(error.message,true);document.getElementById('taskEditor').hidden=true;}})();
+    supervisorReady=true;
+  }
+  (async()=>{try{await api.ready;render();await initializeSupervisor();}catch(error){message(requestError(error),true);document.getElementById('taskEditor').hidden=true;const retry=node('button',pick('Retry loading assignments','إعادة تحميل التكليفات'));retry.type='button';retry.className='sp-btn sp-btn--secondary';retry.addEventListener('click',refreshTasks);feedback.append(retry);}})();
+  const pageActions=node('nav');pageActions.className='sp-task-page-actions';pageActions.setAttribute('aria-label',pick('Assignment page actions','إجراءات صفحة التكليفات'));
+  const refresh=node('button',pick('Refresh assignments','تحديث التكليفات'));refresh.type='button';refresh.className='sp-btn sp-btn--secondary';refresh.addEventListener('click',refreshTasks);pageActions.append(refresh);
+  if(!worker){for(const [id,en,ar] of [['taskListTitle','View assignments','عرض التكليفات'],['taskEditorTitle','Plan a task','تخطيط مهمة']]){const link=node('a',pick(en,ar));link.href='#'+id;link.className='sp-btn sp-btn--secondary';pageActions.append(link);document.getElementById(id).tabIndex=-1;}}
+  document.querySelector('.active-header').append(pageActions);
   window.addEventListener('storage',()=>{try{render();}catch(error){message(error.message,true);}});
   window.addEventListener('safepermit:permits-updated',()=>{try{render();}catch(error){message(error.message,true);}});
 })();

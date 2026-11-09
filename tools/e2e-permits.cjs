@@ -295,7 +295,11 @@ function session() {
 
     // ================= slice 4f part 2: risk register, passports, incidents and the SIMOPS scan through the command center =================
     const blockersOf = n => b.eval(async n => { const p = (await (await fetch('/api/permits')).json()).find(x => x.permitNumber === n); return (await (await fetch('/api/safety/review/' + p.id)).json()).blockers; }, n);
-    const fillForm = fields => b.eval(fields => { const f = document.getElementById('suite-form'); for (const [k, v] of Object.entries(fields)) { const e = f.elements[k]; if (!e) throw Error('no field ' + k); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); } f.requestSubmit(); }, fields);
+    const fillForm = async fields => {
+      await b.eval(fields => { const f = document.getElementById('suite-form'); for (const [k, v] of Object.entries(fields)) { const e = f.elements[k]; if (!e) throw Error('no field ' + k); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); } f.requestSubmit(); }, fields);
+      // SQL may commit before the UI finishes its awaited refresh/close. Do not navigate through an active save/dirty guard.
+      await until(() => document.getElementById('suite-editor').hidden, 'record saved and editor closed');
+    };
     const openSection = async hash => { await go('/safety/risk-command-center/?id=' + number2 + '#' + hash); await until(h => !!document.getElementById('suite-new') && location.hash === '#' + h, 'command center ' + hash, hash); await delay(600); };
 
     await openSection('risks');

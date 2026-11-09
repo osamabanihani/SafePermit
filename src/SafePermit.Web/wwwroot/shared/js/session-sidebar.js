@@ -181,7 +181,7 @@
     // original navigation survives inside native accessible <details> groups.
     const priorities = {
       worker: ["home", "dashboard", "create", "permits", "drafts", "returned", "notifications"],
-      supervisor: ["home", "dashboard", "assignments", "pending", "supervision", "reviewed", "notifications"],
+      supervisor: ["home", "dashboard", "assignments", "pending", "completion", "supervision", "reviewed", "notifications"],
       safety: ["home", "dashboard", "pending", "highRisk", "stopworks", "resume", "notifications"],
       admin: ["home", "dashboard", "pending", "active", "approved", "notifications"]
     };
