@@ -1,5 +1,7 @@
 # P1-A backup / restore safety correction — separate proposal, NOT executed
 
+Historical P2 proposal. The subsequent **tooling implementation and synthetic tests** are recorded in [report 19](19-p1-a-safe-recovery-tooling-verification.md). No actual rehearsal/Dev change is implied; this proposal's execution limits remain in force.
+
 2026-11-09. Prepared during P2-A at the user's request. **No backup, restore, migration, actual database cleanup or replacement of the deployment scripts was performed.** This is the reviewable correction specification for a separately authorized P1-A implementation/rehearsal. It does not authorize touching SafePermit_Dev or production.
 
 ## Confirmed current hazards

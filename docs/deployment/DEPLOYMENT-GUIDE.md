@@ -74,7 +74,7 @@ Then from outside: `curl -I https://<host>/` (check headers and HTTPS redirect f
 - **PENDING (needs infrastructure):** the monitor, alert rules and log shipping are yours to set up.
 
 ## 10. Backup, restore, rollback
-See `docs/deployment/BACKUP-RESTORE.md`. Short version: take a verified full backup before every migration (`deploy/sql/backup.sql`); keep the previous publish folder; to roll back code, redeploy the previous folder (only if no migration was applied, otherwise restore the pre-migration backup); prove restores regularly with `deploy/sql/restore-verify.sql`.
+See `docs/deployment/BACKUP-RESTORE.md`. The old SQL entry points are disabled because they could overwrite/delete existing resources. Use the independent `tools/SafePermit.Recovery` explicit-instance, signed-plan workflow only after reviewing its preconditions and obtaining separate operation approval. Backup, new-target restore rehearsal and verification are distinct; actual rehearsal/production acceptance remains required. Keep the previous publish folder and prefer compatible code rollback. Never automatically replace a populated database after a migration failure; preserve new permits/audit/payments and obtain a separately reviewed repair/recovery decision. No automated database cleanup is provided.
 
 ## 11. Troubleshooting
 | Symptom | Likely cause and action |

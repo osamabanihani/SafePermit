@@ -5,5 +5,9 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/SafePermit.Web.Tests/SafePermit.Web.Tests.csproj" />
+    <Project Path="tests/SafePermit.Recovery.Tests/SafePermit.Recovery.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/SafePermit.Recovery/SafePermit.Recovery.csproj" />
   </Folder>
 </Solution>
