@@ -7,6 +7,7 @@ const assert = require('node:assert/strict');
 const http = require('http');
 const crypto = require('crypto');
 const { startHost, delay } = require('./harness.cjs');
+const billingReady = require('../helpers/billing-ready.cjs');
 
 const SECRET = 'whsec_browser_test_secret';
 const day = offset => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
@@ -100,7 +101,9 @@ test('server-mode owner sign-in, billing page and online payment', { timeout: 90
     await t.test('the company Admin saves billing details and asks for a quotation on the server', async () => {
       await b.signIn(world.people.admin);
       await b.goto('/admin/subscription/');
-      await b.until(() => !!document.getElementById('billingProfileForm'), 'billing page');
+      // DOM presence precedes the asynchronous GET and handler binding. requestSubmit()
+      // bypasses the disabled button, so wait for actual user-actionable readiness.
+      await billingReady(b);
       await b.eval(() => { const f = document.getElementById('billingProfileForm'); f.elements.legalName.value = 'Acme Industries'; f.elements.billingEmail.value = 'ap@acme.test'; f.requestSubmit(); });
       await b.until(() => /Billing details saved/.test(document.getElementById('commercialFeedback').textContent), 'profile saved');
       assert.equal(await b.eval(() => /this browser only/i.test(document.getElementById('commercialFeedback').textContent)), false);

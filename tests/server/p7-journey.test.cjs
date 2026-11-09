@@ -3,8 +3,11 @@ const fs = require('node:fs'), path = require('node:path');
 const { serverUi } = require('./ui-harness.cjs');
 
 test('P7-A real Worker/Supervisor journeys on guarded disposable SQL', { timeout: 900000 }, async t => {
+  // New runs must not overwrite the committed P7 delivery's historical evidence.
+  // Prepare artifacts before starting SQL/browser fixtures, so an output error cannot leak them.
+  const runs = path.resolve(__dirname, '../../docs/qa/p7-a/runs'); fs.mkdirSync(runs, { recursive: true });
+  const out = fs.mkdtempSync(path.join(runs, 'run-'));
   const ui = await serverUi({ port: 5343 }), { b, sessions, people } = ui;
-  const out = path.join(ui.host.repo, 'docs/qa/p7-a'); fs.mkdirSync(out, { recursive: true });
   const until = (fn, name, arg) => b.until(fn, name, arg);
   const cardText = () => b.eval(() => document.getElementById('taskList').textContent);
   const pageErrors = [], offErrors = b.on('Runtime.exceptionThrown', e => pageErrors.push(e.params.exceptionDetails.text));

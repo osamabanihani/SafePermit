@@ -48,9 +48,17 @@ test('Animated SafePermit theme: real transitions, accessibility and resilient f
    const focus=await b.eval(()=>{const button=document.querySelector('[data-sp-theme-toggle]');button.focus();return getComputedStyle(button).outlineStyle;});
    assert.equal(focus,'solid');assert.deepEqual(b.errors,[]);
   });
-  await t.test('every role uses the circular transition from its actual account preferences on desktop and Arabic mobile',async()=>{
+ }finally{await b.close();}
+});
+
+// Each independent role owns its browser and the original 90s budget. The old
+// aggregate budget included 16 real 1300ms transitions, 8 reduced-motion changes,
+// 24 role-page navigations and all five preceding scenarios.
+for(const role of ['worker','supervisor','safety','admin']) test('Animated theme account preferences: '+role+' desktop and Arabic mobile', {timeout:90000}, async()=>{
+ const b=await launch(path.resolve(__dirname,'../src/SafePermit.Web/wwwroot'));
+ try{
    async function until(fn){for(let n=0;n<100;n++){if(await b.eval(fn))return;await b.delay(30);}throw Error('Timed out '+fn);}
-   for(const role of ['worker','supervisor','safety','admin'])for(const [width,lang,motion] of [[1440,'en','no-preference'],[390,'ar','no-preference'],[390,'ar','reduce']]){
+   for(const [width,lang,motion] of [[1440,'en','no-preference'],[390,'ar','no-preference'],[390,'ar','reduce']]){
     await b.goto('/auth/login/');await b.eval(lang=>{localStorage.setItem('safePermitTheme','light');localStorage.setItem('safePermitLanguage',lang)},lang);
     await b.command('Emulation.setDeviceMetricsOverride',{width,height:1000,deviceScaleFactor:1,mobile:width<600});
     await b.command('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:motion}]});
@@ -79,6 +87,5 @@ test('Animated SafePermit theme: real transitions, accessibility and resilient f
     assert.equal(await b.eval(()=>roleTransitions),expected,'active choice should not animate');
     assert.deepEqual(b.errors,[]);
    }
-  });
  }finally{await b.close();}
 });
