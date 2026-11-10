@@ -79,13 +79,18 @@ test('Phase 2: contextual QR, role navigation, filters and safety-preserving dee
     });
 
     await t.test('QR retains identity through a language change and restores focus after a record refresh',async()=>{
+      try {
       await goto('/worker/permits/?q=1876');
       await b.eval(()=>{const button=document.querySelector('#permitTableBody tr:not(.is-hidden) .sp-qr-entry');button.focus();button.click();window.dispatchEvent(new CustomEvent('safepermit:permits-updated'));});await b.delay(120);
       await b.eval(()=>SafePermitI18n.setLanguage('ar'));await b.delay(120);
       assert.equal(await b.eval(()=>document.querySelector('.sp-qr-panel bdi').textContent),permit.id);
       assert.match(await b.eval(()=>document.querySelector('.sp-qr-warning').textContent),/غير موثّق/);
-      await b.key('Escape');assert.equal(await b.eval(()=>document.activeElement.dataset.permitId),permit.id);
-      await b.eval(()=>SafePermitI18n.setLanguage('en'));await b.delay(100);
+      await b.key('Escape');
+      // Locale/render work can replace the opener asynchronously. Assert the
+      // eventual focused identity, not CDP key-dispatch completion timing.
+      for(let i=0;i<100&&await b.eval(()=>document.activeElement.dataset.permitId)!==permit.id;i++)await b.delay(30);
+      assert.equal(await b.eval(()=>document.activeElement.dataset.permitId),permit.id);
+      } finally { await b.eval(()=>SafePermitI18n.setLanguage('en'));await b.delay(100); }
     });
 
     await t.test('all four roles expose only their own authorized navigation, with urgent tools promoted',async()=>{

@@ -70,9 +70,8 @@ function session() {
 
     b = await launch(repo);
     await b.command('Emulation.setDeviceMetricsOverride', { width: 1280, height: 1000, deviceScaleFactor: 1, mobile: false });
-    const go = async url => { await b.command('Page.navigate', { url: origin + url }); await delay(1500); };
+    const { go, until } = require('./e2e-browser-waits.cjs').browserWaits(b, origin);
     const shot = async name => { const s = await b.command('Page.captureScreenshot', { format: 'png' }); fs.writeFileSync(path.join(outDir, name + '.png'), Buffer.from(s.data, 'base64')); };
-    async function until(fn, label, arg) { for (let i = 0; i < 60; i++) { if (await b.eval(fn, arg)) return true; await delay(250); } throw Error('timeout: ' + label); }
     async function signIn(email, password) {
       await go('/auth/login/');
       await b.eval(({ email, password }) => { const e = document.getElementById('email'), p = document.getElementById('password'); e.value = email; p.value = password; e.dispatchEvent(new Event('input', { bubbles: true })); p.dispatchEvent(new Event('input', { bubbles: true })); document.getElementById('loginForm').requestSubmit(); }, { email, password });

@@ -67,49 +67,94 @@
     return list;
   }
 
-  // The safety officer's section on the Pending safety reviews page.
+  // Existing task recommendations, separate from individual permit decisions.
+  const taskDrafts = new Map();
+  let queueWrites = 0, queueReadBusy = false, queueNotice = null;
+  function remember(host) {
+    host.querySelectorAll('[data-task-id]').forEach(card => { if (card.readDraft) taskDrafts.set(card.dataset.taskId, card.readDraft()); });
+  }
+  const queueError = error => root.SafePermitJourney?.requestError(error) || error.message;
+  async function refreshSafetyQueue(host) {
+    if (queueReadBusy || queueWrites) return;
+    remember(host); queueReadBusy = true; mountSafetyQueue(host);
+    try { await api().refresh(); queueNotice = null; }
+    catch (error) { queueNotice = [queueError(error), queueError(error), true]; }
+    finally { queueReadBusy = false; mountSafetyQueue(host); }
+  }
+  function retryButton(host) {
+    const retry = node('button', pick('Refresh task recommendations', 'تحديث توصيات المهام')); retry.type = 'button'; retry.className = 'sp-btn sp-btn--secondary';
+    retry.disabled = queueReadBusy || !!queueWrites; retry.onclick = () => refreshSafetyQueue(host); return retry;
+  }
   function mountSafetyQueue(host) {
+    if (queueWrites) return;
+    remember(host); host.replaceChildren();
     const user = actor();
-    host.replaceChildren();
     if (!api() || user?.role !== 'Safety Officer') { host.hidden = true; return; }
-    let tasks; try { tasks = api().safetyQueue(); } catch (_) { host.hidden = true; return; }
-    if (!tasks.length) { host.hidden = true; return; }
-    host.hidden = false;
-    host.append(node('h2', pick('Task hazards awaiting your recommendation', 'مخاطر مهام بانتظار توصيتك') + ' · ' + tasks.length),
-      node('p', pick('The supervisor proposed these hazards and controls before assigning the work. Adjust them, then recommend or return. Workers receive the recommended hazards locked and can only add to them.', 'اقترح المشرف هذه المخاطر والإجراءات قبل إسناد العمل. عدّلها ثم أوصِ بها أو أعدها. يستلم العمال المخاطر الموصى بها مقفلة ولا يستطيعون إلا الإضافة عليها.'), 'sp-th__lede'));
+    host.hidden = false; host.setAttribute('aria-busy', String(queueReadBusy));
+    host.append(node('h2', pick('Task safety recommendations', 'توصيات سلامة المهام')));
+    if (queueReadBusy) { host.append(node('p', pick('Loading current task recommendations…', 'جارٍ تحميل توصيات المهام الحالية…'))); return; }
+    if (api().readError) {
+      const error = node('p', pick('Task recommendations are unavailable. Refresh before making a decision; this is not an empty queue.', 'توصيات المهام غير متاحة. حدّث الحالة قبل القرار؛ هذه ليست قائمة فارغة.')); error.setAttribute('role', 'alert');
+      host.append(error, retryButton(host)); return;
+    }
+    let tasks; try { tasks = api().safetyQueue(); } catch (error) { host.append(node('p', queueError(error)), retryButton(host)); return; }
+    if (queueNotice) { const feedback = node('p', pick(queueNotice[0], queueNotice[1])); feedback.setAttribute('role', queueNotice[2] ? 'alert' : 'status'); host.append(feedback); }
+    if (!tasks.length) { host.append(node('p', pick('No task is awaiting your recommendation. Returned tasks stay with the supervisor until resubmitted. Individual permit reviews are listed below.', 'لا توجد مهمة بانتظار توصيتك. تبقى المهام المعادة عند المشرف حتى يعيد إرسالها. مراجعات التصاريح الفردية مدرجة أدناه.'))); return; }
+    host.append(node('p', pick('Review the proposed hazards and controls, then recommend or return to the supervisor. The supervisor releases the task afterwards. A recommendation does not authorize work.', 'راجع المخاطر والضوابط المقترحة، ثم أوصِ بها أو أعدها للمشرف. يطلق المشرف المهمة بعد ذلك. التوصية لا تسمح ببدء العمل.'), 'sp-th__lede'));
     tasks.forEach(task => {
-      const card = node('article', undefined, 'sp-th__card');
+      const draft = taskDrafts.get(task.id);
+      const card = node('article', undefined, 'sp-th__card'); card.dataset.taskId = task.id;
       card.append(node('h3', task.title), node('p', [task.site + ' · ' + task.area, pick('Supervisor: ', 'المشرف: ') + task.supervisorName, task.startDate + ' → ' + task.endDate].join(' · '), 'sp-th__meta'), node('p', task.description, 'sp-th__desc'));
-      const editHost = node('div'), ed = editor(editHost, task.baseline.hazards);
-      card.append(editHost);
-      const label = node('label', pick('Comment (required if you return it)', 'تعليق (مطلوب إذا أعدتها)'), 'sp-th__sub'), comment = node('textarea'); comment.rows = 2; comment.maxLength = 500;
-      const feedback = node('p', undefined, 'sp-th__feedback'); feedback.setAttribute('role', 'status');
+      const editHost = node('div'), ed = editor(editHost, draft?.hazards || task.baseline.hazards); card.append(editHost);
+      const label = node('label', pick('Comment (required when returning)', 'تعليق (مطلوب عند الإعادة)'), 'sp-th__sub'), comment = node('textarea'); comment.rows = 2; comment.maxLength = 500; comment.value = draft?.comment || ''; label.append(comment);
+      card.readDraft = () => ({ hazards: ed.read(), comment: comment.value });
+      const feedback = node('p', undefined, 'sp-th__feedback'); feedback.setAttribute('role', 'status'); feedback.tabIndex = -1;
       const actions = node('div', undefined, 'sp-th__actions');
-      const ok = node('button', pick('Recommend these hazards', 'التوصية بهذه المخاطر')), back = node('button', pick('Return to supervisor', 'إعادتها للمشرف'));
+      const ok = node('button', pick('Recommend to supervisor', 'التوصية للمشرف')), back = node('button', pick('Return to supervisor', 'إعادتها للمشرف'));
       ok.type = back.type = 'button'; ok.className = 'sp-btn sp-btn--primary'; back.className = 'sp-btn sp-btn--secondary';
-      const run = (button, work) => async () => { button.disabled = true; try { await work(); mountSafetyQueue(host); } catch (error) { feedback.textContent = error.message; feedback.dataset.state = 'error'; button.disabled = false; } };
-      ok.addEventListener('click', run(ok, () => api().recommend(task.id, { hazards: ed.read(), comment: comment.value })));
-      back.addEventListener('click', run(back, () => api().sendBack(task.id, comment.value)));
-      actions.append(ok, back); card.append(label, comment, actions, feedback); host.append(card);
+      let pending = false, completed = false;
+      const run = (button, work, notice) => async () => {
+        if (pending || completed || button.disabled || queueReadBusy || api().readError) return;
+        pending = true; queueWrites++; card.setAttribute('aria-busy', 'true');
+        card.querySelectorAll('button,input,textarea,select').forEach(control => { control.disabled = true; });
+        let saved = false;
+        try { await work(); saved = completed = true; taskDrafts.delete(task.id); card.readDraft = null; queueNotice = notice; feedback.textContent = pick(notice[0], notice[1]); feedback.dataset.state = 'success'; }
+        catch (error) {
+          feedback.textContent = queueError(error); feedback.dataset.state = 'error'; feedback.setAttribute('role', 'alert'); feedback.focus();
+          const retry = retryButton(host); retry.disabled = false; feedback.append(document.createTextNode(' '), retry);
+        } finally {
+          pending = false; queueWrites--; card.setAttribute('aria-busy', 'false');
+          card.querySelectorAll('button,input,textarea,select').forEach(control => { control.disabled = completed; });
+          if (completed || api().readError || feedback.dataset.state === 'error') { ok.disabled = back.disabled = true; }
+          if (saved && !queueWrites) { card.readDraft = null; mountSafetyQueue(host); }
+        }
+      };
+      ok.addEventListener('click', run(ok, () => api().recommend(task.id, { hazards: ed.read(), comment: comment.value }), ['Recommended: '+task.title+'. The supervisor must release this task to its workers.','تمت التوصية: '+task.title+'. على المشرف إطلاق هذه المهمة لعمالها.']));
+      back.addEventListener('click', run(back, () => api().sendBack(task.id, comment.value), ['Returned to the assigned supervisor for correction. It returns to this queue only after resubmission.', 'أُعيدت للمشرف المعيّن للتصحيح. تعود إلى هذه القائمة بعد إعادة إرسالها فقط.']));
+      actions.append(ok, back); card.append(label, actions, feedback); host.append(card);
     });
   }
-
   function autoMount() {
     if (!/\/safety\/review-queue\//.test(location.pathname)) return;
-    const panel = document.querySelector('.safety-queue-panel');
-    if (!panel || !api()) return;
+    const panel = document.querySelector('.safety-queue-panel'); if (!panel || !api()) return;
+    panel.id = 'permitReviewQueue'; panel.tabIndex = -1;
     let host = document.getElementById('taskHazardQueue');
-    if (!host) { host = node('section', undefined, 'sp-th sp-th--queue'); host.id = 'taskHazardQueue'; host.hidden = true; panel.before(host); }
-    // The queue badge counts permits; tasks waiting for a recommendation are added on top, from the permit count the page painted.
+    if (!host) { host = node('section', undefined, 'sp-th sp-th--queue'); host.id = 'taskHazardQueue'; host.tabIndex = -1; panel.before(host); }
+    const nav = node('nav', undefined, 'sp-task-page-actions'); nav.setAttribute('aria-label', pick('Safety review page actions', 'إجراءات صفحة مراجعات السلامة'));
+    const links = [['#taskHazardQueue', 'Task recommendations', 'توصيات المهام'], ['#permitReviewQueue', 'Permit reviews', 'مراجعات التصاريح']];
+    links.forEach(([href, en, ar]) => { const a = node('a', pick(en, ar), 'sp-btn sp-btn--secondary'); a.href = href; a.dataset.en = en; a.dataset.ar = ar; nav.append(a); });
+    const refresh = node('button', pick('Refresh reviews', 'تحديث المراجعات'), 'sp-btn sp-btn--secondary'); refresh.type = 'button';
+    refresh.onclick = async () => { if (queueWrites || queueReadBusy) return; refresh.disabled = true; try { root.dispatchEvent(new Event('safepermit:queue-refresh')); await refreshSafetyQueue(host); } finally { refresh.disabled = false; paintBadge(); } }; nav.append(refresh);
+    document.querySelector('.safety-queue-header').append(nav);
     const paintBadge = () => {
       const badge = document.getElementById('queueBadge'); if (!badge) return;
-      if (badge.dataset.permitCount === undefined) badge.dataset.permitCount = String(parseInt(badge.textContent, 10) || 0);
-      let waiting = 0; try { waiting = api().safetyQueue().length; } catch (_) { waiting = 0; }
-      const total = Number(badge.dataset.permitCount) + waiting;
-      badge.textContent = total ? String(total) : '';
+      if (api().readError || root.SafePermitData?.permitsAvailable === false) { badge.textContent = ''; return; }
+      const permits = root.SafePermitData?.readPermits?.().filter(p => p.status === 'Pending Safety Review').length || 0;
+      const total = permits + api().safetyQueue().length; badge.textContent = total ? String(total) : '';
     };
     const show = () => { mountSafetyQueue(host); paintBadge(); };
-    show(); if (api().ready) api().ready.then(show); root.setTimeout(paintBadge, 600); root.addEventListener('safepermit:assignments-updated', show); root.addEventListener('storage', show);
+    document.addEventListener('safepermit:languagechange', () => { if (!queueWrites) show(); nav.querySelectorAll('a').forEach(a => { a.textContent = pick(a.dataset.en, a.dataset.ar); }); refresh.textContent = pick('Refresh reviews', 'تحديث المراجعات'); });
+    show(); if (api().ready) api().ready.then(show); root.addEventListener('safepermit:assignments-updated', show); root.addEventListener('safepermit:queue-loaded', paintBadge); root.addEventListener('storage', show);
   }
   document.addEventListener('DOMContentLoaded', autoMount);
 

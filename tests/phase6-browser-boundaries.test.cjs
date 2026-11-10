@@ -23,7 +23,8 @@ test('Phase 6 browser mutation boundaries and localized save feedback',{timeout:
    const before=await b.eval(()=>localStorage.getItem('safePermitSubmittedPermits'));
    await b.eval(()=>document.querySelector('[data-action=activate]').click());await b.delay(200);
    assert.equal(await b.eval(()=>localStorage.getItem('safePermitSubmittedPermits')),before);
-   assert.match(await b.eval(()=>document.getElementById('activationFeedback').textContent),/Basic Info/);
+   assert.equal(await b.eval(()=>document.querySelector('[data-action=activate]').disabled),true);
+   assert.match(await b.eval(()=>document.querySelector('[data-readiness]').textContent),/Basic Info/);
   });
   for(const page of ['risk-assessment','safety-checklist'])for(const lang of ['en','ar'])for(const theme of ['light','dark'])for(const width of [375,1440])await t.test(`${page} ${lang} ${theme} ${width}: keyboard save and localized live failure`,async()=>{
    await seed({safePermitLanguage:lang,safePermitTheme:theme});await b.command('Emulation.setDeviceMetricsOverride',{width,height:1000,deviceScaleFactor:1,mobile:width<600});

@@ -37,7 +37,7 @@
 
   const demoPermits = {};
 
-  let currentPermit = null;
+  let currentPermit = null, decisionPending = false;
 
   function openSidebar() {
     sidebar.classList.add("is-open");
@@ -614,6 +614,7 @@
   }
 
   submitDecisionButton.addEventListener("click", async function () {
+    if(decisionPending || submitDecisionButton.disabled)return;
     reviewMessage.className = "admin-review-message";
 
     if (
@@ -657,24 +658,40 @@
       return;
     }
 
+    decisionPending = true;submitDecisionButton.setAttribute("aria-busy","true");
+    decisionInputs.forEach(input=>{input.disabled=true;});comment.disabled=true;confirmation.disabled=true;
     submitDecisionButton.disabled = true;
-    let recorded = false;
+    let recorded = false, mustRefresh = false;
     try {
       const newStatus = await saveDecision(decision);
       recorded = true;
       showDecisionModal(decision, newStatus);
     } catch (error) {
       reviewMessage.className = "review-message is-error";
-      reviewMessage.textContent = "Decision not saved: " + (error.message || String(error));
+      reviewMessage.textContent = window.SafePermitJourney?.requestError(error) || "Decision not saved: " + (error.message || String(error));
+      mustRefresh = !Number.isInteger(error.status) || [403,404,409,503].includes(error.status);
+      if(mustRefresh){
+        const retry=document.createElement('button');retry.type='button';retry.className='sp-btn sp-btn--secondary';retry.textContent=document.documentElement.lang==='ar'?'تحديث التصريح قبل إعادة المحاولة':'Refresh permit before retrying';
+        retry.onclick=async()=>{retry.disabled=true;try{const latest=await window.SafePermitData.repository.getPermit(currentPermit.id);if(!latest||window.SafePermitData.permitsAvailable===false)throw Error(document.documentElement.lang==='ar'?'بيانات التصريح غير متاحة. حدّثها قبل إجراء آخر.':'Permit data is unavailable. Refresh before another action.');currentPermit=latest;renderPermit(latest);lockCompletedPermit();
+          const canReview=latest.status==='Pending Admin Approval' && window.SafePermitJourney?.describe(latest,'admin').known;
+          decisionInputs.forEach(input=>{input.disabled=!canReview;});comment.disabled=confirmation.disabled=submitDecisionButton.disabled=!canReview;
+          if(canReview)reviewMessage.textContent=document.documentElement.lang==='ar'?'تم تحديث الحالة؛ مدخلاتك محفوظة. راجع القرار قبل إعادة الإرسال.':'Current state refreshed; your inputs are kept. Review the decision before sending again.';
+          window.dispatchEvent(new Event('safepermit:permits-updated'));
+        }catch(e){reviewMessage.firstChild.textContent=window.SafePermitJourney?.requestError(e)||e.message;}finally{retry.disabled=false;}};
+        reviewMessage.append(document.createTextNode(' '),retry);
+      }
+      reviewMessage.tabIndex=-1;reviewMessage.focus();
     } finally {
-      submitDecisionButton.disabled = recorded;
+      decisionPending=false;submitDecisionButton.removeAttribute('aria-busy');
+      const disabled=recorded||mustRefresh||currentPermit?.status!=='Pending Admin Approval';
+      decisionInputs.forEach(input=>{input.disabled=disabled;});comment.disabled=confirmation.disabled=submitDecisionButton.disabled=disabled;
     }
   });
 
   function lockCompletedPermit() {
     if (
       !currentPermit ||
-      currentPermit.status === "Pending Admin Approval"
+      currentPermit.status === "Pending Admin Approval" && (!window.SafePermitJourney || window.SafePermitJourney.describe(currentPermit,"admin").known)
     ) {
       return;
     }

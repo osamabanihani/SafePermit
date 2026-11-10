@@ -7,6 +7,30 @@ function vocabulary(lang = 'en') {
   for (const name of ['permit-status-display.js', 'workflow-guidance.js']) vm.runInContext(fs.readFileSync(path.join(base, name), 'utf8'), context);
   return context.SafePermitJourney;
 }
+
+test('P7-B Safety/Admin next actions are navigation only and distinguish approval, activation, closure and expiry', () => {
+  for (const lang of ['en', 'ar']) {
+    const ui = vocabulary(lang), permit = { id: 'PTW-14', status: 'PENDING_SAFETY_REVIEW' };
+    assert.match(ui.describe(permit, 'safety').path, /safety\/review-permit/);
+    permit.status = 'PENDING_ADMIN_APPROVAL'; assert.match(ui.describe(permit, 'admin').path, /admin\/review-permit/);
+    permit.status = 'APPROVED'; assert.match(ui.describe(permit, 'admin').path, /status=approved/);
+    assert.match(ui.describe(permit, 'admin').body, lang === 'ar' ? /خطوتان|ليس نشطًا/ : /not Active/);
+    permit.status = 'ACTIVE'; permit.completionReport = { status: 'ACKNOWLEDGED' };
+    assert.match(ui.describe(permit, 'admin').path, /view=closure/);
+    permit.status = 'EXPIRED'; assert.equal(ui.describe(permit, 'admin').path, null);
+    assert.match(ui.describe(permit, 'admin').body, lang === 'ar' ? /النشطة فقط/ : /Active permits only/);
+    for (const role of ['safety', 'admin']) {
+      for (const status of ['ISSUED', 'UNKNOWN', null]) assert.equal(ui.describe({ id: 'PTW-1', status }, role).path, null);
+      const conflict = ui.describe({ id: 'PTW-1', serverStatus: 'STOPPED', status: 'Active' }, role);
+      assert.equal(conflict.known, false); assert.equal(conflict.path, null);
+    }
+    for (const status of [403, 404, 409, 503]) {
+      const message = ui.requestError({ status, message: 'unsafe raw provider details' });
+      assert.ok(message); assert.doesNotMatch(message, /unsafe raw provider/);
+      assert.ok(lang !== 'ar' || /[\u0600-\u06ff]/.test(message));
+    }
+  }
+});
 test('P7-A display model covers every LEGACY state without authorizing a transition', () => {
   const ui = vocabulary();
   for (const status of ['DRAFT', 'PENDING_SUPERVISOR_REVIEW', 'PENDING_SAFETY_REVIEW', 'PENDING_ADMIN_APPROVAL', 'APPROVED', 'ACTIVE', 'STOPPED', 'RETURNED_FOR_CORRECTION', 'EXPIRED', 'REJECTED', 'CANCELLED', 'CLOSED']) {

@@ -15,4 +15,20 @@
 #taskListTitle,#taskEditorTitle,#workerCompletionReport,#supervisorCompletionReport,#correctionAction,#safetyEvidenceTitle { scroll-margin-block-start:24px; }
 .sp-task-records[aria-busy="true"] { opacity:.7; }
 #taskToolbar .sp-task-filters { flex-wrap:wrap; }
+.admin-active-header { flex-wrap:wrap; }
+.admin-active-header > div { flex:1 1 580px; }
+.admin-active-header > button.sp-btn { min-height:44px; white-space:normal; }
+.active-card > .sp-journey-summary { grid-column:1/-1; padding-block-start:12px; border-block-start:1px solid var(--sp-border); }
+.active-card .sp-journey-summary > p { font-size:.875rem; line-height:1.65; }
+.safety-queue-header { flex-wrap:wrap; }
+.safety-queue-header .sp-task-page-actions { flex-basis:100%; margin-block:8px 0; }
+#taskHazardQueue { border-inline-start-width:1px; }
+#taskHazardQueue .sp-th__feedback { font-size:1rem; line-height:1.6; }
+#taskHazardQueue .sp-btn { min-height:44px; white-space:normal; }
+#permitDecision,#permitReviewQueue,#taskHazardQueue { scroll-margin-block-start:24px; }
+.resume-action-help { max-width:72ch; line-height:1.65; color:var(--sp-text-soft); }
+#resumeActionHelp { flex-basis:100%; }
+@media(max-width:760px) { .admin-active-header > div { flex:0 1 auto; } }
 @media(max-width:700px) { .sp-journey__actions { align-items:stretch; } .sp-journey__actions .sp-btn { flex:1 1 100%; } .sp-task-page-actions { align-items:stretch; } .sp-task-page-actions .sp-btn { flex:1 1 160px; } }
+
+.safety-queue-toolbar input::placeholder { color:var(--sp-text-soft); opacity:1; }

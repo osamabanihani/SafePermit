@@ -228,9 +228,10 @@ test('Phase 3 operational UX in a real browser', {timeout:180000}, async t => {
     });
     await t.test('open Stop-Work and other evidence blockers remain authoritative and failures retain input',async()=>{
       await stopped({}, {'safepermit:safety-suite:v1:stopworks':[{id:'S-QA',permitId:'PTW-8801',title:'Open gas alarm',status:'Stopped'}]});
-      await edit({reason:'Unverified test'});await b.eval(()=>document.getElementById('request').click());
-      await until(()=>document.getElementById('result').dataset.state==='error');
-      assert.match(await b.eval(()=>document.getElementById('result').textContent),/must be closed/);
+      await edit({reason:'Unverified test'});
+      assert.equal(await b.eval(()=>document.getElementById('request').disabled),true,'P7-B prevents a known-ineligible request before submission');
+      assert.match(await b.eval(()=>document.getElementById('resumeActionHelp').textContent),/Close the stop-work cases/);
+      assert.equal(await b.eval(()=>JSON.parse(localStorage.getItem('safePermitSubmittedPermits'))[0].status),'Stopped');
       assert.equal(await b.eval(()=>document.getElementById('reason').value),'Unverified test');
       await stopped({resumeRequest:{status:'Pending HSE Review',reason:'Controls'}},{'safepermit:safety-suite:v1:gates':[{id:'G-QA',permitId:'PTW-8801',title:'Gas test',status:'Open'}]});
       await edit({reviewer:'HSE',notes:'Evidence text',decision:'approve'});await b.eval(()=>document.getElementById('submit').click());

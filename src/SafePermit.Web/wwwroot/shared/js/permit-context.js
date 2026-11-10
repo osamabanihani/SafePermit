@@ -129,7 +129,7 @@
       loading: text("Loading permit records…", "جارٍ تحميل سجلات التصاريح…"),
       empty: text("No permit records in this view yet.", "لا توجد سجلات تصاريح في هذا العرض بعد."),
       filtered: text("No permits match these filters. Clear filters to see available records.", "لا تطابق أي تصاريح هذه المرشحات. امسح المرشحات لعرض السجلات المتاحة."),
-      ready: text(count + " matching permit records. Browser demo data only.", count + " من سجلات التصاريح المطابقة. بيانات تجريبية في هذا المتصفح فقط.")
+      ready: window.SafePermitData?.mode === "server" ? text(count + " matching permit records from the server.", count + " من سجلات التصاريح المطابقة من الخادم.") : text(count + " matching permit records. Browser demo data only.", count + " من سجلات التصاريح المطابقة. بيانات تجريبية في هذا المتصفح فقط.")
     };
     if(route==='worker/permits/'&&state==='filtered'&&!new URLSearchParams(location.search).has('q')&&!new URLSearchParams(location.search).has('risk')){
       const view=source.dataset.workerView;
@@ -202,6 +202,9 @@
     document.querySelectorAll('.sp-context-tool').forEach(link=>setText(link,text(link.dataset.contextEn,link.dataset.contextAr)));
     document.querySelectorAll('main section a[href]').forEach(link => {
       if (link.closest('aside,[role="dialog"]')) return;
+      // Journey anchors stay in this document. Adding returnTo changes the query,
+      // reloads the page and loses the native keyboard focus at the destination.
+      if (link.closest('.sp-journey') && (link.getAttribute('href') || '').startsWith('#')) return;
       if (link.hasAttribute("data-sp-context-back")) {
         if (returnUrl) {
           if (link.href !== returnUrl) link.href = returnUrl;

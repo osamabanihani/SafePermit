@@ -402,6 +402,7 @@
       });
       injectSubmittedPermits(permits);
       updateSummary();
+      window.dispatchEvent(new Event("safepermit:queue-loaded"));
       bindReviewLinks();
       applyFilters();
       queueState.set("ready");
@@ -414,6 +415,7 @@
     }
   }
   window.addEventListener("safepermit:permits-updated", loadQueue);
+  window.addEventListener("safepermit:queue-refresh", loadQueue);
   window.addEventListener("storage", event => {if (["safePermitSubmittedPermits","safePermitSubmittedPermit","safePermitPermits"].includes(event.key)) loadQueue();});
   loadQueue();
 })();

@@ -124,7 +124,7 @@ async function adminCancelAndClose(){
   const window={SafePermitData:{repository:{listKnownPermits:async()=>records.map(r=>({...r})),getPermit:async id=>{const r=records.find(p=>p.id===id);return r&&{...r}},
       savePermit:async p=>{saves.push(p);const i=records.findIndex(r=>r.id===p.id);records[i]=p;return p}}},
     SafePermitSafety:{list:async()=>stops},SafePermitAccounts:{sessionAccount:()=>({id:'a1',name:'Ada Admin'})},addEventListener(){}};
-  const ctx={window,document:{documentElement:{lang:'en'},getElementById:node},localStorage:{getItem:()=>null,setItem(){}},console};
+  const ctx={window,document:require('./helpers/admin-view-dom.cjs').adminViewDom(node),URLSearchParams,location:{search:''},CSS:{escape:String},localStorage:{getItem:()=>null,setItem(){}},console};
   vm.runInNewContext(shared("permit-status-display.js"),ctx);
   vm.runInNewContext(code,ctx);
   await new Promise(resolve=>setImmediate(resolve));
@@ -159,6 +159,8 @@ async function adminCancelAndClose(){
   assert.equal(feedback().dataset.state,'error');assert.match(feedback().textContent,/stop-work/i);
   assert.equal(saves.length,before);assert.equal(records.find(r=>r.id==='PTW-9200').status,'Active');
   stops=[{id:'SW-1',permitId:'PTW-9200',status:'Resolved'}];
+  await node('header').children.find(child=>child.tagName==='BUTTON').onclick();
+  await new Promise(resolve=>setImmediate(resolve));
   await click('confirm-close','PTW-9200','Work completed and the site was left clean.');
   const closed=records.find(r=>r.id==='PTW-9200');
   assert.equal(closed.status,'Closed');assert.equal(closed.closedBy,'Ada Admin');assert.equal(closed.closedById,'a1');

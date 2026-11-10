@@ -1,0 +1,928 @@
+{
+  "baselineCommit": "a4d2318734a3b1b89ca1849eafc935445053363e",
+  "startedAt": "2026-11-10T08:05:23.923Z",
+  "automaticRetries": 0,
+  "configuration": "Release",
+  "codeSnapshot": {
+    "files": 686,
+    "sha256": "2bd8c6d109096e47eb6b0cd372e3b786a1143a67dc4086bdf116e6efca6cabb9"
+  },
+  "node": "v24.21.0",
+  "dotnet": "10.0.403",
+  "results": [
+    {
+      "id": "r1-frontend",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "--test",
+        "--test-reporter=tap",
+        "--test-concurrency=2",
+        "tests/*.test.cjs"
+      ],
+      "startedAt": "2026-11-10T08:05:23.924Z",
+      "durationMs": 451008,
+      "exitCode": 0,
+      "signal": null,
+      "counts": {
+        "tests": 551,
+        "pass": 526,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 25,
+        "todo": 0
+      },
+      "log": "r1-frontend.log",
+      "logSha256": "6ebe6c291a6b2fb9c5fbd6ba2845e6609902dbf006119ba8fe5631e563318021"
+    },
+    {
+      "id": "r1-server-browser",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "--test",
+        "--test-reporter=tap",
+        "--test-concurrency=2",
+        "tests/server/*.test.cjs"
+      ],
+      "startedAt": "2026-11-10T08:12:54.932Z",
+      "durationMs": 560626,
+      "exitCode": 0,
+      "signal": null,
+      "counts": {
+        "tests": 143,
+        "pass": 143,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "log": "r1-server-browser.log",
+      "logSha256": "bdc8a4d1735ada89d8487b33ad6fcfecba616e7814a9a9c4f0f97bf0622a165e"
+    },
+    {
+      "id": "r1-backend",
+      "command": [
+        "dotnet",
+        "test",
+        "tests/SafePermit.Web.Tests",
+        "-c",
+        "Release",
+        "--no-restore",
+        "--no-build",
+        "-v",
+        "quiet"
+      ],
+      "startedAt": "2026-11-10T08:22:15.558Z",
+      "durationMs": 173687,
+      "exitCode": 0,
+      "signal": null,
+      "counts": {
+        "tests": 677,
+        "pass": 677,
+        "fail": 0,
+        "skipped": 0
+      },
+      "log": "r1-backend.log",
+      "logSha256": "681761bd6650e49a51b03700672e96f73b63bb990b6837648c319292e210a272"
+    },
+    {
+      "id": "r1-recovery",
+      "command": [
+        "dotnet",
+        "test",
+        "tests/SafePermit.Recovery.Tests",
+        "-c",
+        "Release",
+        "--no-restore",
+        "--no-build",
+        "-v",
+        "quiet"
+      ],
+      "startedAt": "2026-11-10T08:25:09.246Z",
+      "durationMs": 1270,
+      "exitCode": 0,
+      "signal": null,
+      "counts": {
+        "tests": 126,
+        "pass": 126,
+        "fail": 0,
+        "skipped": 0
+      },
+      "log": "r1-recovery.log",
+      "logSha256": "9610a98301ba8c09352db47b3837a33620a28400d13298bcd914944d2f832543"
+    },
+    {
+      "id": "r1-e2e-tasks",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "tools/e2e-tasks.cjs"
+      ],
+      "startedAt": "2026-11-10T08:25:10.516Z",
+      "durationMs": 39985,
+      "exitCode": 0,
+      "signal": null,
+      "counts": {
+        "checks": 13,
+        "pass": 13,
+        "fail": 0
+      },
+      "log": "r1-e2e-tasks.log",
+      "logSha256": "fb1f5ccc7941c5b5a6cfbf5dcc4cf78ac837c36c744656c41ba653a26596606f"
+    },
+    {
+      "id": "r1-e2e-permits",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "tools/e2e-permits.cjs"
+      ],
+      "startedAt": "2026-11-10T08:25:50.501Z",
+      "durationMs": 101504,
+      "exitCode": 0,
+      "signal": null,
+      "counts": {
+        "checks": 40,
+        "pass": 40,
+        "fail": 0
+      },
+      "log": "r1-e2e-permits.log",
+      "logSha256": "cecc7f987068a508d7783c8067ed0798f632e08ffa57eb32ab9604fa4543cf18"
+    },
+    {
+      "id": "r1-e2e-server-mode",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "tools/e2e-server-mode.cjs"
+      ],
+      "startedAt": "2026-11-10T08:27:32.006Z",
+      "durationMs": 44048,
+      "exitCode": 0,
+      "signal": null,
+      "counts": {
+        "checks": 42,
+        "pass": 42,
+        "fail": 0
+      },
+      "log": "r1-e2e-server-mode.log",
+      "logSha256": "482fd5339b0df3ca870d6e33fefdc9fde8b8a81c26273e2152d9c65340e49343"
+    },
+    {
+      "id": "r2-frontend",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "--test",
+        "--test-reporter=tap",
+        "--test-concurrency=2",
+        "tests/*.test.cjs"
+      ],
+      "startedAt": "2026-11-10T08:28:16.054Z",
+      "durationMs": 449667,
+      "exitCode": 0,
+      "signal": null,
+      "counts": {
+        "tests": 551,
+        "pass": 526,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 25,
+        "todo": 0
+      },
+      "log": "r2-frontend.log",
+      "logSha256": "187fc5521815b31b52f5658496ce5de60aa92e9a1be0c464c71a4297b13f3d02"
+    },
+    {
+      "id": "r2-server-browser",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "--test",
+        "--test-reporter=tap",
+        "--test-concurrency=2",
+        "tests/server/*.test.cjs"
+      ],
+      "startedAt": "2026-11-10T08:35:45.722Z",
+      "durationMs": 626067,
+      "exitCode": 0,
+      "signal": null,
+      "counts": {
+        "tests": 143,
+        "pass": 143,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "log": "r2-server-browser.log",
+      "logSha256": "cbad4c83b510e3439e421a3cf87a77b483efc805990e306f4fcbf8bcf8a01e48"
+    },
+    {
+      "id": "r2-backend",
+      "command": [
+        "dotnet",
+        "test",
+        "tests/SafePermit.Web.Tests",
+        "-c",
+        "Release",
+        "--no-restore",
+        "--no-build",
+        "-v",
+        "quiet"
+      ],
+      "startedAt": "2026-11-10T08:46:11.790Z",
+      "durationMs": 191464,
+      "exitCode": 0,
+      "signal": null,
+      "counts": {
+        "tests": 677,
+        "pass": 677,
+        "fail": 0,
+        "skipped": 0
+      },
+      "log": "r2-backend.log",
+      "logSha256": "16f93b213ccc8d7859c1b55beb084022003f2cc43fba263569388555930175ce"
+    },
+    {
+      "id": "r2-recovery",
+      "command": [
+        "dotnet",
+        "test",
+        "tests/SafePermit.Recovery.Tests",
+        "-c",
+        "Release",
+        "--no-restore",
+        "--no-build",
+        "-v",
+        "quiet"
+      ],
+      "startedAt": "2026-11-10T08:49:23.255Z",
+      "durationMs": 1357,
+      "exitCode": 0,
+      "signal": null,
+      "counts": {
+        "tests": 126,
+        "pass": 126,
+        "fail": 0,
+        "skipped": 0
+      },
+      "log": "r2-recovery.log",
+      "logSha256": "71841a2379a4f1e531336193a9ba7f5a19aa5cb86b28af1780325351efed2a43"
+    },
+    {
+      "id": "r2-e2e-tasks",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "tools/e2e-tasks.cjs"
+      ],
+      "startedAt": "2026-11-10T08:49:24.612Z",
+      "durationMs": 47269,
+      "exitCode": 0,
+      "signal": null,
+      "counts": {
+        "checks": 13,
+        "pass": 13,
+        "fail": 0
+      },
+      "log": "r2-e2e-tasks.log",
+      "logSha256": "c6ee7184835928d993b28f292d014bff131326f8a73961da67497a651d370083"
+    },
+    {
+      "id": "r2-e2e-permits",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "tools/e2e-permits.cjs"
+      ],
+      "startedAt": "2026-11-10T08:50:11.882Z",
+      "durationMs": 112512,
+      "exitCode": 0,
+      "signal": null,
+      "counts": {
+        "checks": 40,
+        "pass": 40,
+        "fail": 0
+      },
+      "log": "r2-e2e-permits.log",
+      "logSha256": "445805f18eb22907fafeed4f5b311f6b0a4e9b392511284667344a377d36a4f6"
+    },
+    {
+      "id": "r2-e2e-server-mode",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "tools/e2e-server-mode.cjs"
+      ],
+      "startedAt": "2026-11-10T08:52:04.394Z",
+      "durationMs": 48056,
+      "exitCode": 0,
+      "signal": null,
+      "counts": {
+        "checks": 42,
+        "pass": 42,
+        "fail": 0
+      },
+      "log": "r2-e2e-server-mode.log",
+      "logSha256": "8f2afaed41d5b6c911422c11f877331e66153395cf26bc016a45a6a430e91a16"
+    }
+  ],
+  "priorAttempts": {
+    "acceptance-01": {
+      "startedAt": "2026-11-09T19:10:13.136Z",
+      "configuration": "Release",
+      "browserConcurrency": [
+        1,
+        2
+      ],
+      "automaticRetries": 0,
+      "results": [
+        {
+          "id": "r1-frontend",
+          "command": [
+            "C:\\Program Files\\nodejs\\node.exe",
+            "--test",
+            "--test-reporter=tap",
+            "--test-concurrency=1",
+            "tests/*.test.cjs"
+          ],
+          "startedAt": "2026-11-09T19:10:13.137Z",
+          "durationMs": 748279,
+          "exitCode": 1,
+          "signal": null,
+          "counts": {
+            "tests": 548,
+            "pass": 508,
+            "fail": 15,
+            "cancelled": 0,
+            "skipped": 25,
+            "todo": 0
+          },
+          "log": "r1-frontend.log"
+        }
+      ]
+    },
+    "acceptance-02": {
+      "startedAt": "2026-11-09T19:28:22.300Z",
+      "configuration": "Release",
+      "browserConcurrency": [
+        1,
+        2
+      ],
+      "automaticRetries": 0,
+      "results": [
+        {
+          "id": "r1-frontend",
+          "command": [
+            "C:\\Program Files\\nodejs\\node.exe",
+            "--test",
+            "--test-reporter=tap",
+            "--test-concurrency=1",
+            "tests/*.test.cjs"
+          ],
+          "startedAt": "2026-11-09T19:28:22.301Z",
+          "durationMs": 753231,
+          "exitCode": 0,
+          "signal": null,
+          "counts": {
+            "tests": 548,
+            "pass": 523,
+            "fail": 0,
+            "cancelled": 0,
+            "skipped": 25,
+            "todo": 0
+          },
+          "log": "r1-frontend.log"
+        },
+        {
+          "id": "r1-server-browser",
+          "command": [
+            "C:\\Program Files\\nodejs\\node.exe",
+            "--test",
+            "--test-reporter=tap",
+            "--test-concurrency=1",
+            "tests/server/*.test.cjs"
+          ],
+          "startedAt": "2026-11-09T19:40:55.533Z",
+          "durationMs": 966466,
+          "exitCode": 0,
+          "signal": null,
+          "counts": {
+            "tests": 142,
+            "pass": 142,
+            "fail": 0,
+            "cancelled": 0,
+            "skipped": 0,
+            "todo": 0
+          },
+          "log": "r1-server-browser.log"
+        },
+        {
+          "id": "r1-backend",
+          "command": [
+            "dotnet",
+            "test",
+            "tests/SafePermit.Web.Tests",
+            "-c",
+            "Release",
+            "--no-restore",
+            "--no-build",
+            "-v",
+            "quiet"
+          ],
+          "startedAt": "2026-11-09T19:57:02.000Z",
+          "durationMs": 199243,
+          "exitCode": 0,
+          "signal": null,
+          "counts": {},
+          "log": "r1-backend.log"
+        },
+        {
+          "id": "r1-recovery",
+          "command": [
+            "dotnet",
+            "test",
+            "tests/SafePermit.Recovery.Tests",
+            "-c",
+            "Release",
+            "--no-restore",
+            "--no-build",
+            "-v",
+            "quiet"
+          ],
+          "startedAt": "2026-11-09T20:00:21.243Z",
+          "durationMs": 1359,
+          "exitCode": 0,
+          "signal": null,
+          "counts": {},
+          "log": "r1-recovery.log"
+        },
+        {
+          "id": "r1-e2e-tasks",
+          "command": [
+            "C:\\Program Files\\nodejs\\node.exe",
+            "tools/e2e-tasks.cjs"
+          ],
+          "startedAt": "2026-11-09T20:00:22.602Z",
+          "durationMs": 47231,
+          "exitCode": 1,
+          "signal": null,
+          "counts": {},
+          "log": "r1-e2e-tasks.log"
+        }
+      ]
+    },
+    "acceptance-03": {
+      "startedAt": "2026-11-10T07:09:01.405Z",
+      "configuration": "Release",
+      "browserConcurrency": [
+        2,
+        2
+      ],
+      "automaticRetries": 0,
+      "results": [
+        {
+          "id": "r1-frontend",
+          "command": [
+            "C:\\Program Files\\nodejs\\node.exe",
+            "--test",
+            "--test-reporter=tap",
+            "--test-concurrency=2",
+            "tests/*.test.cjs"
+          ],
+          "startedAt": "2026-11-10T07:09:01.406Z",
+          "durationMs": 471165,
+          "exitCode": 0,
+          "signal": null,
+          "counts": {
+            "tests": 548,
+            "pass": 523,
+            "fail": 0,
+            "cancelled": 0,
+            "skipped": 25,
+            "todo": 0
+          },
+          "log": "r1-frontend.log"
+        },
+        {
+          "id": "r1-server-browser",
+          "command": [
+            "C:\\Program Files\\nodejs\\node.exe",
+            "--test",
+            "--test-reporter=tap",
+            "--test-concurrency=2",
+            "tests/server/*.test.cjs"
+          ],
+          "startedAt": "2026-11-10T07:16:52.572Z",
+          "durationMs": 620440,
+          "exitCode": 1,
+          "signal": null,
+          "counts": {
+            "tests": 142,
+            "pass": 140,
+            "fail": 1,
+            "cancelled": 1,
+            "skipped": 0,
+            "todo": 0
+          },
+          "log": "r1-server-browser.log"
+        }
+      ]
+    },
+    "acceptance-04": {
+      "startedAt": "2026-11-10T07:35:35.398Z",
+      "configuration": "Release",
+      "browserConcurrency": [
+        2,
+        2
+      ],
+      "automaticRetries": 0,
+      "results": [
+        {
+          "id": "r1-frontend",
+          "command": [
+            "C:\\Program Files\\nodejs\\node.exe",
+            "--test",
+            "--test-reporter=tap",
+            "--test-concurrency=2",
+            "tests/*.test.cjs"
+          ],
+          "startedAt": "2026-11-10T07:35:35.399Z",
+          "durationMs": 467883,
+          "exitCode": 0,
+          "signal": null,
+          "counts": {
+            "tests": 548,
+            "pass": 523,
+            "fail": 0,
+            "cancelled": 0,
+            "skipped": 25,
+            "todo": 0
+          },
+          "log": "r1-frontend.log"
+        },
+        {
+          "id": "r1-server-browser",
+          "command": [
+            "C:\\Program Files\\nodejs\\node.exe",
+            "--test",
+            "--test-reporter=tap",
+            "--test-concurrency=2",
+            "tests/server/*.test.cjs"
+          ],
+          "startedAt": "2026-11-10T07:43:23.282Z",
+          "durationMs": 588810,
+          "exitCode": 0,
+          "signal": null,
+          "counts": {
+            "tests": 143,
+            "pass": 143,
+            "fail": 0,
+            "cancelled": 0,
+            "skipped": 0,
+            "todo": 0
+          },
+          "log": "r1-server-browser.log"
+        },
+        {
+          "id": "r1-backend",
+          "command": [
+            "dotnet",
+            "test",
+            "tests/SafePermit.Web.Tests",
+            "-c",
+            "Release",
+            "--no-restore",
+            "--no-build",
+            "-v",
+            "quiet"
+          ],
+          "startedAt": "2026-11-10T07:53:12.093Z",
+          "durationMs": 177850,
+          "exitCode": 0,
+          "signal": null,
+          "counts": {},
+          "log": "r1-backend.log"
+        },
+        {
+          "id": "r1-recovery",
+          "command": [
+            "dotnet",
+            "test",
+            "tests/SafePermit.Recovery.Tests",
+            "-c",
+            "Release",
+            "--no-restore",
+            "--no-build",
+            "-v",
+            "quiet"
+          ],
+          "startedAt": "2026-11-10T07:56:09.944Z",
+          "durationMs": 1324,
+          "exitCode": 0,
+          "signal": null,
+          "counts": {},
+          "log": "r1-recovery.log"
+        },
+        {
+          "id": "r1-e2e-tasks",
+          "command": [
+            "C:\\Program Files\\nodejs\\node.exe",
+            "tools/e2e-tasks.cjs"
+          ],
+          "startedAt": "2026-11-10T07:56:11.268Z",
+          "durationMs": 38815,
+          "exitCode": 1,
+          "signal": null,
+          "counts": {},
+          "log": "r1-e2e-tasks.log"
+        }
+      ]
+    }
+  },
+  "targetedHistory": {
+    "targeted-01.log": {
+      "counts": {
+        "tests": 11,
+        "pass": 8,
+        "fail": 3,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "688503f880138cee19e9445ddca0d148144bf6043a6c610a9b12591e9a75ec48"
+    },
+    "targeted-02.log": {
+      "counts": {
+        "tests": 11,
+        "pass": 9,
+        "fail": 2,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "e3435cbbe489aa20f7fec2734e4196086f640099880c29775c3a8db235563db3"
+    },
+    "targeted-03.log": {
+      "counts": {
+        "tests": 30,
+        "pass": 30,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "997c2f2293af9fb7f3a58216c4252d79a36ed5e00e9af72d94b54700b32aad05"
+    },
+    "targeted-04.log": {
+      "counts": {
+        "tests": 43,
+        "pass": 26,
+        "fail": 4,
+        "cancelled": 0,
+        "skipped": 13,
+        "todo": 0
+      },
+      "sha256": "18b3375d4e32a79f75d8ecac93345a0f593c35e26bdec395cafcd8881f86fed0"
+    },
+    "targeted-05.log": {
+      "counts": {
+        "tests": 40,
+        "pass": 25,
+        "fail": 2,
+        "cancelled": 0,
+        "skipped": 13,
+        "todo": 0
+      },
+      "sha256": "482bc91176a73440a3df89107565e17c2764305db00c1921c9437ea94dcffec0"
+    },
+    "targeted-06.log": {
+      "counts": {
+        "tests": 8,
+        "pass": 8,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "1f4f171e34858b5c9bb3ef6302a9a3b49b10a0a4fbd576b48dd36100e4e06aaf"
+    },
+    "targeted-07.log": {
+      "counts": {
+        "tests": 98,
+        "pass": 91,
+        "fail": 1,
+        "cancelled": 0,
+        "skipped": 6,
+        "todo": 0
+      },
+      "sha256": "0fe75c9e97fd84bfccb1ba876a73fa1477ec489bf1bdb557a0b8b250315c16b7"
+    },
+    "targeted-08.log": {
+      "counts": {
+        "tests": 1,
+        "pass": 1,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "229951b5809f305d01bafb24205512eaaac64dbbeae1eec56ea592aa06f2f833"
+    },
+    "targeted-09.log": {
+      "counts": {
+        "tests": 9,
+        "pass": 7,
+        "fail": 2,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "f19b4a9e1d66fcfaf4b903de663cfced7fe58a1a49d2695a000919cc80836b06"
+    },
+    "targeted-10.log": {
+      "counts": {
+        "tests": 15,
+        "pass": 15,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "0c26532b4c416e34a2e616d2a7fd92c9cfc63a312328c7ef73a31f54cb661396"
+    }
+  },
+  "additionalEvidence": {
+    "e2e-waits-contract.log": {
+      "sha256": "ac82b2fdbd1134b5ece095b63720acf856cbad98720987815f8157cc85f6a4c4",
+      "tapCounts": {
+        "tests": 3,
+        "pass": 3,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0
+      },
+      "checks": []
+    },
+    "e2e-tasks-ready.log": {
+      "sha256": "92894af686d8f9310a4e971feea3e6b067584b87f9644c1efe6c235242e922ef",
+      "tapCounts": {},
+      "checks": [
+        [
+          "13",
+          "13"
+        ]
+      ]
+    },
+    "e2e-permits-ready.log": {
+      "sha256": "c16f399e8c0a8e0eca243028aec4eb632d8a64a87902789d9fbc219dad6a4bdd",
+      "tapCounts": {},
+      "checks": [
+        [
+          "40",
+          "40"
+        ]
+      ]
+    },
+    "e2e-server-mode-ready.log": {
+      "sha256": "3e7b6aaf62dcb50277974e211e32b524a4b705b0a8dcff5d48a3aa791a7f4e78",
+      "tapCounts": {},
+      "checks": [
+        [
+          "42",
+          "42"
+        ]
+      ]
+    },
+    "qr-focus-repro.log": {
+      "sha256": "df65bd3e115a9757b9ee17bc6dbbd2af975b496249965980db8ea955a706a5ef",
+      "tapCounts": {
+        "tests": 17,
+        "pass": 11,
+        "fail": 1,
+        "cancelled": 0,
+        "skipped": 5
+      },
+      "checks": []
+    }
+  },
+  "syntheticScreenshotSha256": {
+    "docs/qa/p7-b/after-admin-closure-ar.png": "28e2c6dd15635ecb2d3ee4ab8da890692aef5d648e6ecc44101e3ce853ea69ab",
+    "docs/qa/p7-b/after-admin-closure-en.png": "b081baeef13192c97de687feb3caed84143430e743bb01882232370e15e3a734",
+    "docs/qa/p7-b/after-admin-control-ar.png": "75c9ae8a729a3834dc250a3b8bce92abd7229206325b096fa6d2a1a21057a32a",
+    "docs/qa/p7-b/after-admin-control-en.png": "10f5b551c833f07e1b92516fe25fa5bf73e8fd48e7b8c8d5e20c4735d7cae713",
+    "docs/qa/p7-b/after-admin-decision-ar.png": "535a311d18f985e9a2e72e50e9d6e3f18ccd7fdaa4ba1dbb78ffff84c9144668",
+    "docs/qa/p7-b/after-admin-decision-en.png": "bd0b8cb706f3f0cd901efd5f768ef878023408fd85c094070ba91be0c847d6a0",
+    "docs/qa/p7-b/after-admin-review-ar.png": "e9f076144e1fc94a92b177f5099903f761be0c9a3e99742ac645dda8545dbb0c",
+    "docs/qa/p7-b/after-admin-review-en.png": "b53d7409b42325c223a0fb3299553e900598fcea8cc4802b4f4a9bb18ef4e75b",
+    "docs/qa/p7-b/after-safety-decision-ar.png": "e721b530ec4aa40e2034834cfa679dbf524e5e42f12e19be78eec3a73fb837ff",
+    "docs/qa/p7-b/after-safety-decision-en.png": "76905d2894b4389109568eb2ddadf701b486654a980468eb4a138a1fd6d2e6f6",
+    "docs/qa/p7-b/after-safety-queue-ar.png": "4544aa0bc6b9ecfdd35016d4dd9d8b64e9dbf56ca4becad6dc0bb733b6c7a0d9",
+    "docs/qa/p7-b/after-safety-queue-en.png": "c20b961d0ff6da5fa86458df24bf7eb0c695a630254458ad306320812e01a6ee",
+    "docs/qa/p7-b/after-safety-resume-ar-tablet.png": "3928ec64381f15c4cd20dde0ea7e6ad7e5004161b1533ed4514afae7dc140d08",
+    "docs/qa/p7-b/after-safety-resume-en.png": "45538285c0fbec80ca34607efea3a3a18e24cdf571c91e327557337acf651b91",
+    "docs/qa/p7-b/after-safety-review-ar.png": "549416e89d51fff96e433ef87edab3066f38cf450878a5dc7ce45b0baf90f5bb",
+    "docs/qa/p7-b/after-safety-review-en.png": "bf0a8cce7bfd7ecf407ac0687d9dcc783a57592339d2d85ce9f08f74eceeafb9",
+    "docs/qa/p7-b/before-admin-control-ar.png": "80c3272d58b9c0e21e5c4faa306c297a3d00c39fc698dbeab9def52a1acb294f",
+    "docs/qa/p7-b/before-admin-control-en.png": "e47ca6bf578433517832e31a644e88e1bf540abc937eb43f848d130669a91054",
+    "docs/qa/p7-b/before-admin-review-ar.png": "182bfb57c02f2e67b69ed89d08864c7bafa932fc75e59ac4cc24fb4ca7084c05",
+    "docs/qa/p7-b/before-admin-review-en.png": "f461a6ca232a200be6595ec884bc703d3ac9b55261994f22f8f743dc891aa1f9",
+    "docs/qa/p7-b/before-safety-queue-ar.png": "d3b01164f34e4c3b4bb577b5b1796610219c94b8892dd5d28283d4fc988c30d3",
+    "docs/qa/p7-b/before-safety-queue-en.png": "70aee3a681b36747bebb1da566a01714e462dd5531c5223dd71461625fcd104a",
+    "docs/qa/p7-b/before-safety-review-ar.png": "1ce9d1cd306b4774895e67a837373befe4f522fe489660f7cc6bff49437e2a9f",
+    "docs/qa/p7-b/before-safety-review-en.png": "65f663130f89b9e4c7753f5734cc910d3b33e3e4d9f5b80fb9e0d2f2f9bf11b6"
+  },
+  "scope": {
+    "developmentDatabaseTouched": false,
+    "productionDatabaseTouched": false,
+    "realProviderActions": false,
+    "operationalAiActivated": false,
+    "migrationsOrPoliciesChanged": false,
+    "fixtures": "Existing guarded synthetic harnesses only"
+  },
+  "limits": [
+    "25 inherited frontend skips per round",
+    "5 inherited build warnings",
+    "No physical device, screen reader, Safari/Firefox, live provider, load/security or qualified HSE acceptance",
+    "P1-B recovery remains NO-GO"
+  ],
+  "finalStaticChecks": {
+    "changedCodeFiles": 33,
+    "javascriptSyntaxChecks": 26,
+    "localHtmlResourceReferences": 182,
+    "reportLinks": 26,
+    "highConfidenceSecretFindings": 0,
+    "sourceSnapshot": {
+      "files": 686,
+      "sha256": "2bd8c6d109096e47eb6b0cd372e3b786a1143a67dc4086bdf116e6efca6cabb9"
+    },
+    "noBackendSchemaPolicyConfigEdits": true
+  },
+  "observedInheritedSkips": {
+    "r1-frontend.log": [
+      "ok 19 - Basic Info: chronology and worker-count blockers retained, valid data still continues # SKIP phase 6: needed the removed sample sites, supervisors or rows; re-cover against server data",
+      "ok 6 - remaining lists restore search/filter state and keep navigation orientation # SKIP phase 6: needed the removed sample sites, supervisors or rows; re-cover against server data",
+      "ok 10 - Admin approval filter restores case-insensitively without activating or weakening blockers # SKIP phase 6: needed the removed sample sites, supervisors or rows; re-cover against server data",
+      "ok 12 - reference verification stays explicitly unverified, including expired and unknown records # SKIP phase 6: needed the removed sample sites, supervisors or rows; re-cover against server data",
+      "ok 13 - a missing bundled image reports failure without inventing a code or authorization # SKIP phase 6: needed the removed sample sites, supervisors or rows; re-cover against server data",
+      "ok 14 - mobile QR and filters work in EN/AR, light/dark, RTL/LTR and reduced motion # SKIP phase 6: needed the removed sample sites, supervisors or rows; re-cover against server data",
+      "ok 1 - interrupted edits save to recovery, require explicit restore, and retain every Basic Info field # SKIP phase 6: needed the removed sample sites, supervisors or rows; re-cover against server data",
+      "ok 2 - quota failure never reports Saved or advances; retry succeeds without losing entries # SKIP phase 6: needed the removed sample sites, supervisors or rows; re-cover against server data",
+      "ok 4 - malformed draft never silently populates or overwrites storage # SKIP phase 6: needed the removed sample sites, supervisors or rows; re-cover against server data",
+      "ok 5 - array draft never silently populates or overwrites storage # SKIP phase 6: needed the removed sample sites, supervisors or rows; re-cover against server data",
+      "ok 6 - incompatible draft never silently populates or overwrites storage # SKIP phase 6: needed the removed sample sites, supervisors or rows; re-cover against server data",
+      "ok 7 - wrong workflow draft never silently populates or overwrites storage # SKIP phase 6: needed the removed sample sites, supervisors or rows; re-cover against server data",
+      "ok 8 - invalid option draft never silently populates or overwrites storage # SKIP phase 6: needed the removed sample sites, supervisors or rows; re-cover against server data",
+      "ok 9 - invalid calendar draft never silently populates or overwrites storage # SKIP phase 6: needed the removed sample sites, supervisors or rows; re-cover against server data",
+      "ok 10 - invalid number draft never silently populates or overwrites storage # SKIP phase 6: needed the removed sample sites, supervisors or rows; re-cover against server data",
+      "ok 11 - legacy draft never silently populates or overwrites storage # SKIP phase 6: needed the removed sample sites, supervisors or rows; re-cover against server data",
+      "ok 12 - stale draft never silently populates or overwrites storage # SKIP phase 6: needed the removed sample sites, supervisors or rows; re-cover against server data",
+      "ok 13 - a mismatched correction context cannot be overwritten by a new draft # SKIP phase 6: needed the removed sample sites, supervisors or rows; re-cover against server data",
+      "ok 15 - edits during continuation cannot advance using an earlier validation result # SKIP phase 6: needed the removed sample sites, supervisors or rows; re-cover against server data",
+      "ok 4 - F02 supervisor completion has contained focus, safe Escape and no duplicate decision # SKIP phase 6: needed the removed sample sites, supervisors or rows; re-cover against server data",
+      "ok 5 - F02 safety completion has contained focus, safe Escape and no duplicate decision # SKIP phase 6: needed the removed sample sites, supervisors or rows; re-cover against server data",
+      "ok 6 - F02 admin completion has contained focus, safe Escape and no duplicate decision # SKIP phase 6: needed the removed sample sites, supervisors or rows; re-cover against server data",
+      "ok 12 - F05 native individual notification action, unread focus and failed save truth # SKIP phase 6: needed the removed sample sites, supervisors or rows; re-cover against server data",
+      "ok 13 - F06 consumed draft is not offered again; newer recovery survives # SKIP phase 6: needed the removed sample sites, supervisors or rows; re-cover against server data",
+      "ok 2 - recovered invalid draft cannot submit # SKIP phase 6: needed the removed sample sites, supervisors or rows; re-cover against server data"
+    ],
+    "r2-frontend.log": [
+      "ok 19 - Basic Info: chronology and worker-count blockers retained, valid data still continues # SKIP phase 6: needed the removed sample sites, supervisors or rows; re-cover against server data",
+      "ok 6 - remaining lists restore search/filter state and keep navigation orientation # SKIP phase 6: needed the removed sample sites, supervisors or rows; re-cover against server data",
+      "ok 10 - Admin approval filter restores case-insensitively without activating or weakening blockers # SKIP phase 6: needed the removed sample sites, supervisors or rows; re-cover against server data",
+      "ok 12 - reference verification stays explicitly unverified, including expired and unknown records # SKIP phase 6: needed the removed sample sites, supervisors or rows; re-cover against server data",
+      "ok 13 - a missing bundled image reports failure without inventing a code or authorization # SKIP phase 6: needed the removed sample sites, supervisors or rows; re-cover against server data",
+      "ok 14 - mobile QR and filters work in EN/AR, light/dark, RTL/LTR and reduced motion # SKIP phase 6: needed the removed sample sites, supervisors or rows; re-cover against server data",
+      "ok 1 - interrupted edits save to recovery, require explicit restore, and retain every Basic Info field # SKIP phase 6: needed the removed sample sites, supervisors or rows; re-cover against server data",
+      "ok 2 - quota failure never reports Saved or advances; retry succeeds without losing entries # SKIP phase 6: needed the removed sample sites, supervisors or rows; re-cover against server data",
+      "ok 4 - malformed draft never silently populates or overwrites storage # SKIP phase 6: needed the removed sample sites, supervisors or rows; re-cover against server data",
+      "ok 5 - array draft never silently populates or overwrites storage # SKIP phase 6: needed the removed sample sites, supervisors or rows; re-cover against server data",
+      "ok 6 - incompatible draft never silently populates or overwrites storage # SKIP phase 6: needed the removed sample sites, supervisors or rows; re-cover against server data",
+      "ok 7 - wrong workflow draft never silently populates or overwrites storage # SKIP phase 6: needed the removed sample sites, supervisors or rows; re-cover against server data",
+      "ok 8 - invalid option draft never silently populates or overwrites storage # SKIP phase 6: needed the removed sample sites, supervisors or rows; re-cover against server data",
+      "ok 9 - invalid calendar draft never silently populates or overwrites storage # SKIP phase 6: needed the removed sample sites, supervisors or rows; re-cover against server data",
+      "ok 10 - invalid number draft never silently populates or overwrites storage # SKIP phase 6: needed the removed sample sites, supervisors or rows; re-cover against server data",
+      "ok 11 - legacy draft never silently populates or overwrites storage # SKIP phase 6: needed the removed sample sites, supervisors or rows; re-cover against server data",
+      "ok 12 - stale draft never silently populates or overwrites storage # SKIP phase 6: needed the removed sample sites, supervisors or rows; re-cover against server data",
+      "ok 13 - a mismatched correction context cannot be overwritten by a new draft # SKIP phase 6: needed the removed sample sites, supervisors or rows; re-cover against server data",
+      "ok 15 - edits during continuation cannot advance using an earlier validation result # SKIP phase 6: needed the removed sample sites, supervisors or rows; re-cover against server data",
+      "ok 4 - F02 supervisor completion has contained focus, safe Escape and no duplicate decision # SKIP phase 6: needed the removed sample sites, supervisors or rows; re-cover against server data",
+      "ok 5 - F02 safety completion has contained focus, safe Escape and no duplicate decision # SKIP phase 6: needed the removed sample sites, supervisors or rows; re-cover against server data",
+      "ok 6 - F02 admin completion has contained focus, safe Escape and no duplicate decision # SKIP phase 6: needed the removed sample sites, supervisors or rows; re-cover against server data",
+      "ok 12 - F05 native individual notification action, unread focus and failed save truth # SKIP phase 6: needed the removed sample sites, supervisors or rows; re-cover against server data",
+      "ok 13 - F06 consumed draft is not offered again; newer recovery survives # SKIP phase 6: needed the removed sample sites, supervisors or rows; re-cover against server data",
+      "ok 2 - recovered invalid draft cannot submit # SKIP phase 6: needed the removed sample sites, supervisors or rows; re-cover against server data"
+    ]
+  },
+  "releaseBuild": {
+    "command": "dotnet build SafePermit.slnx -c Release --no-restore -v quiet",
+    "errors": 0,
+    "inheritedWarnings": 5,
+    "logSha256": "a2eca18386283b60953610bc0da0e0ce5f50aaf3381226651f8f2e849e3347db"
+  },
+  "finalScreenshotFixture": {
+    "path": "docs/qa/p7-b/runs/run-5qvXX9",
+    "verification": {
+      "syntheticOnly": true,
+      "runtimeExceptions": [],
+      "interceptionErrors": [],
+      "cancelledInterceptions": [],
+      "realProviders": false,
+      "tests": "See TAP for authoritative results"
+    },
+    "afterImages": 16,
+    "beforeImagesPreserved": 8
+  }
+}

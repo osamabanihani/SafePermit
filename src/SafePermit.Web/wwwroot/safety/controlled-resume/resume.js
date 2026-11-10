@@ -4,7 +4,7 @@
   const pick = (en, ar) => document.documentElement.lang === 'ar' ? ar : en;
   const tr = value => window.SafePermitI18n?.translateValue ? window.SafePermitI18n.translateValue(String(value)) : String(value);
   let current = null, snapshot = null, stops = [], busy = false, generation = 0;
-  let lastFeedback = null;
+  let lastFeedback = null, stoppedGeneration = 0;
   const query = new URLSearchParams(location.search).get('id');
   if (query) $('permit').value = query;
   function node(tag, text) { const el = document.createElement(tag); if (text !== undefined) el.textContent = text; return el; }
@@ -55,10 +55,13 @@
   async function renderStopped() {
     $('stoppedTitle').textContent = pick('Stopped permits', 'التصاريح الموقوفة');
     $('stoppedHelp').textContent = pick('Three steps: 1) close the stop-work report once controls are verified, 2) request resumption with evidence, 3) record the HSE decision. Pick a permit to continue.', 'ثلاث خطوات: 1) أغلق بلاغ الإيقاف بعد التحقق من الضوابط، 2) اطلب الاستئناف مع الأدلة، 3) سجّل قرار السلامة. اختر تصريحًا للمتابعة.');
-    const list = $('stoppedList'); list.replaceChildren();
+    const token = ++stoppedGeneration;
+    const list = $('stoppedList'); list.replaceChildren();list.setAttribute('aria-busy','true');
+    list.append(node('li',pick('Loading stopped permits…','جارٍ تحميل التصاريح الموقوفة…')));
     let permits, cases;
-    try { [permits, cases] = await Promise.all([SafePermitSafety.permits(), SafePermitSafety.list('stopworks')]); }
-    catch (_) { list.append(node('li', pick('Stopped permits could not be loaded. Enter a permit ID below.', 'تعذر تحميل التصاريح الموقوفة. أدخل رقم التصريح أدناه.'))); return; }
+    try { [permits, cases] = await Promise.all([SafePermitSafety.permits(), SafePermitSafety.list('stopworks')]); if(window.SafePermitData.permitsAvailable===false)throw Error('Unavailable'); }
+    catch (_) { if(token!==stoppedGeneration)return;list.replaceChildren(node('li',pick('Stopped permits are unavailable. Refresh the worklist before selecting a record.','التصاريح الموقوفة غير متاحة. حدّث القائمة قبل اختيار سجل.')));list.setAttribute('aria-busy','false');return; }
+    if(token!==stoppedGeneration)return;list.replaceChildren();list.setAttribute('aria-busy','false');
     const stopped = permits.filter(p => String(p.status ?? '').trim().toLowerCase() === 'stopped');
     if (!stopped.length) { list.append(node('li', pick('No permit is stopped right now.', 'لا يوجد تصريح موقوف حاليًا.'))); return; }
     for (const p of stopped) {
@@ -78,7 +81,7 @@
         const a = node('a', pick('Open Stop-Work center', 'فتح مركز إيقاف العمل')); a.className = 'sp-btn sp-btn--primary'; a.href = '../risk-command-center/?id=' + encodeURIComponent(id) + '#stopworks'; actions.append(a);
       } else {
         const b = node('button', next === 'request' ? pick('Request resumption', 'طلب الاستئناف') : pick('Review and decide', 'مراجعة وقرار')); b.type = 'button'; b.className = 'sp-btn sp-btn--primary';
-        b.onclick = () => { $('permit').value = id; run(inspect).then(() => $('resumeEvidenceTitle').scrollIntoView({ block: 'start' })); };
+        b.onclick = () => { if(busy)return; $('permit').value = id; run(inspect).then(() => $('resumeEvidenceTitle').scrollIntoView({ block: 'start' })); };
         actions.append(b);
       }
       li.append(who, hint, actions); list.append(li);
@@ -93,10 +96,14 @@
     const disclosure = node('details'); disclosure.append(node('summary',title),content); return disclosure;
   }
   function controls() {
-    const same = current && String(current.id) === $('permit').value.trim();
-    $('request').disabled = busy || !same;
-    $('submit').disabled = busy || !same;
+    const same = current && String(current.id) === $('permit').value.trim() && current.status === 'Stopped' && window.SafePermitStatusDisplay.describe(current.serverStatus||current.status).code === 'STOPPED';
+    const recordsReady = !!snapshot && Array.isArray(stops), openCases = recordsReady && stops.some(openStop), pending = current?.resumeRequest?.status === 'Pending HSE Review';
+    $('request').disabled = busy || !same || !recordsReady || openCases || pending;
+    $('submit').disabled = busy || !same || !recordsReady || openCases || !pending;
+    actionHelp.textContent = !same ? pick('Select and refresh a Stopped permit before taking a resume action.','اختر تصريحًا موقوفًا وحدّث حالته قبل إجراء الاستئناف.') : !recordsReady ? pick('Evidence is unavailable. Refresh before deciding.','الأدلة غير متاحة. حدّث الحالة قبل القرار.') : openCases ? pick('Close the stop-work cases with evidence first. Closing a case does not resume work.','أغلق حالات الإيقاف مع الأدلة أولًا. إغلاق الحالة لا يستأنف العمل.') : pending ? pick('A request is pending. Review its evidence and explicitly approve or reject; approval still follows the existing review stages.','يوجد طلب معلق. راجع أدلته واختر الموافقة أو الرفض صراحةً؛ تبقى الموافقة خاضعة لمراحل المراجعة الحالية.') : pick('Record a resume request with rationale first. The permit remains Stopped until an authorized decision.','سجّل طلب استئناف مع المبرر أولًا. يبقى التصريح موقوفًا حتى قرار مخوّل.');
     $('inspect').disabled = busy;
+    document.querySelectorAll('#stoppedList button').forEach(button=>{button.disabled=busy;});
+    if($('refreshStopped'))$('refreshStopped').disabled=busy;
     for (const id of ['permit','reason','reviewer','notes','decision']) $(id).disabled = busy;
     $('result').setAttribute('aria-busy',String(busy));
   }
@@ -118,7 +125,7 @@
     const list = node('ul');
     for (const blocker of snapshot?.blockers || []) list.append(node('li',tr(blocker)));
     if (!snapshot) list.append(node('li',pick('Safety checks unavailable. Refresh and investigate before deciding.','فحوص السلامة غير متاحة. أعد التحديث والتحقيق قبل القرار.')));
-    else if (!snapshot.blockers.length) list.append(node('li',pick('No blockers returned by this prototype snapshot. This is not work authorization.','لم تُرجع لقطة النموذج موانع. هذا ليس إذنًا بالعمل.')));
+    else if (!snapshot.blockers.length) list.append(node('li',window.SafePermitData.mode==='server'?pick('No blockers returned by the current recorded check. This is not work authorization.','لم يُرجع الفحص المسجل الحالي موانع. هذا ليس إذنًا بالعمل.'):pick('No blockers returned by this prototype snapshot. This is not work authorization.','لم تُرجع لقطة النموذج موانع. هذا ليس إذنًا بالعمل.')));
     section(evidence,pick('Current safety blockers','موانع السلامة الحالية'),list);
     if (snapshot?.counts) evidence.append(details(pick('Inspect linked safety evidence counts','فحص أعداد أدلة السلامة المرتبطة'),record(snapshot.counts)));
     const link = node('a',pick('Open linked safety controls','فتح ضوابط السلامة المرتبطة'));
@@ -159,7 +166,7 @@
     feedback('Loading permit and safety evidence…','جارٍ تحميل التصريح وأدلة السلامة…');
     const p = await SafePermitData.repository.getPermit(id);
     if (token !== generation || id !== $('permit').value.trim()) return;
-    if (!p) { feedback('Permit not found in submitted demo repository.','لم يُعثر على التصريح في مستودع النموذج.',true); return; }
+    if (!p || SafePermitData.permitsAvailable===false) { feedback(SafePermitData.permitsAvailable===false?'Permit data is unavailable. Refresh before an action.':'No accessible permit record was found.',SafePermitData.permitsAvailable===false?'بيانات التصريح غير متاحة. حدّثها قبل أي إجراء.':'لم يُعثر على سجل تصريح متاح لحسابك.',true); return; }
     const [review, records] = await Promise.allSettled([SafePermitWorkflow.getReview(id),SafePermitSafety.list('stopworks')]);
     if (token !== generation || id !== $('permit').value.trim()) return;
     current = p;
@@ -173,7 +180,7 @@
     if (busy) return;
     busy = true; controls();
     try { await action(); }
-    catch (error) { feedback('Action rejected: '+tr(error.message),'تم رفض الإجراء: '+tr(error.message),true); $('result').focus({preventScroll:true}); }
+    catch (error) { if(!Number.isInteger(error.status)||[403,404,409,503].includes(error.status)){current=null;snapshot=null;render();}const message=window.SafePermitJourney?.requestError(error)||tr(error.message);feedback('Action rejected: '+message,'تم رفض الإجراء: '+message,true); $('result').focus({preventScroll:true}); }
     finally { busy = false; controls(); }
   }
   async function refreshAfterSave(en, ar) {
@@ -198,7 +205,7 @@
     run(async () => {
       await SafePermitWorkflow.requestResume($('permit').value,$('reason').value);
       $('decision').value = '';
-      await refreshAfterSave('Resume request saved locally. The permit remains Stopped pending HSE review.','تم حفظ طلب الاستئناف محليًا. يظل التصريح موقوفًا بانتظار مراجعة السلامة.');
+      await refreshAfterSave(SafePermitData.mode==='server'?'Resume request recorded on the server. The permit remains Stopped pending HSE review.':'Resume request saved locally. The permit remains Stopped pending HSE review.',SafePermitData.mode==='server'?'سُجل طلب الاستئناف على الخادم. يظل التصريح موقوفًا بانتظار مراجعة السلامة.':'تم حفظ طلب الاستئناف محليًا. يظل التصريح موقوفًا بانتظار مراجعة السلامة.');
     });
   };
   $('submit').onclick = () => {
@@ -206,7 +213,7 @@
     run(async () => {
       const updated = await SafePermitWorkflow.decideResume($('permit').value,$('decision').value,$('reviewer').value,$('notes').value);
       $('decision').value = '';
-      await refreshAfterSave('HSE decision saved locally. Resulting stage: '+tr(updated.status)+'. Check the existing workflow before any work.', 'تم حفظ قرار السلامة محليًا. المرحلة الناتجة: '+tr(updated.status)+'. تحقق من المسار المعتمد قبل أي عمل.');
+      await refreshAfterSave((SafePermitData.mode==='server'?'HSE decision recorded on the server. Resulting stage: ':'HSE decision saved locally. Resulting stage: ')+tr(updated.status)+'. Check the existing workflow before any work.', (SafePermitData.mode==='server'?'سُجل قرار السلامة على الخادم. المرحلة الناتجة: ':'تم حفظ قرار السلامة محليًا. المرحلة الناتجة: ')+tr(updated.status)+'. تحقق من المسار المعتمد قبل أي عمل.');
     });
   };
   $('inspect').onclick = () => run(inspect);
@@ -214,6 +221,8 @@
   $('permit').addEventListener('change',() => run(inspect));
   document.addEventListener('safepermit:languagechange',() => { render(); renderStopped(); });
   document.addEventListener('safepermit:i18nready',render);
+  const actionHelp=node('p',undefined,'resume-action-help');actionHelp.id='resumeActionHelp';$('request').before(actionHelp);$('request').setAttribute('aria-describedby',actionHelp.id);$('submit').setAttribute('aria-describedby','decisionHelp '+actionHelp.id);
+  const refreshList=node('button',pick('Refresh stopped permits','تحديث التصاريح الموقوفة'));refreshList.id='refreshStopped';refreshList.type='button';refreshList.className='sp-btn sp-btn--secondary';refreshList.onclick=()=>renderStopped();$('stoppedHelp').after(refreshList);document.addEventListener('safepermit:languagechange',()=>{refreshList.textContent=pick('Refresh stopped permits','تحديث التصاريح الموقوفة');});
   render(); lockReviewer(); renderStopped();
   if (query) run(inspect); else feedback('Pick a stopped permit above, or enter its ID, to load its evidence.','اختر تصريحًا موقوفًا من القائمة أعلاه أو أدخل رقمه لتحميل أدلته.');
 })();

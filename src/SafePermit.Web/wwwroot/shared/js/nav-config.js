@@ -80,6 +80,7 @@
       { id: "pending", group: "management", en: "Pending final approvals", ar: "موافقات نهائية معلّقة", route: "admin/pending-permits/", match: ["admin/review-permit/"], icon: "review", badge: { id: "pendingBadge", review: "admin" } },
       { id: "active", group: "management", en: "Permit control", ar: "التحكم بالتصاريح", route: "admin/active-permits/", icon: "active" },
       { id: "approved", group: "management", en: "Activation checks", ar: "فحوص التفعيل", route: "admin/active-permits/?status=approved", icon: "approval" },
+      { id: "closure", group: "management", en: "Final reports & closure", ar: "التقارير النهائية والإغلاق", route: "admin/active-permits/?view=closure", icon: "reports" },
       { id: "stopped", group: "management", en: "Stopped / on hold", ar: "موقوفة / معلّقة", route: "admin/active-permits/?status=stopped", icon: "lock" },
       { id: "messages", group: "organization", en: "Messages", ar: "الرسائل", route: "admin/messages/", icon: "mail" },
       { id: "users", group: "organization", en: "Users & roles", ar: "المستخدمون والأدوار", route: "admin/users/", icon: "users" },

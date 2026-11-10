@@ -19,8 +19,9 @@
   };
   function describe(permit, workspace) {
     const p = permit || {}, display = root.SafePermitStatusDisplay?.describe(p.serverStatus || p.status);
-    const code = display?.legacy ? display.code : '', row = states[code];
-    if (!row) return { code: display?.code || '', known: false, title: pick('Status needs verification', 'الحالة تحتاج تحققًا'), actor: pick('Not determined', 'غير محدد'), body: pick('No next action is available for this status. Refresh the record or contact your administrator. Do not start or resume work.', 'لا يتوفر إجراء تالٍ لهذه الحالة. حدّث السجل أو راجع الأدمن. لا تبدأ العمل أو تستأنفه.'), path: null };
+    const conflict = p.serverStatus && p.status && display?.code !== root.SafePermitStatusDisplay?.describe(p.status).code;
+    const code = display?.legacy && !conflict ? display.code : '', row = states[code];
+    if (!row) return { code: conflict ? 'CONFLICTING_RECORDS' : display?.code || '', known: false, title: pick('Status needs verification', 'الحالة تحتاج تحققًا'), actor: pick('Not determined', 'غير محدد'), body: pick('No next action is available for this status. Refresh the record or contact your administrator. Do not start or resume work.', 'لا يتوفر إجراء تالٍ لهذه الحالة. حدّث السجل أو راجع الأدمن. لا تبدأ العمل أو تستأنفه.'), path: null };
     let [actor, en, ar, bodyEn, bodyAr] = row;
     const report = String(p.completionReport?.status || '').toLowerCase();
     if (['ACTIVE', 'EXPIRED'].includes(code) && ['submitted', 'acknowledged', 'returned'].includes(report)) {
@@ -37,7 +38,26 @@
     if (workspace === 'worker' && ['ACTIVE', 'EXPIRED'].includes(code)) { path = 'worker/permit-details/?id=' + id + '#workerCompletionReport'; action = pick(report ? 'View final report' : 'Open final work report', report ? 'عرض التقرير النهائي' : 'فتح تقرير إنجاز العمل'); }
     if (workspace === 'supervisor' && code === 'PENDING_SUPERVISOR_REVIEW') { path = 'supervisor/review-permit/?id=' + id; action = pick('Review this permit', 'مراجعة هذا التصريح'); }
     if (workspace === 'supervisor' && report && ['ACTIVE', 'EXPIRED'].includes(code)) { path = 'supervisor/permit-details/?id=' + id + '#supervisorCompletionReport'; action = pick('Read final work report', 'قراءة تقرير إنجاز العمل'); }
+    if (workspace === 'safety' && code === 'PENDING_SAFETY_REVIEW') { path = 'safety/review-permit/?id=' + id; action = pick('Review safety evidence', 'مراجعة أدلة السلامة'); }
+    if (workspace === 'safety' && code === 'STOPPED') { path = 'safety/controlled-resume/?id=' + id; action = pick('Review stop and resume steps', 'مراجعة خطوات الإيقاف والاستئناف'); }
+    if (workspace === 'admin' && code === 'PENDING_ADMIN_APPROVAL') { path = 'admin/review-permit/?id=' + id; action = pick('Review final approval', 'مراجعة الاعتماد النهائي'); }
+    if (workspace === 'admin' && code === 'APPROVED') { path = 'admin/active-permits/?status=approved&q=' + id; action = pick('Open activation checks', 'فتح فحوص التفعيل'); }
+    if (workspace === 'admin' && code === 'ACTIVE' && report) { path = 'admin/active-permits/?view=closure&q=' + id; action = pick('Review report and closure checks', 'مراجعة التقرير وفحوص الإغلاق'); }
+    if (workspace === 'admin' && code === 'EXPIRED') {
+      bodyEn = 'This permit is expired and cannot authorize work. Review any final report and history. The current closure action is available for Active permits only; expiry is not permission to reopen or close it.';
+      bodyAr = 'انتهت صلاحية التصريح ولا يجيز العمل. راجع التقرير النهائي والسجل إن وُجدا. إجراء الإغلاق الحالي متاح للتصاريح النشطة فقط؛ انتهاء الصلاحية لا يسمح بإعادة الفتح أو الإغلاق.';
+      path = null;
+    }
     return { code, known: true, title: pick(en, ar), actor: actor ? pick(...roles[actor]) : pick('No next review', 'لا توجد مراجعة تالية'), body: pick(bodyEn, bodyAr), path: id ? path : null, action };
+  }
+  function requestError(error) {
+    const messages = {
+      403: ['Your account cannot perform this action. Your inputs are kept; refresh or contact your administrator.', 'لا يملك حسابك صلاحية هذا الإجراء. احتُفظ بمدخلاتك؛ حدّث الحالة أو راجع الأدمن.'],
+      404: ['This record is unavailable to your account. Refresh the current list.', 'هذا السجل غير متاح لحسابك. حدّث القائمة الحالية.'],
+      409: ['The record changed or this action is no longer available. Refresh and review the current state before trying again.', 'تغير السجل أو لم يعد الإجراء متاحًا. حدّث الحالة وراجعها قبل إعادة المحاولة.'],
+      503: ['The service is unavailable. The outcome is not confirmed; refresh before repeating an action.', 'الخدمة غير متاحة. لم تُؤكد النتيجة؛ حدّث الحالة قبل تكرار الإجراء.']
+    };
+    return messages[error?.status] ? pick(...messages[error.status]) : (error?.message && (root.SafePermitI18n?.translateValue?.(error.message) || error.message)) || pick('Could not confirm the operation. Refresh before trying again.', 'تعذر تأكيد العملية. حدّث الحالة قبل إعادة المحاولة.');
   }
   const element = (tag, text, cls) => { const el = root.document.createElement(tag); if (text) el.textContent = text; if (cls) el.className = cls; return el; };
   function summary(permit, role) {
@@ -46,11 +66,11 @@
     box.append(element('span', pick('Next responsibility: ', 'مسؤولية الخطوة التالية: ') + model.actor), element('p', model.body));
     return box;
   }
-  root.SafePermitJourney = Object.freeze({ describe, summary });
+  root.SafePermitJourney = Object.freeze({ describe, summary, requestError });
   if (!root.document?.querySelector) return;
   function mount() {
-    const workspace = root.location.pathname.split('/').filter(Boolean).find(x => ['worker', 'supervisor'].includes(x));
-    const anchor = root.document.getElementById('permitStatusLayers');
+    const workspace = root.location.pathname.split('/').filter(Boolean).find(x => ['worker', 'supervisor', 'safety', 'admin'].includes(x));
+    const anchor = root.document.getElementById('permitStatusLayers') || root.document.querySelector('[data-sp-safety-evidence]');
     if (!workspace || !anchor || !/\/(permit-details|review-permit)\//.test(root.location.pathname)) return;
     const id = new URLSearchParams(root.location.search).get('id');
     let host = root.document.getElementById('permitJourney');
@@ -63,7 +83,13 @@
     const permit = root.SafePermitData?.getPermit(id); if (!permit) { host.hidden = true; return; }
     host.hidden = false; host.append(summary(permit, workspace));
     const model = describe(permit, workspace), actions = element('div', null, 'sp-journey__actions');
-    if (model.path) { const a = element('a', model.action, 'sp-btn sp-btn--primary'); a.href = new URL(model.path, root.SafePermitPaths.projectRoot).href; actions.append(a); }
+    const target = model.path && new URL(model.path, root.SafePermitPaths.projectRoot);
+    const sameReview = ['safety', 'admin'].includes(workspace) && target?.pathname === root.location.pathname && /\/review-permit\//.test(root.location.pathname);
+    if (model.path && !sameReview) { const a = element('a', model.action, 'sp-btn sp-btn--primary'); a.href = target.href; actions.append(a); }
+    if (sameReview) {
+      const decision = root.document.getElementById('submitDecisionButton')?.closest('section');
+      if (decision) { decision.id = 'permitDecision'; decision.tabIndex = -1; const a = element('a', pick('Go to review decision', 'الانتقال إلى قرار المراجعة'), 'sp-btn sp-btn--secondary'); a.href = '#permitDecision'; actions.append(a); }
+    }
     const evidence = root.document.querySelector('[data-sp-safety-evidence]');
     if (evidence) { const a = element('a', pick('Review safety evidence & blockers', 'مراجعة أدلة السلامة والموانع'), 'sp-btn sp-btn--secondary'); a.href = '#safetyEvidenceTitle'; actions.append(a); }
     if (actions.childElementCount) host.append(actions);

@@ -183,7 +183,7 @@
       worker: ["home", "dashboard", "create", "permits", "drafts", "returned", "notifications"],
       supervisor: ["home", "dashboard", "assignments", "pending", "completion", "supervision", "reviewed", "notifications"],
       safety: ["home", "dashboard", "pending", "highRisk", "stopworks", "resume", "notifications"],
-      admin: ["home", "dashboard", "pending", "active", "approved", "notifications"]
+      admin: ["home", "dashboard", "pending", "active", "approved", "closure", "notifications"]
     };
     const primaryIds = new Set(priorities[role]);
     const groupLabels = Array.from(nav.querySelectorAll(".sp-nav-group"));

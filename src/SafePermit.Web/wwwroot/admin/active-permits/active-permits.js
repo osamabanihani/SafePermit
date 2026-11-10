@@ -7,20 +7,26 @@
   const visibleStatuses = new Set(['Approved','Active','Closed','Stopped','Cancelled','Expired']);
   let entries = [];
   let operationPending = false;
-  let readinessRun = 0;
+  let readinessRun = 0, listGeneration = 0, needsReadRefresh = false;
+  const reasonDrafts = new Map();
+  const closureView = new URLSearchParams(location.search).get('view') === 'closure';
+  search.value = new URLSearchParams(location.search).get('q') || '';
   function readJson(key, fallback) {
     try { const value = JSON.parse(localStorage.getItem(key)); return value === null ? fallback : value; }
     catch (_) { return fallback; }
   }
   function normalize(p) {
     const b = p.basicInfo || {};
+    const raw = window.SafePermitStatusDisplay.describe(p.serverStatus || p.status);
+    const conflict = p.serverStatus && p.status && raw.code !== window.SafePermitStatusDisplay.describe(p.status).code;
     return {id:String(p.id),worker:b.workerName||p.workerName||b.requestedBy||p.worker||'Worker',
       type:b.workTitle||p.workTitle||b.workType||b.permitType||p.permitType||p.type||'General Work',
       site:[b.site,b.area].filter(Boolean).join(' · ')||p.site||p.area||p.location||'Site',
-      status:p.status || "Unknown permit status",end:(b.endDate||b.endTime ? (b.endDate&&b.endTime ? b.endDate+'T'+b.endTime : '') : (p.end||p.endDateTime||'')),
+      status:conflict ? "Unknown permit status (conflicting records)" : p.status || "Unknown permit status",end:(b.endDate||b.endTime ? (b.endDate&&b.endTime ? b.endDate+'T'+b.endTime : '') : (p.end||p.endDateTime||'')),
       start:(b.startDate&&b.startTime ? b.startDate+'T'+b.startTime : ''),
       closureRequest:p.closureRequest&&typeof p.closureRequest==='object'?p.closureRequest:null,
       report:p.completionReport&&typeof p.completionReport==='object'?p.completionReport:null,needsReport:!!b.assignmentId,
+      completionReport:p.completionReport,serverStatus:conflict ? 'CONFLICTING_RECORDS' : p.serverStatus,
       previousStatusBeforeStop:p.previousStatusBeforeStop||'',expiredAt:p.expiredAt||'',stopWorkCaseId:p.stopWorkCaseId||''};
   }
   // Work may not be activated before its scheduled start. A record with no start time (old demo rows) is not blocked here;
@@ -44,9 +50,10 @@
     let known = [];
     if (repo && typeof repo.listKnownPermits === 'function') known = await repo.listKnownPermits();
     else known = readJson('safePermitSubmittedPermits',[]);
+    if (window.SafePermitData?.permitsAvailable === false) throw Error(activationMessage('Permit records are unavailable. Refresh before acting.','سجلات التصاريح غير متاحة. حدّث الحالة قبل اتخاذ إجراء.'));
     if (!Array.isArray(known)) known = [];
     known.forEach(p=>{if(p&&p.id)map.set(String(p.id),normalize(p));});
-    const canonicalIds=new Set(repo && typeof repo.listPermits==='function' ?
+    const canonicalIds=new Set(window.SafePermitData?.mode === 'server' ? known.map(p=>String(p.id)) : repo && typeof repo.listPermits==='function' ?
       (await repo.listPermits()).filter(p=>p&&p.id).map(p=>String(p.id)) : []);
     const states=lifecycleMap();
     return [...map.values()].map(p => {
@@ -148,35 +155,39 @@
   }
   function render() {
     const query=search.value.trim().toLowerCase(),state=filter.value;
-    const filtered=entries.filter(p=>(!query||[p.id,p.worker,p.site,p.type].join(' ').toLowerCase().includes(query))&&(!state||p.status===state));
+    const filtered=entries.filter(p=>(!query||[p.id,p.worker,p.site,p.type].join(' ').toLowerCase().includes(query))&&(!state||p.status===state)&&(!closureView||(['Active','Expired'].includes(p.status)&&(p.report||p.closureRequest))));
     for(const [id,status] of [['approvedCount','Approved'],['activeCount','Active'],['closedCount','Closed'],['stoppedCount','Stopped']]) {
       const el=document.getElementById(id);if(el)el.textContent=entries.filter(p=>p.status===status).length;
     }
     document.getElementById('expiringCount').textContent=entries.filter(isExpiring).length;
-    if(!filtered.length){listEl.innerHTML='<div class="active-empty">No permits match the current filters.</div>';return;}
+    if (listEl.dataset.listState === 'error' || listEl.dataset.listState === 'loading') return;
+    if(!filtered.length){listEl.innerHTML='<div class="active-empty" data-i18n-ignore>'+activationMessage(closureView?'No final reports or closure requests in this view. Reports appear here after the worker submits them.':'No permits match the current filters.',closureView?'لا توجد تقارير نهائية أو طلبات إغلاق في هذا العرض. تظهر التقارير هنا بعد أن يرسلها العامل.':'لا تطابق أي تصاريح المرشحات الحالية.')+'</div>';return;}
     listEl.innerHTML=filtered.map(p=>{
       const validity=expirationCheck(p.end);
       const notStarted=startCheck(p.start);
       const activateBlock=!validity.valid?validity:!notStarted.valid?notStarted:null;
       const reportState=p.report?String(p.report.status||'').toLowerCase():'none';
       const reportText={submitted:activationMessage('Final report submitted — waiting for the supervisor to acknowledge it','التقرير النهائي مُرسل — بانتظار تأكيد المشرف'),
-        acknowledged:activationMessage('Final report acknowledged by the supervisor — ready to close','التقرير النهائي مؤكَّد من المشرف — جاهز للإغلاق'),
+        acknowledged:activationMessage('Final report acknowledged — review the remaining closure checks','تم تأكيد التقرير النهائي — راجع فحوص الإغلاق المتبقية'),
         returned:activationMessage('Final report sent back to the worker for clarification','أُعيد التقرير النهائي للعامل للتوضيح')}[reportState];
       const request=!(p.status==='Active'||p.status==='Expired')?'':p.report?'<section class="active-closure-request active-report" data-report-for="'+escapeText(p.id)+'" data-state="'+escapeText(reportState)+'" data-i18n-ignore><strong>'+escapeText(reportText||'')+'</strong></section>'
         :p.status==='Active'&&p.closureRequest?'<section class="active-closure-request" data-i18n-ignore><strong>'+activationMessage('The worker asked to close this permit','طلب العامل إغلاق هذا التصريح')+'</strong>'+(p.closureRequest.requestedAt&&Number.isFinite(Date.parse(p.closureRequest.requestedAt))?' <small>'+escapeText(new Date(p.closureRequest.requestedAt).toLocaleString())+'</small>':'')+'<p>'+escapeText(p.closureRequest.note||'')+'</p></section>'
-        :p.status==='Active'&&p.needsReport?'<section class="active-closure-request" data-i18n-ignore><strong>'+activationMessage('No final report yet — the supervisor must acknowledge one before this permit can be closed','لا يوجد تقرير نهائي بعد — يجب أن يؤكد المشرف تقريرًا قبل إغلاق التصريح')+'</strong></section>':'';
+        :p.status==='Active'&&p.needsReport?'<section class="active-closure-request" data-i18n-ignore><strong>'+activationMessage('No final report yet. The normal path requires supervisor acknowledgment; any supported exception must be explicitly recorded at closure','لا يوجد تقرير نهائي بعد. يتطلب المسار المعتاد تأكيد المشرف؛ وأي استثناء مدعوم يجب تسجيله صراحةً عند الإغلاق')+'</strong></section>':'';
       const expiredActive=p.status==='Active' && !validity.valid;
       const note=p.status==='Stopped' ? '<p class="active-stop-note">On hold — previous status: '+escapeText(p.previousStatusBeforeStop||'Unknown')+'. Resumption requires authorized review.</p>' : p.status==='Expired' ? '<p class="active-stop-note">'+activationMessage('Ended automatically when its scheduled end time passed'+(p.expiredAt?' ('+new Date(p.expiredAt).toLocaleString()+')':'')+'. It cannot be activated or used for work.','انتهى تلقائيًا عند مرور وقت الانتهاء المحدد'+(p.expiredAt?' ('+new Date(p.expiredAt).toLocaleString()+')':'')+'. لا يمكن تفعيله أو استعماله للعمل.')+'</p>' : '';
       return '<article class="active-card"><div><h3>'+escapeText(p.id)+'</h3><p>'+escapeText(p.type)+' · '+escapeText(p.worker)+'</p>'+note+'</div>'+
       '<div class="active-meta"><span>Site / Area</span><strong>'+escapeText(p.site)+'</strong></div>'+
       '<div class="active-meta"><span>Status</span><strong><span class="active-status" data-status-other="'+String(!window.SafePermitStatusDisplay.isLegacy(p.status))+'" data-status="'+escapeText(p.status)+'">'+escapeText(p.status)+'</span></strong></div>'+
       '<div class="active-meta"><span>End / validity</span><strong>'+escapeText(p.end&&Number.isFinite(new Date(p.end).getTime())?new Date(p.end).toLocaleString():'—')+'</strong>'+(expiredActive?'<small>Expired or unverified validity — do not rely on this Active status for work.</small>':'')+'</div>'+ 
-      '<div class="active-actions"><a class="sp-btn sp-btn--secondary" href="../review-permit/?id='+encodeURIComponent(p.id)+'">View</a>'+
-      (p.status==='Approved'?'<button class="sp-btn sp-btn--primary" data-action="activate" data-id="'+escapeText(p.id)+'"'+(activateBlock?' disabled title="'+escapeText(activateBlock.reason)+'"':'')+'>Activate</button>':'')+
+      '<div class="active-actions"><a class="sp-btn sp-btn--secondary" href="../review-permit/?id='+encodeURIComponent(p.id)+'">'+activationMessage('View permit & evidence','عرض التصريح والأدلة')+'</a>'+
+      (p.status==='Approved'?'<button class="sp-btn sp-btn--primary" data-action="activate" data-id="'+escapeText(p.id)+'"'+' disabled title="'+escapeText(activateBlock?activateBlock.reason:activationMessage('Wait for current activation checks.','انتظر فحوص التفعيل الحالية.'))+'"'+'>Activate</button>':'')+
       (p.status==='Active'?'<button class="sp-btn sp-btn--primary" data-action="close" data-id="'+escapeText(p.id)+'">Close Permit</button>':'')+
       (p.status==='Approved'||p.status==='Stopped'?'<button class="sp-btn sp-btn--secondary" data-action="cancel" data-id="'+escapeText(p.id)+'" data-i18n-ignore>'+activationMessage('Cancel permit','إلغاء التصريح')+'</button>':'')+'</div>'+(p.status==='Approved'?'<section class="activation-readiness" data-readiness="'+escapeText(p.id)+'" aria-label="Activation checks" data-i18n-ignore><p role="status">'+activationMessage('Pending activation checks…','فحوص التفعيل قيد الانتظار…')+'</p></section>':'')+request+'</article>';
     }).join('');
     fillReports();
+    if (window.SafePermitJourney) listEl.querySelectorAll('.active-card').forEach((card,index)=>{const entry=filtered[index];card.append(window.SafePermitJourney.summary(entry,'admin'));});
+    reasonDrafts.forEach((draft,id)=>{const button=listEl.querySelector('[data-action="'+draft.kind+'"][data-id="'+CSS.escape(id)+'"]');if(button){openReasonForm(button,draft.kind,false);const form=button.closest('.active-card').querySelector('.active-cancel');form.querySelector('textarea').value=draft.value;const box=form.querySelector('[name=withoutReport]');if(box)box.checked=draft.withoutReport;}});
+    if(needsReadRefresh)listEl.querySelectorAll('[data-action]').forEach(button=>{button.disabled=true;});
     updateReadiness();
   }
   // Each report opens in place so the admin reads what the worker said before closing.
@@ -199,11 +210,14 @@
       const progress = box.querySelector('[role=status]');
       if (progress) progress.textContent = activationMessage('Pending activation checks…','فحوص التفعيل قيد الانتظار…');
       const retry = box.querySelector('[data-action=recheck]'); if (retry) retry.disabled = true;
+      const activate = listEl.querySelector('[data-action=activate][data-id="'+CSS.escape(id)+'"]'); if (activate) activate.disabled = true;
       const checks = [];
       let failed = false;
       try {
         const p = await window.SafePermitData?.repository?.getPermit(id);
         if (!p) throw Error(activationMessage('Canonical permit record unavailable.','سجل التصريح الأساسي غير متاح.'));
+        const displayed = entries.find(item=>item.id===id);
+        if (!displayed || window.SafePermitStatusDisplay.describe(p.serverStatus||p.status).code !== window.SafePermitStatusDisplay.describe(displayed.serverStatus||displayed.status).code) throw Error(activationMessage('Permit snapshots disagree. Refresh the list before acting.','تختلف لقطات حالة التصريح. حدّث القائمة قبل اتخاذ إجراء.'));
         checks.push([p.status === 'Approved', activationMessage('Approved lifecycle recorded; approval alone does not activate work.','حالة الاعتماد مسجلة؛ الاعتماد وحده لا يفعّل العمل.')]);
         const validity = expirationCheck(normalize(p).end);
         checks.push([validity.valid, validity.valid ? activationMessage('End date and time are current.','تاريخ ووقت الانتهاء صالحان حاليًا.') : validity.reason]);
@@ -227,13 +241,13 @@
       const ready = !failed && checks.every(([ok]) => ok);
       box.dataset.state = failed ? 'error' : ready ? 'ready' : 'blocked';
       box.setAttribute('aria-busy','false');
+      if (activate && activate.isConnected) { activate.disabled = !ready || operationPending || needsReadRefresh; activate.title = ready ? activationMessage('Current checks passed; activation rereads the server.','اجتازت اللقطة الفحوص؛ يعيد التفعيل القراءة من الخادم.') : checks.filter(([ok])=>!ok).map(([,text])=>text).join('; '); }
       const tr = text => window.SafePermitI18n?.translateValue ? window.SafePermitI18n.translateValue(text) : text;
       box.setAttribute('aria-label', activationMessage('Activation checks','فحوص التفعيل'));
       box.innerHTML = '<h4>'+activationMessage('Activation checks','فحوص التفعيل')+'</h4><p role="status">'+
         activationMessage(failed?'Checks failed. Retry before attempting activation.':ready?'Checks passed for this snapshot. Activate rechecks immediately before saving.':'Activation blocked. Review the failed conditions below.',
           failed?'فشلت الفحوص. أعد المحاولة قبل التفعيل.':ready?'اجتازت هذه اللقطة الفحوص. يعاد التحقق فورًا قبل حفظ التفعيل.':'التفعيل محظور. راجع الشروط غير المستوفاة أدناه.')+'</p><ul>'+checks.map(([ok,text])=>'<li data-check="'+(ok?'passed':'blocked')+'">'+escapeText(activationMessage(ok?'Passed: ':'Blocked: ',ok?'مستوفى: ':'غير مستوفى: ')+tr(text))+'</li>').join('')+'</ul>'+
         '<p>'+activationMessage('Prototype checks do not authorize site work. Correct evidence through its existing review workflow.','فحوص النموذج لا تجيز العمل في الموقع. صحح الأدلة عبر مسار المراجعة المعتمد.')+'</p>'+
-        '<a class="sp-btn sp-btn--secondary" href="../review-permit/?id='+encodeURIComponent(id)+'">'+activationMessage('Review permit and evidence','مراجعة التصريح والأدلة')+'</a> '+
         '<button type="button" class="sp-btn sp-btn--secondary" data-action="recheck">'+activationMessage('Recheck readiness','إعادة فحص الجاهزية')+'</button>';
       if (restoreFocus) box.querySelector('[data-action=recheck]').focus({preventScroll:true});
     }));
@@ -247,10 +261,23 @@
     node.textContent = window.SafePermitI18n?.translateValue ? window.SafePermitI18n.translateValue(text) : text;
   }
   async function refresh() {
-    listEl.dataset.listState='loading';
-    try {entries=await loadEntries();render();listEl.dataset.listState='ready';}
-    catch(e){listEl.dataset.listState='error';listEl.textContent='Unable to load permits. '+String(e.message||e);}
+    const token = ++listGeneration;
+    listEl.querySelectorAll('.active-cancel').forEach(form=>{const area=form.querySelector('textarea');if(area)reasonDrafts.set(form.dataset.permit,{kind:form.dataset.kind,value:area.value,withoutReport:!!form.querySelector('[name=withoutReport]:checked')});});
+    entries=[];listEl.dataset.listState='loading';render();listEl.replaceChildren();listEl.setAttribute('aria-busy','true');
+    const loading=document.createElement('p');loading.textContent=activationMessage('Loading current permit records…','جارٍ تحميل سجلات التصاريح الحالية…');loading.setAttribute('role','status');listEl.append(loading);
+    try {
+      const current = await loadEntries(); if(token!==listGeneration)return false;
+      entries=current;needsReadRefresh=false;listEl.dataset.listState='ready';render();
+      reasonDrafts.forEach((draft,id)=>{const button=listEl.querySelector('[data-action="'+draft.kind+'"][data-id="'+CSS.escape(id)+'"]');if(button){openReasonForm(button,draft.kind,false);const form=button.closest('.active-card').querySelector('.active-cancel');form.querySelector('textarea').value=draft.value;const box=form.querySelector('[name=withoutReport]');if(box)box.checked=draft.withoutReport;}else reasonDrafts.delete(id);});
+      return true;
+    } catch(error) {
+      if(token!==listGeneration)return false;
+      entries=[];needsReadRefresh=true;listEl.dataset.listState='error';render();listEl.replaceChildren();
+      const message=document.createElement('p');message.setAttribute('role','alert');message.textContent=activationMessage('Permit records could not be loaded. Refresh to retry; no current action is available.','تعذر تحميل سجلات التصاريح. حدّث لإعادة المحاولة؛ لا يتوفر إجراء حالي.');
+      const retry=document.createElement('button');retry.type='button';retry.className='sp-btn sp-btn--secondary';retry.textContent=activationMessage('Retry permit loading','إعادة تحميل التصاريح');retry.onclick=()=>refresh();listEl.append(message,retry);return false;
+    } finally { if(token===listGeneration)listEl.setAttribute('aria-busy','false'); }
   }
+
   // One inline form for the two actions that need a written reason: cancelling and closing.
   const reasonForms = {
     cancel: {action:'confirm-cancel', min:3, danger:true,
@@ -262,7 +289,7 @@
       note:['Closing is final. Stop-work cases must be resolved and isolation released first.','الإغلاق نهائي. يجب معالجة حالات إيقاف العمل وفكّ العزل أولًا.'],
       confirm:['Confirm closure','تأكيد الإغلاق'], keep:['Keep permit active','إبقاء التصريح فعّالًا']}
   };
-  function openReasonForm(button, kind) {
+  function openReasonForm(button, kind, focus = true) {
     const cfg = reasonForms[kind];
     const card = button.closest('.active-card');
     if (!card || !cfg) return;
@@ -270,6 +297,7 @@
     if (open) { open.querySelector('textarea').focus(); return; }
     const make = (tag, text, props) => Object.assign(document.createElement(tag), props || {}, text == null ? {} : {textContent: text});
     const form = make('section', null, {className: 'active-cancel'});
+    form.dataset.permit=button.dataset.id;form.dataset.kind=kind;
     form.setAttribute('role', 'group'); form.setAttribute('data-i18n-ignore', '');
     const fieldId = kind + 'Reason-' + button.dataset.id;
     form.setAttribute('aria-labelledby', fieldId + '-label');
@@ -290,13 +318,15 @@
       wrap.append(box, document.createTextNode(' ' + activationMessage('Close without an acknowledged final report (recorded in the audit trail)','الإغلاق بدون تقرير نهائي مؤكَّد (يُسجَّل في سجل التدقيق)')));
       form.append(label, area, wrap, note, actions);
     } else form.append(label, area, note, actions);
+    const remember=()=>reasonDrafts.set(button.dataset.id,{kind,value:area.value,withoutReport:!!form.querySelector('[name=withoutReport]:checked')});
+    form.addEventListener('input',remember);form.addEventListener('change',remember);
     card.append(form);
-    area.focus();
+    if(focus)area.focus();
   }
   async function saveStatus(id,status,extra) {
     const record=entries.find(p=>p.id===id);
     if(!record || !((status==='Active'&&record.status==='Approved')||(status==='Closed'&&record.status==='Active')||
-      (status==='Cancelled'&&(record.status==='Approved'||record.status==='Stopped'))))return;
+      (status==='Cancelled'&&(record.status==='Approved'||record.status==='Stopped'))))throw Error(activationMessage('This action is no longer available. Refresh the current record.','لم يعد هذا الإجراء متاحًا. حدّث السجل الحالي.'));
     if(status==='Active'&&!expirationCheck(record.end).valid) throw new Error(expirationCheck(record.end).reason);
     // Legacy demo lifecycle operations. Never activate a stopped permit from this view.
     const repository=window.SafePermitData?.repository;
@@ -326,16 +356,18 @@
       const states=lifecycleMap();states[id]={status,updatedAt:new Date().toISOString()};
       localStorage.setItem('safePermitAdminLifecycle',JSON.stringify(states));
     }
-    await refresh();
+    listEl.querySelector('[data-permit="'+CSS.escape(id)+'"]')?.remove();reasonDrafts.delete(id);
+    return refresh();
   }
   listEl.addEventListener('click',async e=>{
-    const button=e.target.closest('[data-action]');if(!button || operationPending)return;
+    const button=e.target.closest('[data-action]');if(!button || button.disabled || operationPending)return;
     const action=button.dataset.action;
+    if(needsReadRefresh && !['recheck','dismiss-cancel'].includes(action))return;
     if(action==='recheck') { await updateReadiness(); return; }
     if(action==='cancel' || action==='close') { openReasonForm(button, action); return; }
     if(action==='dismiss-cancel') {
       const card=button.closest('.active-card');
-      button.closest('.active-cancel')?.remove();
+      reasonDrafts.delete(card?.querySelector('[data-id]')?.dataset.id);button.closest('.active-cancel')?.remove();
       card?.querySelector('[data-action='+(button.dataset.kind||'cancel')+']')?.focus();
       return;
     }
@@ -367,20 +399,22 @@
     listEl.setAttribute('aria-busy','true');
     operationFeedback(activationMessage('Checking and saving permit update…','جارٍ التحقق وحفظ تحديث التصريح…'),false);
     try {
-      await saveStatus(button.dataset.id,{activate:'Active','confirm-close':'Closed','confirm-cancel':'Cancelled'}[action],extra);
+      const refreshed = await saveStatus(button.dataset.id,{activate:'Active','confirm-close':'Closed','confirm-cancel':'Cancelled'}[action],extra);
+      if(refreshed === false){operationFeedback(activationMessage('Update recorded, but the current list could not be refreshed. Reload before another action.','سُجل التحديث، لكن تعذر تحديث القائمة الحالية. أعد التحميل قبل إجراء آخر.'),true);return;}
       // Only activation needs the "check before work" reminder; closing and cancelling end the permit.
-      operationFeedback(action==='confirm-close' ? activationMessage('Permit closed. The change is saved locally.','تم إغلاق التصريح. التغيير محفوظ محليًا.')
-        : action==='confirm-cancel' ? activationMessage('Permit cancelled. The change is saved locally.','تم إلغاء التصريح. التغيير محفوظ محليًا.')
-        : activationMessage('Permit update saved locally. Verify current validity and safety controls before work.','تم حفظ تحديث التصريح محليًا. تحقق من الصلاحية الحالية وضوابط السلامة قبل العمل.'),false);
+      operationFeedback(action==='confirm-close' ? activationMessage(window.SafePermitData.mode==='server'?'Permit closed. The change is recorded on the server.':'Permit closed. The change is saved locally.',window.SafePermitData.mode==='server'?'تم إغلاق التصريح. سُجل التغيير على الخادم.':'تم إغلاق التصريح. التغيير محفوظ محليًا.')
+        : action==='confirm-cancel' ? activationMessage(window.SafePermitData.mode==='server'?'Permit cancelled. The change is recorded on the server.':'Permit cancelled. The change is saved locally.',window.SafePermitData.mode==='server'?'تم إلغاء التصريح. سُجل التغيير على الخادم.':'تم إلغاء التصريح. التغيير محفوظ محليًا.')
+        : activationMessage(window.SafePermitData.mode==='server'?'Permit update recorded on the server. Verify current validity and safety controls before work.':'Permit update saved locally. Verify current validity and safety controls before work.',window.SafePermitData.mode==='server'?'سُجل تحديث التصريح على الخادم. تحقق من الصلاحية الحالية وضوابط السلامة قبل العمل.':'تم حفظ تحديث التصريح محليًا. تحقق من الصلاحية الحالية وضوابط السلامة قبل العمل.'),false);
       document.getElementById('activationFeedback')?.focus({preventScroll:true});
     } catch(error) {
-      operationFeedback(activationMessage('Unable to update permit: ','تعذر تحديث التصريح: ')+error.message,true);
+      operationFeedback(activationMessage('Unable to update permit: ','تعذر تحديث التصريح: ')+(window.SafePermitJourney?.requestError(error) || error.message),true);
       button.disabled=false;
+      if(!Number.isInteger(error.status)||[403,404,409,503].includes(error.status)){needsReadRefresh=true;listEl.querySelectorAll('[data-action]').forEach(control=>{control.disabled=true;});}
       // A refusal must be seen: bring the message into view instead of leaving it above the fold.
       document.getElementById('activationFeedback')?.focus();
     } finally { operationPending=false; listEl.setAttribute('aria-busy','false'); }
   });
-  document.addEventListener?.('safepermit:languagechange',updateReadiness);
+  document.addEventListener?.('safepermit:languagechange',()=>{refreshButton.textContent=activationMessage('Refresh permits','تحديث التصاريح');paintView();render();});
   search.addEventListener('input',render);
   filter.addEventListener('change',render);
   document.getElementById('resetFilters').addEventListener('click',()=>{search.value='';filter.value='';render();});
@@ -388,8 +422,8 @@
   document.getElementById('sidebarOpen')?.addEventListener('click',()=>{sidebar.classList.add('is-open');overlay.classList.add('is-open');});
   document.getElementById('sidebarClose')?.addEventListener('click',()=>{sidebar.classList.remove('is-open');overlay.classList.remove('is-open');});
   overlay?.addEventListener('click',()=>{sidebar.classList.remove('is-open');overlay.classList.remove('is-open');});
-  window.addEventListener('safepermit:permits-updated',refresh);
-  window.addEventListener('storage',refresh);
+  window.addEventListener('safepermit:permits-updated',()=>{if(!operationPending)refresh();});
+  window.addEventListener('storage',()=>{if(!operationPending)refresh();});
   let requestedStatus='';
   try{requestedStatus=(new URLSearchParams(location.search).get('status')||'').toLowerCase();}catch(_){/* no URL context: show all */}
   const option=requestedStatus&&filter.options?Array.from(filter.options).find(o=>o.value&&o.value.toLowerCase()===requestedStatus):null;
@@ -401,7 +435,9 @@
     stopped:{status:'Stopped',kicker:['ON HOLD','قيد الإيقاف'],title:['Stopped / on hold','الموقوفة / المعلّقة'],
       lede:['Permits stopped on site. The Safety Officer decides if work may resume; the Admin can only cancel a stopped permit.','تصاريح أُوقف العمل بها في الموقع. موظف السلامة يقرر هل يُستأنف العمل؛ والأدمن يستطيع إلغاء التصريح الموقوف فقط.'],cards:['stoppedCount']}
   };
-  const view=views[requestedStatus];
+  if(closureView)views.closure={kicker:['FINAL REPORTS','التقارير النهائية'],title:['Final reports & closure review','التقارير النهائية ومراجعة الإغلاق'],lede:['Read submitted reports, identify the next responsible person, and review acknowledged reports before closure. All existing closure checks and explicit exceptions remain.','اقرأ التقارير المرسلة وحدد المسؤول التالي، وراجع التقارير المؤكدة قبل الإغلاق. تبقى فحوص الإغلاق والاستثناءات الصريحة الحالية مطلوبة.'],cards:[]};
+  const view=views[closureView?'closure':requestedStatus];
+  function paintView(){if(!view)return;const lang=document.documentElement.lang==='ar'?1:0;document.querySelector('.admin-active-kicker').textContent=view.kicker[lang];document.querySelector('.admin-active-header h1').textContent=view.title[lang];document.querySelector('.admin-active-header p').textContent=view.lede[lang];document.title=view.title[lang]+' | SafePermit';}
   if(typeof document.querySelector==='function'){
   if(view){
     const language=window.document.documentElement.lang==='ar'?1:0;
@@ -410,14 +446,16 @@
     document.querySelector('.admin-active-header h1').textContent=view.title[language];
     document.querySelector('.admin-active-header p').textContent=view.lede[language];
     document.title=view.title[language]+' | SafePermit';
-    filter.value=view.status;filter.hidden=true;
+    if(view.status){filter.value=view.status;filter.hidden=true;}
     const keep=view.cards.map(id=>document.getElementById(id)?.closest('article'));
     document.querySelectorAll('.active-summary article').forEach(card=>{card.hidden=!keep.includes(card);});
     document.querySelector('.active-summary').dataset.count=String(view.cards.length);
-    document.getElementById('resetFilters').addEventListener('click',()=>{filter.value=view.status;render();});
+    if(closureView)document.querySelector('.active-summary').hidden=true;
+    document.getElementById('resetFilters').addEventListener('click',()=>{filter.value=view.status||'';render();});
   }
   // The old shortcut to the stopped list is now its own sidebar view.
   document.querySelector('p[style*="margin:14px 0"] a[href="?status=Stopped"]')?.parentElement.remove();
   }
+  const refreshButton=document.createElement('button');refreshButton.type='button';refreshButton.className='sp-btn sp-btn--secondary';refreshButton.textContent=activationMessage('Refresh permits','تحديث التصاريح');refreshButton.onclick=()=>{if(!operationPending)refresh();};document.querySelector('.admin-active-header').append(refreshButton);
   refresh();
 })();
