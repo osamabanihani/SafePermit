@@ -58,7 +58,7 @@
     card.setAttribute("role", "status");
     card.appendChild(element("h1", "sp-permit-state__title", "Permit not found"));
     card.appendChild(element("p", "sp-permit-state__text", id
-      ? "No permit with this ID is stored in this browser demo."
+      ? (/(?:^|;\s*)safepermit_mode=server/.test(document.cookie || "") ? "No permit with this ID is available to your account." : "No permit with this ID is stored in this browser demo.")
       : "No permit was selected. Open a permit from your list."));
     if (id) {
       const ref = element("p", "sp-permit-state__id");

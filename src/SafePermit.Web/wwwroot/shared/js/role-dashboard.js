@@ -373,7 +373,7 @@
     container.append(grid);
 
     const source = el("p", "sp-rdash__source");
-    source.append(el("span", "", "Computed from permits stored in this browser (demo)."));
+    source.append(el("span", "", /(?:^|;\s*)safepermit_mode=server/.test(document.cookie || "") ? "Computed from the permits your account can see on the SafePermit server." : "Computed from permits stored in this browser (demo)."));
     const n = el("strong", "", String(model.total));
     n.setAttribute("data-i18n-ignore", "");
     source.append(el("span", "", "Stored permits:"), n);

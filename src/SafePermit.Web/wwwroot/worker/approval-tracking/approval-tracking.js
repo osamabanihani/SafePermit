@@ -557,7 +557,7 @@
       completed = 0;
       currentStage = "Permit not found";
       nextStage = "—";
-      currentNote = "No permit with this ID is stored in this browser demo.";
+      currentNote = (/(?:^|;\s*)safepermit_mode=server/.test(document.cookie || "") ? "No permit with this ID is available to your account." : "No permit with this ID is stored in this browser demo.");
       currentReviewer = "—";
       reviewerRole = "—";
       workerAction = "Open the permit from My Permits. A different permit is never shown in its place.";
@@ -792,7 +792,7 @@
 
     if (submitted.notFound) {
       history.innerHTML = "";
-      addItem("Permit not found", "—", "No permit with this ID is stored in this browser demo.", "");
+      addItem("Permit not found", "—", (/(?:^|;\s*)safepermit_mode=server/.test(document.cookie || "") ? "No permit with this ID is available to your account." : "No permit with this ID is stored in this browser demo."), "");
       finishHistoryMotion();
       return;
     }

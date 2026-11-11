@@ -20,7 +20,7 @@
       namePlaceholder:"Your name",messagePlaceholder:"What would you like to make clearer?",messageHelp:"At least 10 characters. Please leave out passwords or sensitive worksite details.",
       sending:"Adding to admin inbox…",save:"Send to admin",savedButton:"Added to inbox",required:"Name, email and message are required.",disclosure:"Your message is sent to the company administrators.",
       nameError:"Enter your name (up to 80 characters).",emailError:"Enter a valid email address (up to 100 characters).",topicError:"Choose one of the available topics.",messageError:"Write a message between 10 and 800 characters.",
-      invalid:"Please check the highlighted fields. Your message has not been saved.",saved:"Added to the admin inbox in this browser. Cross-device delivery is not connected.",storageError:"Could not save on this device. Your message is still here. Check browser storage access and try again."
+      invalid:"Please check the highlighted fields. Your message has not been saved.",saved:"Added to the admin inbox in this browser. Cross-device delivery is not connected.",savedServer:"Sent to the company administrators.",storageError:"Could not save on this device. Your message is still here. Check browser storage access and try again."
     },
     ar: {
       title1:"خلّينا نحكي",title2:"عن السلامة.",intro:"عندك سؤال عن تصريح، أو مراجعة سلامة، أو الخطوة التالية؟ خلّينا نوضحها.",
@@ -30,7 +30,7 @@
       namePlaceholder:"اسمك",messagePlaceholder:"شو حابب نوضّح لك؟",messageHelp:"10 أحرف على الأقل. لا تكتب كلمات مرور أو تفاصيل حساسة عن موقع العمل.",
       sending:"جارٍ إضافتها لصندوق الأدمن…",save:"أرسل إلى الأدمن",savedButton:"أُضيفت لصندوق الرسائل",required:"الاسم والبريد والرسالة حقول مطلوبة.",disclosure:"تُرسل رسالتك إلى مسؤولي الشركة.",
       nameError:"أدخل اسمك بما لا يزيد عن 80 حرفًا.",emailError:"أدخل بريدًا إلكترونيًا صحيحًا بما لا يزيد عن 100 حرف.",topicError:"اختر أحد المواضيع المتاحة.",messageError:"اكتب رسالة بين 10 و800 حرف.",
-      invalid:"راجع الحقول الموضّحة. لم يتم حفظ رسالتك.",saved:"أُضيفت الرسالة لصندوق الأدمن داخل هذا المتصفح. الإرسال بين الأجهزة غير مربوط بعد.",storageError:"تعذّر الحفظ على هذا الجهاز. رسالتك ما زالت موجودة. تحقق من سماح المتصفح بالتخزين وحاول مجددًا."
+      invalid:"راجع الحقول الموضّحة. لم يتم حفظ رسالتك.",saved:"أُضيفت الرسالة لصندوق الأدمن داخل هذا المتصفح. الإرسال بين الأجهزة غير مربوط بعد.",savedServer:"أُرسلت رسالتك إلى مسؤولي الشركة.",storageError:"تعذّر الحفظ على هذا الجهاز. رسالتك ما زالت موجودة. تحقق من سماح المتصفح بالتخزين وحاول مجددًا."
     }
   };
   const errors = new Map();
@@ -131,7 +131,7 @@
     try {
       await window.SafePermitMessages.submit({name:name.value,email:email.value,topic:topic.value,message:message.value});
       form.reset(); saved = true; form.dataset.state = "saved";
-      showStatus("saved","success"); syncCount();
+      showStatus(window.SafePermitMessages.mode === "server" ? "savedServer" : "saved","success"); syncCount();
       form.querySelector("[data-sp-contact-submit-label]").textContent = t("savedButton");
       moveRadio(1); shakeRadio();
       if (!reduced.matches && status.animate) motions.push(status.animate([{opacity:0,transform:"translateY(6px)"},{opacity:1,transform:"none"}],{duration:220,easing:"ease-out"}));

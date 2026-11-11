@@ -247,7 +247,7 @@
       box.innerHTML = '<h4>'+activationMessage('Activation checks','فحوص التفعيل')+'</h4><p role="status">'+
         activationMessage(failed?'Checks failed. Retry before attempting activation.':ready?'Checks passed for this snapshot. Activate rechecks immediately before saving.':'Activation blocked. Review the failed conditions below.',
           failed?'فشلت الفحوص. أعد المحاولة قبل التفعيل.':ready?'اجتازت هذه اللقطة الفحوص. يعاد التحقق فورًا قبل حفظ التفعيل.':'التفعيل محظور. راجع الشروط غير المستوفاة أدناه.')+'</p><ul>'+checks.map(([ok,text])=>'<li data-check="'+(ok?'passed':'blocked')+'">'+escapeText(activationMessage(ok?'Passed: ':'Blocked: ',ok?'مستوفى: ':'غير مستوفى: ')+tr(text))+'</li>').join('')+'</ul>'+
-        '<p>'+activationMessage('Prototype checks do not authorize site work. Correct evidence through its existing review workflow.','فحوص النموذج لا تجيز العمل في الموقع. صحح الأدلة عبر مسار المراجعة المعتمد.')+'</p>'+
+        '<p>'+(/(?:^|;\s*)safepermit_mode=server/.test(document.cookie || "") ? activationMessage('These checks do not authorize site work. Correct evidence through its existing review workflow.','هذه الفحوص لا تجيز العمل في الموقع. صحح الأدلة عبر مسار المراجعة المعتمد.') : activationMessage('Prototype checks do not authorize site work. Correct evidence through its existing review workflow.','فحوص النموذج لا تجيز العمل في الموقع. صحح الأدلة عبر مسار المراجعة المعتمد.'))+'</p>'+
         '<button type="button" class="sp-btn sp-btn--secondary" data-action="recheck">'+activationMessage('Recheck readiness','إعادة فحص الجاهزية')+'</button>';
       if (restoreFocus) box.querySelector('[data-action=recheck]').focus({preventScroll:true});
     }));

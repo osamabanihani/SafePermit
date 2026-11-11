@@ -361,7 +361,7 @@
         }).slice(0, 6);
       }
       if (permits.length) {
-        searchResults.append(heading("sp-session-search-section", "Permits · local demo records", "التصاريح · سجلات تجريبية محلية"));
+        searchResults.append((/(?:^|;\s*)safepermit_mode=server/.test(document.cookie || "") ? heading("sp-session-search-section", "Permits", "التصاريح") : heading("sp-session-search-section", "Permits · local demo records", "التصاريح · سجلات تجريبية محلية")));
         permits.forEach(function (permit) {
           const id = element("strong");
           id.textContent = String(permit.id);
@@ -371,7 +371,7 @@
           sub.setAttribute("data-i18n-ignore", "");
           addRow(new URL(window.SafePermitNav.permitRoute(role, permit.id, permit.status), projectRoot).href, "permits", [id, sub]);
         });
-        searchResults.append(heading("sp-session-search-note", "Found in this browser only. Opening a record still goes through the page checks; this list is not access control.", "موجودة في هذا المتصفح فقط. يمرّ فتح السجل عبر فحوص الصفحة نفسها؛ هذه القائمة ليست تحكمًا في الوصول."));
+        searchResults.append(/(?:^|;\s*)safepermit_mode=server/.test(document.cookie || "") ? heading("sp-session-search-note", "From the records your account can see. The server checks again when you open one.", "من السجلات التي يستطيع حسابك رؤيتها. يتحقق الخادم مجددًا عند فتح أي سجل.") : heading("sp-session-search-note", "Found in this browser only. Opening a record still goes through the page checks; this list is not access control.", "موجودة في هذا المتصفح فقط. يمرّ فتح السجل عبر فحوص الصفحة نفسها؛ هذه القائمة ليست تحكمًا في الوصول."));
       }
       searchSelection = Math.min(searchSelection, Math.max(0, resultLinks.length - 1));
       updateSearchSelection();

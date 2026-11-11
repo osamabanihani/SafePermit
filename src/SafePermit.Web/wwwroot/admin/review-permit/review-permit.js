@@ -717,7 +717,7 @@
   currentPermit = resolvePermit();
   if (!currentPermit) {
     document.getElementById("workTitle").textContent = "Permit not found";
-    document.getElementById("workDescription").textContent = "The requested permit is unavailable in this browser demo. No decision can be recorded.";
+    document.getElementById("workDescription").textContent = /(?:^|;\s*)safepermit_mode=server/.test(document.cookie || "") ? "The requested permit is not available to your account. No decision can be recorded." : "The requested permit is unavailable in this browser demo. No decision can be recorded.";
     document.getElementById("permitId").textContent = new URLSearchParams(location.search).get("id") || "Unknown";
     submitDecisionButton.disabled = true;
     decisionInputs.forEach(function(input){ input.disabled = true; });

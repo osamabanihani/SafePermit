@@ -49,7 +49,7 @@
     const wrap = el("div", "spp" + (opts && opts.first && !ctx.reduced ? " is-intro" : ""));
     if (!ctx.all.length) {
       const box = el("div", "spc-emptystate spc-emptystate--dark");
-      box.append(el("p", "spc-emptystate__title", tr("No permits stored in this browser yet.")),
+      box.append(el("p", "spc-emptystate__title", tr(C.server ? "No permits to show yet." : "No permits stored in this browser yet.")),
         el("p", "spc-emptystate__text", tr("The pulse shows where permits sit across every stage and where work piles up, once permits exist.")));
       wrap.append(box); host.append(wrap); return;
     }

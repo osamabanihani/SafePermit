@@ -18,7 +18,9 @@
     '<button type="button" class="sp-btn sp-btn--secondary" id="showAccountPasswords" aria-pressed="false">Show password</button> ' +
     '<button type="submit" class="sp-btn sp-btn--primary">Save password</button>' +
     '<p id="accountPasswordMessage" role="status" aria-live="polite" tabindex="-1"></p></form>' +
-    '<p class="sp-password-local-note">Local demonstration: password verification is limited to this browser. Production access requires a backend.</p>';
+    '<p class="sp-password-local-note">' + (/(?:^|;\s*)safepermit_mode=server/.test(document.cookie || "")
+      ? "Your password is checked and changed on the SafePermit server."
+      : "Local demonstration: password verification is limited to this browser. Production access requires a backend.") + '</p>';
   host.appendChild(panel);
   const form = panel.querySelector("form"), message = panel.querySelector("#accountPasswordMessage"), submit = form.querySelector('[type="submit"]');
   const current = panel.querySelector("#currentAccountPassword"), next = panel.querySelector("#newAccountPassword"), confirm = panel.querySelector("#confirmAccountPassword");

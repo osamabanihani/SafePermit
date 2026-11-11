@@ -68,7 +68,7 @@
     const wrap = el("div", "spf" + (opts && opts.first && !ctx.reduced ? " is-intro" : ""));
     if (!ctx.all.length) {
       const box = el("div", "spc-emptystate");
-      box.append(el("p", "spc-emptystate__title", tr("No permits stored in this browser yet.")),
+      box.append(el("p", "spc-emptystate__title", tr(C.server ? "No permits to show yet." : "No permits stored in this browser yet.")),
         el("p", "spc-emptystate__text", tr("Submitted permits flow in here. You will see what is ready to decide, what is blocked and how long each review has waited.")));
       wrap.append(box); host.append(wrap); return;
     }

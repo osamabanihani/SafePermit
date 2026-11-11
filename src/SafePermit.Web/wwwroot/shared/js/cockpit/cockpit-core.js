@@ -14,6 +14,8 @@
   const registry = {};
   const states = new WeakMap();
   const tr = s => s; // marks an English UI phrase (translated by i18n runtime entries)
+  // Server mode (cookie set by the ASP.NET host): the records come from the SafePermit server, never from browser storage.
+  const SERVER = /(?:^|;\s*)safepermit_mode=server/.test(document.cookie || "");
   // Translate one phrase now (for tooltips and labels that join a phrase with numbers).
   const tv = s => (root.SafePermitI18n && root.SafePermitI18n.translateValue ? root.SafePermitI18n.translateValue(s) : s);
   const ROLE_LABEL = { worker: "Worker", supervisor: "Supervisor", safety: "Safety Officer", admin: "Admin" };
@@ -639,13 +641,15 @@
     container.classList.add("spc");
     container.dataset.role = role;
     const meta = el("p", "spc-meta");
-    const badge = el("span", "spc-meta__badge", tr("Local demo data"));
+    const badge = el("span", "spc-meta__badge", tr(SERVER ? "Server records" : "Local demo data"));
     const actor = root.SafePermitAccountData?.account();
     const scopeNote = actor ? (role === "worker"
       ? "Your permits stored in this browser. Server authorization is not connected."
       : "Shared workspace records stored in this browser, not this account's personal activity. Site and assignment authorization must be enforced by the server.")
       : "Records stored in this browser. Not scoped to a signed-in user; real access control belongs on the server.";
-    const note = el("span", "spc-meta__note", tr(scopeNote));
+    const note = el("span", "spc-meta__note", tr(SERVER ? (role === "worker"
+      ? "Your permits, read from the SafePermit server for your signed-in account."
+      : "Permits your account is allowed to see, read from the SafePermit server.") : scopeNote));
     const count = el("span", "spc-meta__count");
     meta.append(badge, note, count);
     const focus = el("div", "spc-focus");
@@ -715,5 +719,5 @@
 
   function register(role, viz) { registry[role] = viz; }
 
-  root.SafePermitCockpit = Object.freeze({ render, register, el, data, num, svg, mark, tr, tv, roving, locale, GLYPH });
+  root.SafePermitCockpit = Object.freeze({ render, register, el, data, num, svg, mark, tr, tv, roving, locale, GLYPH, server: SERVER });
 })(typeof window !== "undefined" ? window : globalThis);

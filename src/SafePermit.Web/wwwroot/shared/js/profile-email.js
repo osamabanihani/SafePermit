@@ -42,7 +42,9 @@
       say(remote?'Unable to load account settings. Retry or sign in again.':'Sign in to a created account to change its email.',true);
     } finally {if(version===loadVersion)retry.disabled=false;}
     if(version!==loadVersion)return;
-    panel.querySelector('#emailModeNote').textContent=SafePermitAccountSettings.mode==='local' ?
+    panel.querySelector('#emailModeNote').textContent=/(?:^|;\s*)safepermit_mode=server/.test(document.cookie || "") ?
+      'Changing the sign-in email is not available in this version.' :
+      SafePermitAccountSettings.mode==='local' ?
       'Local demo: this browser updates the sign-in email immediately. No verification email is sent.' :
       'Your current sign-in email stays active until both email addresses are confirmed by the server.';
     translate();

@@ -398,6 +398,11 @@
     }
   );
 
-  if (serverMode) loadServerSettings();
+  if (serverMode) {
+    // The page text says "Saved in this browser only" for the local harness; in server mode the settings are rows in the database.
+    const storageIntro = document.querySelector('[data-i18n-text="admin.settings.configure_safepermit_defaults_notification_behavior_permit_control"]');
+    if (storageIntro) storageIntro.textContent = "Saved on the SafePermit server. Permit rules are fixed (approval order, risk limits, automatic expiry, a note on every decision). These settings change: the default and maximum length of new tasks, which Admin notifications you receive and when an expiry alert appears, and the support contact shown in the account menu.";
+    loadServerSettings();
+  }
   else loadSettings();
 })();

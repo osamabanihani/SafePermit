@@ -6704,7 +6704,24 @@
     "Select a cell, hazard or safety check to inspect its records here. Open a permit to make a decision.": "اختر مربعاً أو خطراً أو فحص سلامة لعرض سجلاته هنا. افتح التصريح لاتخاذ القرار.",
     "Other permit statuses": "حالات تصاريح أخرى",
     "Read-only records. This interface has no lifecycle action for these statuses.": "سجلات للقراءة فقط. لا يوجد إجراء لدورة العمل لهذه الحالات في هذه الواجهة.",
-    "Filters apply to the chart and table only. Lists below remain unfiltered.": "تُطبّق الفلاتر على الرسم والجدول فقط. تبقى القوائم أدناه دون تصفية."
+    "Filters apply to the chart and table only. Lists below remain unfiltered.": "تُطبّق الفلاتر على الرسم والجدول فقط. تبقى القوائم أدناه دون تصفية.",
+    "Server records": "سجلات الخادم",
+    "Your permits, read from the SafePermit server for your signed-in account.": "تصاريحك كما تُقرأ من خادم SafePermit لحسابك المسجَّل دخوله.",
+    "Permits your account is allowed to see, read from the SafePermit server.": "التصاريح التي يُسمح لحسابك برؤيتها، مقروءة من خادم SafePermit.",
+    "No permits to show yet.": "لا توجد تصاريح لعرضها بعد.",
+    "Computed from the permits your account can see on the SafePermit server.": "محسوبة من التصاريح التي يستطيع حسابك رؤيتها على خادم SafePermit.",
+    "Changing the sign-in email is not available in this version.": "تغيير بريد الدخول غير متاح في هذا الإصدار.",
+    "Your password is checked and changed on the SafePermit server.": "يتم التحقق من كلمة المرور وتغييرها على خادم SafePermit.",
+    "No permit with this ID is available to your account.": "لا يوجد تصريح بهذا الرقم متاح لحسابك.",
+    "No record for this permit is available to your account. Status, validity, approvals and blockers cannot be verified.": "لا يوجد سجل لهذا التصريح متاح لحسابك. لا يمكن التحقق من الحالة أو الصلاحية أو الاعتمادات أو الموانع.",
+    "The requested permit is not available to your account. No decision can be recorded.": "التصريح المطلوب غير متاح لحسابك. لا يمكن تسجيل أي قرار.",
+    "Saved on the SafePermit server. Permit rules are fixed (approval order, risk limits, automatic expiry, a note on every decision). These settings change: the default and maximum length of new tasks, which Admin notifications you receive and when an expiry alert appears, and the support contact shown in the account menu.": "تُحفظ على خادم SafePermit. قواعد التصاريح ثابتة (ترتيب الاعتماد وحدود المخاطر والانتهاء التلقائي وملاحظة لكل قرار). ما تغيّره هنا: المدة الافتراضية والقصوى للمهام الجديدة، وأي إشعارات أدمن تصلك ومتى يظهر تنبيه الانتهاء، وجهة الدعم المعروضة في قائمة الحساب.",
+    "Safety records on this page are saved on the SafePermit server. No IoT feed is connected, and a recorded item does not authorize work.": "تُحفظ سجلات السلامة في هذه الصفحة على خادم SafePermit. لا يوجد ربط ببيانات مستشعرات، ووجود السجل لا يعني السماح ببدء العمل.",
+    "Save record": "حفظ السجل",
+    "Delete this record?": "حذف هذا السجل؟",
+    "Review the documented corrective-action evidence before you verify. The verification is recorded on the server under your account; it is not an independent audit.": "راجع الأدلة الموثقة للإجراء التصحيحي قبل التحقق. يُسجَّل التحقق على الخادم باسم حسابك، وهو ليس تدقيقًا مستقلًا.",
+    "Check a submitted permit against open safety gates, stop-work, isolation, residual risks and SIMOPS. This check is guidance only and does not authorize work.": "افحص تصريحًا مُرسلًا مقابل بوابات السلامة المفتوحة وإيقاف العمل والعزل والمخاطر المتبقية وتعارض الأعمال المتزامنة. هذا الفحص إرشادي فقط ولا يعني السماح ببدء العمل.",
+    "HSE review": "مراجعة الصحة والسلامة والبيئة"
   },
   "commercial": {
     "pricing": "الاشتراك"

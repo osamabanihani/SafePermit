@@ -232,7 +232,7 @@
     container.append(head);
 
     if (!model.found) {
-      const empty = el("p", "sp-pstatus__empty", "No stored record for this permit in this browser. Status, validity, approvals and blockers cannot be verified.");
+      const empty = el("p", "sp-pstatus__empty", /(?:^|;\s*)safepermit_mode=server/.test(document.cookie || "") ? "No record for this permit is available to your account. Status, validity, approvals and blockers cannot be verified." : "No stored record for this permit in this browser. Status, validity, approvals and blockers cannot be verified.");
       container.append(empty);
       apply(container);
       return;
