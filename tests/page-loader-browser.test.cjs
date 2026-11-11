@@ -29,7 +29,7 @@ test('Page loader: real readiness, exact logo, escapes, preferences and no-JS ac
    await hold();const nav=b.goto('/');await until(()=>!!document.querySelector('.sp-loader'));await b.key('Escape');await until(()=>SafePermitPageLoader.state().removed);assert.equal(await b.eval(()=>SafePermitPageLoader.state().reason),'keyboard-interaction');await release();await nav;
   });
   await t.test('account pages and error pages dismiss against their actual readiness',async()=>{
-   for(const route of ['/auth/login/','/worker/dashboard/','/supervisor/dashboard/','/safety/dashboard/','/admin/dashboard/','/errors/404/']){await b.goto(route);await until(()=>!!window.SafePermitPageLoader?.state().removed);assert.equal(await b.eval(()=>SafePermitPageLoader.state().reason),'page-ready');assert.deepEqual(b.errors,[])}
+   for(const route of ['/auth/login/','/worker/dashboard/','/supervisor/dashboard/','/safety/dashboard/','/admin/dashboard/','/errors/404/']){await b.goto(route);await until(()=>!!window.SafePermitPageLoader?.state().removed);const state=await b.eval(()=>({reason:SafePermitPageLoader.state().reason,url:location.pathname,navigation:performance.getEntriesByType('navigation').map(n=>({load:n.loadEventEnd,dom:n.domContentLoadedEventEnd})),resources:performance.getEntriesByType('resource').filter(r=>r.duration>500).map(r=>({path:new URL(r.name).pathname,duration:r.duration}))}));assert.equal(state.reason,'page-ready',JSON.stringify({route,...state}));assert.deepEqual(b.errors,[])}
   });
   await t.test('JavaScript disabled leaves the page and links readable',async()=>{
    await b.command('Emulation.setScriptExecutionDisabled',{value:true});await b.goto('/');await b.command('Emulation.setScriptExecutionDisabled',{value:false});

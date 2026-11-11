@@ -9,15 +9,25 @@ test('S3 status display remains safe across workspaces, reports, notifications a
   const ui = await serverUi({ port: 5333 });
   const { b, people, host, world } = ui;
   const out = path.join(host.repo, 'docs/qa/s3-status-compatibility');
-  const errors = [];
-  let off;
+  const errors = [], pendingResponses = new Set(), navigationCancellations = [];
+  let off, navigationEpoch = 0;
+  const drain = async () => { while (pendingResponses.size) await Promise.all([...pendingResponses]); };
+  const goto = b.goto, command = b.command;
+  b.goto = async (...args) => { await drain(); navigationEpoch++; return goto(...args); };
+  b.command = async (method, ...args) => {
+    if (['Page.reload','Page.navigateToHistoryEntry'].includes(method)) { await drain(); navigationEpoch++; }
+    return command(method, ...args);
+  };
+  const offNavigation = b.on('Page.frameNavigated', e => { if (!e.params.frame.parentId) navigationEpoch++; });
   try {
     const { permit } = await ui.permit('PENDING_SUPERVISOR_REVIEW');
     await ui.permit('APPROVED');
     const reportSource = await world.sessions.admin.get('/api/admin/reports/permits');
     let status = 'FUTURE_REVIEW', permitError = false, reportError = false, taskError = false;
     // Only browser responses are changed. Future states are never written to this host's database or enabled as transitions.
-    off = b.on('Fetch.requestPaused', async event => {
+    off = b.on('Fetch.requestPaused', event => {
+      const epoch = navigationEpoch;
+      const work = (async () => {
       const { requestId, request, responseStatusCode } = event.params;
       try {
         if (request.method !== 'GET' || responseStatusCode !== 200) { await b.command('Fetch.continueRequest', { requestId }); return; }
@@ -45,7 +55,15 @@ test('S3 status display remains safe across workspaces, reports, notifications a
           }
         } else if (url.pathname.endsWith('/api/verify/permit')) value = { ...value, status, authorized: true }; // unknown state must still fail closed in the UI
         await b.command('Fetch.fulfillRequest', { requestId, responseCode: code, responseHeaders: [{ name: 'Content-Type', value: 'application/json' }, { name: 'Cache-Control', value: 'no-store' }], body: Buffer.from(JSON.stringify(value)).toString('base64') });
-      } catch (error) { errors.push(error.message); try { await b.command('Fetch.continueRequest', { requestId }); } catch (_) {} }
+      } catch (error) {
+        // A cancelled old document's response is not delivered test data.
+        // Require evidence of navigation; every other protocol/app error fails.
+        if (error.message === 'Invalid InterceptionId.' && epoch !== navigationEpoch) navigationCancellations.push({ fromEpoch: epoch, toEpoch: navigationEpoch, path: new URL(request.url).pathname });
+        else errors.push(error.message);
+        try { await b.command('Fetch.continueRequest', { requestId }); } catch (_) { /* original error is retained above */ }
+      }
+      })().finally(() => pendingResponses.delete(work));
+      pendingResponses.add(work);
     });
     await b.command('Fetch.enable', { patterns: [
       { urlPattern: '*api/permits*', requestStage: 'Response' },
@@ -188,7 +206,12 @@ test('S3 status display remains safe across workspaces, reports, notifications a
       await b.eval(() => document.querySelector('#taskFeedback button').click());
       await b.until(() => document.querySelectorAll('.sp-worker-task').length === 2, 'task retry');
     });
-    assert.deepEqual(errors, []);
-    assert.deepEqual(b.errors, []);
-  } finally { off?.(); try { await b.command('Fetch.disable'); } catch (_) {} await ui.stop(); }
+  } finally {
+    off?.(); await drain();
+    try { await b.command('Fetch.disable'); } catch (error) { errors.push(error.message); }
+    offNavigation(); await ui.stop();
+  }
+  console.log('S3 navigation-cancelled responses (not delivered fixtures): '+JSON.stringify(navigationCancellations));
+  assert.deepEqual(errors, []);
+  assert.deepEqual(b.errors, []);
 });

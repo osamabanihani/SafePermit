@@ -43,37 +43,8 @@ test('Phase 3 operational UX in a real browser', {timeout:180000}, async t => {
   }
   try {
     await b.command('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
-    await t.test('interrupted edits save to recovery, require explicit restore, and retain every Basic Info field',{skip:"phase 6: needed the removed sample sites, supervisors or rows; re-cover against server data"},async()=>{
-      await seed();await b.goto(basic);await edit();
-      assert.equal(await b.eval(()=>document.getElementById('draftState').dataset.state),'unsaved');
-      await b.delay(850);
-      assert.equal(await b.eval(()=>document.getElementById('draftState').dataset.state),'saved');
-      assert.equal(await b.eval(key=>localStorage.getItem(key),draftKey),null,'recovery does not bypass wizard validation');
-      await b.goto(basic);
-      assert.equal(await b.eval(()=>document.getElementById('basicInfoForm').inert),true);
-      assert.equal(await b.eval(()=>document.getElementById('workTitle').value),'');
-      await b.eval(()=>document.getElementById('recoverDraft').focus());
-      await b.key('Tab');assert.equal(await b.eval(()=>document.activeElement.id),'newDraft');
-      await b.key('Tab',true);assert.equal(await b.eval(()=>document.activeElement.id),'recoverDraft');
-      await b.eval(()=>document.getElementById('recoverDraft').click());
-      assert.deepEqual(await b.eval(ids=>Object.fromEntries(ids.map(id=>[id,document.getElementById(id).value])),Object.keys(values)),values);
-      assert.equal(await b.eval(()=>document.getElementById('draftState').dataset.state),'recovered');
-      assert.equal(await b.eval(()=>document.activeElement.id),'permitType');
-      await b.eval(()=>document.getElementById('saveDraftButton').click());
-      assert.equal(await b.eval(key=>JSON.parse(localStorage.getItem(key)).workTitle,draftKey),values.workTitle);
-      assert.equal(await b.eval(key=>JSON.parse(localStorage.getItem(key))._draftMeta.version,draftKey),1);
-    });
-    await t.test('quota failure never reports Saved or advances; retry succeeds without losing entries',{skip:"phase 6: needed the removed sample sites, supervisors or rows; re-cover against server data"},async()=>{
-      await seed();await b.goto(basic);await edit();
-      await b.eval(()=>{window.originalSet=Storage.prototype.setItem;Storage.prototype.setItem=function(key,value){if(key.startsWith('safePermitDraftBasicInfo'))throw new DOMException('Quota exceeded','QuotaExceededError');return window.originalSet.call(this,key,value);};document.getElementById('basicInfoForm').requestSubmit();});
-      assert.equal(await b.eval(()=>document.getElementById('draftState').dataset.state),'failed');
-      await b.delay(850);assert.match(await b.eval(()=>location.pathname),/basic-info/);
-      assert.equal(await b.eval(()=>document.getElementById('workTitle').value),values.workTitle);
-      assert.equal(await b.eval(key=>localStorage.getItem(key),draftKey),null);
-      assert.equal(await b.eval(()=>{const e=new Event('beforeunload',{cancelable:true});window.dispatchEvent(e);return e.defaultPrevented;}),true);
-      await b.eval(()=>{Storage.prototype.setItem=window.originalSet;document.getElementById('saveDraftButton').click();});
-      assert.equal(await b.eval(()=>document.getElementById('draftState').dataset.state),'saved');
-    });
+    // P9-B 7: authenticated replacements / retirement are traced in docs/ptw-audit/d3/28-p9-b-test-coverage-modernization.md.
+    // P9-B 8: authenticated replacements / retirement are traced in docs/ptw-audit/d3/28-p9-b-test-coverage-modernization.md.
     await t.test('unavailable storage reads remain recoverable after access returns',async()=>{
       await seed();
       const {identifier}=await b.command('Page.addScriptToEvaluateOnNewDocument',{source:"window.originalGet=Storage.prototype.getItem;Storage.prototype.getItem=function(k){if(k.startsWith('safePermitDraftBasicInfo'))throw Error('Unavailable');return window.originalGet.call(this,k);};"});
@@ -84,37 +55,8 @@ test('Phase 3 operational UX in a real browser', {timeout:180000}, async t => {
       await edit();await b.eval(()=>document.getElementById('saveDraftButton').click());
       assert.equal(await b.eval(()=>document.getElementById('draftState').dataset.state),'saved');
     });
-    for(const [label,data,allowed,kind] of [
-      ['malformed','{broken',false,'invalid'],['array',[],false,'invalid'],
-      ['incompatible',{...values,_draftMeta:{version:99,context:'new',savedAt:new Date().toISOString()}},false,'invalid'],
-      ['wrong workflow',{...values,_draftMeta:{version:1,context:'correction:PTW-OTHER',savedAt:new Date().toISOString()}},false,'invalid'],
-      ['invalid option',{...values,site:'nonexistent'},false,'invalid'],
-      ['invalid calendar',{...values,startDate:'2099-02-30'},false,'invalid'],
-      ['invalid number',{...values,workerCount:'not-a-number'},false,'invalid'],
-      ['legacy',values,true,'legacy'],
-      ['stale',{...values,_draftMeta:{version:1,context:'new',savedAt:'2020-01-01T00:00:00.000Z'}},true,'stale']
-    ]) await t.test(label+' draft never silently populates or overwrites storage',{skip:'phase 6: needed the removed sample sites, supervisors or rows; re-cover against server data'},async()=>{
-      await seed({[draftKey]:data});await b.goto(basic);
-      assert.equal(await b.eval(()=>document.getElementById('workTitle').value),'');
-      assert.equal(await b.eval(()=>document.getElementById('recoverDraft').hidden),!allowed);
-      assert.equal(await b.eval(()=>document.getElementById('draftRecovery').dataset.recoveryKind),kind);
-      const before=await b.eval(key=>localStorage.getItem(key),draftKey);
-      await b.eval(()=>document.getElementById('newDraft').click());
-      assert.equal(await b.eval(key=>localStorage.getItem(key),draftKey),before);
-      if(kind==='stale') { await b.goto(basic);await b.eval(()=>document.getElementById('recoverDraft').click());assert.equal(await b.eval(()=>document.getElementById('workTitle').value),values.workTitle); }
-    });
-    await t.test('a mismatched correction context cannot be overwritten by a new draft',{skip:"phase 6: needed the removed sample sites, supervisors or rows; re-cover against server data"},async()=>{
-      const context={id:'PTW-RETURNED',originalPermit:{id:'PTW-RETURNED',status:'Returned for Correction'}};
-      await seed({[draftKey]:values,safePermitCorrectionContext:context});await b.goto(basic);
-      assert.equal(await b.eval(()=>document.getElementById('basicInfoForm').inert),true);
-      assert.equal(await b.eval(()=>document.getElementById('newDraft').hidden),true);
-      assert.match(await b.eval(()=>document.getElementById('draftContextLink').href),/mode=correction&id=PTW-RETURNED/);
-      await b.goto(basic+'?mode=correction&id=PTW-RETURNED');
-      await b.eval(()=>document.getElementById('recoverDraft').click());await edit({workTitle:'Corrected panel scope'});
-      await b.eval(()=>document.getElementById('saveDraftButton').click());
-      assert.equal(await b.eval(key=>JSON.parse(localStorage.getItem(key))._draftMeta.context,draftKey),'correction:PTW-RETURNED');
-      assert.deepEqual(await b.eval(()=>JSON.parse(localStorage.getItem('safePermitCorrectionContext'))),context);
-    });
+    // P9-B 9,10,11,12,13,14,15,16,17: authenticated replacements / retirement are traced in docs/ptw-audit/d3/28-p9-b-test-coverage-modernization.md.
+    // P9-B 18: authenticated replacements / retirement are traced in docs/ptw-audit/d3/28-p9-b-test-coverage-modernization.md.
     await t.test('a real browser navigation can be cancelled while edits are unsaved',async()=>{
       await seed();await b.goto(basic);
       await b.eval(()=>document.getElementById('workTitle').scrollIntoView());
@@ -130,14 +72,7 @@ test('Phase 3 operational UX in a real browser', {timeout:180000}, async t => {
       assert.equal(await b.eval(()=>document.getElementById('workTitle').value),'Do not lose this scope');
       acceptDialogs=true;await b.eval(()=>document.getElementById('saveDraftButton').click());
     });
-    await t.test('edits during continuation cannot advance using an earlier validation result',{skip:"phase 6: needed the removed sample sites, supervisors or rows; re-cover against server data"},async()=>{
-      await seed();await b.goto(basic);await edit();
-      await b.eval(()=>{document.getElementById('basicInfoForm').requestSubmit();document.getElementById('workerCount').value='51';document.getElementById('workerCount').dispatchEvent(new Event('input',{bubbles:true}));document.getElementById('saveDraftButton').click();});
-      await b.delay(600);assert.match(await b.eval(()=>location.pathname),/basic-info/);
-      assert.match(await b.eval(()=>document.getElementById('formMessage').textContent),/revalidate/);
-      await b.eval(()=>document.getElementById('basicInfoForm').requestSubmit());
-      assert.equal(await b.eval(()=>document.activeElement.id),'workerCount');
-    });
+    // P9-B 19: authenticated replacements / retirement are traced in docs/ptw-audit/d3/28-p9-b-test-coverage-modernization.md.
     await t.test('unsaved navigation protection and cross-tab conflict preserve existing bytes',async()=>{
       await seed();await b.goto(basic);await edit({workTitle:'Unsaved operational edit'});
       assert.equal(await b.eval(()=>{const e=new Event('beforeunload',{cancelable:true});window.dispatchEvent(e);return e.defaultPrevented;}),true);

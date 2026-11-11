@@ -60,6 +60,10 @@
           const image = document.createElement("img");
           image.alt = text("QR code for permit ", "رمز QR للتصريح ") + id;
           image.width = 220; image.height = 220;
+          image.addEventListener('error', () => {
+            if (!figure.isConnected) return;
+            figure.textContent = text('QR image unavailable. Use the signed verification link to check the current permit standing.', 'صورة QR غير متاحة. استخدم رابط التحقق الموقّع لفحص حالة التصريح الحالية.');
+          });
           image.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(data.svg);
           image.style.background = "#fff"; image.style.padding = "8px"; image.style.borderRadius = "8px";
           figure.replaceChildren(image);

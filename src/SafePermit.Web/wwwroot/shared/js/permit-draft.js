@@ -73,7 +73,10 @@
     form.addEventListener('input', change); form.addEventListener('change', change);
     function unlock() {
       blocked = false; panel.hidden = true; state.hidden=false; form.inert = false;
-      options.fields[0].focus({preventScroll:true});
+      // Assigned scope is read-only. Do not leave focus on the recovery button
+      // that just became hidden when the first form field is disabled.
+      const target = options.fields.find(input => !input.disabled && !input.readOnly) || document.getElementById('saveDraftButton');
+      target?.focus({preventScroll:true});
     }
     function offer(data, meta, text) {
       recoveryCopy = text;

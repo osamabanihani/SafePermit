@@ -61,14 +61,53 @@ test('server-mode lists, review dialogs, notifications and references', { timeou
 
     await t.test('the admin approved filter restores from the address and an approved permit with complete evidence can be activated', async () => {
       await b.signIn(people.admin);
+      // P9-B: DOM presence is not completion of asynchronous safety checks.
+      // Hold the real read to prove the initial disabled/pending state; release
+      // it once and require the actual ready projection before the old assertion.
+      const { identifier } = await b.command('Page.addScriptToEvaluateOnNewDocument', { source: `(() => {
+        const original=window.fetch.bind(window); window.__p9HeldReads=[]; window.__p9Released=false;
+        window.__p9ReleaseReads=()=>{window.__p9Released=true;window.__p9HeldReads.splice(0).forEach(resolve=>resolve());};
+        window.fetch=function(...args){const u=new URL(args[0] instanceof Request?args[0].url:String(args[0]),location.href);
+          if(u.pathname.includes('/api/safety/review/')&&!window.__p9Released)return new Promise(resolve=>window.__p9HeldReads.push(resolve)).then(()=>original(...args));
+          return original(...args);};
+      })();` });
+      try {
       await b.goto('/admin/active-permits/?status=approved&q=' + number(approved).toLowerCase());
-      await b.until(() => !!document.querySelector('[data-action=activate]'), 'approved permit card');
+      await b.until(() => window.__p9HeldReads?.length>0, 'real activation safety read paused');
+      assert.equal(await b.eval(() => document.querySelector('[data-action=activate]').disabled), true, 'pending checks cannot enable activation');
+      assert.equal(await b.eval(() => document.querySelector('[data-readiness]').dataset.state), 'pending');
+      assert.equal(await status(approved.id), 'APPROVED');
+      await b.eval(() => window.__p9ReleaseReads());
+      await b.until(() => !!document.querySelector('[data-readiness][data-state=ready]'), 'authoritative activation checks completed');
       assert.equal(await b.eval(() => document.querySelector('#statusFilter').value), 'Approved');
       assert.equal(await b.eval(() => document.querySelector('#permitSearch').getAttribute('aria-label')), 'Search permits');
       const activate = await b.eval(() => { const button = document.querySelector('[data-action=activate]'); return button && { disabled: button.disabled, id: button.dataset.id }; });
       assert.deepEqual(activate, { disabled: false, id: number(approved) }, 'the approved permit is ready; nothing is activated by opening the page');
       assert.equal(await status(approved.id), 'APPROVED');
       await b.eval(() => document.querySelector('.sp-list-feedback button')?.click());
+      await b.signOut();
+      } finally {
+        await b.eval(() => window.__p9ReleaseReads?.());
+        await b.command('Page.removeScriptToEvaluateOnNewDocument', { identifier });
+      }
+    });
+
+    await t.test('P9-B D03: mixed-case Admin filters, clearing and refresh never activate a blocked approved server record', async () => {
+      const { permit } = await host.permitAt(world, 'APPROVED', { title: 'P9-B blocked approved filter', area: A[9] });
+      await sessions.safety.call('POST','/api/safety/gates',{permit:permit.permitNumber,title:'Pending filter test evidence',requiredEvidence:'The recorded safety gate must be verified before activation.'});
+      await b.signIn(people.admin);
+      for (const filter of ['approved','APPROVED','aPpRoVeD']) {
+        await b.goto('/admin/active-permits/?status='+filter+'&q='+permit.permitNumber.toLowerCase());
+        await b.until(()=>!!document.querySelector('[data-readiness][data-state=blocked]'),'current pending gate');
+        assert.equal(await b.eval(()=>document.getElementById('statusFilter').value),'Approved');
+        assert.equal(await b.eval(()=>document.querySelector('[data-action=activate]').disabled),true);
+        assert.match(await b.eval(()=>document.querySelector('[data-readiness]').textContent),/gate/i);
+        await b.eval(()=>document.getElementById('resetFilters').click());
+        assert.equal(await b.eval(()=>document.getElementById('permitSearch').value),'');
+        assert.equal(await b.eval(()=>document.getElementById('statusFilter').value),'','the existing Clear/Reset contract clears filters');
+        assert.equal((await sessions.admin.get('/api/permits/'+permit.id)).status,'APPROVED');
+        assert.equal((await sessions.admin.raw('POST','/api/permits/'+permit.id+'/activate',{})).status,409,'backend gate remains authoritative');
+      }
       await b.signOut();
     });
 

@@ -315,6 +315,7 @@
     site.value = draft.site || "";
     updateAreaOptions();
     area.value = draft.area || "";
+    if (assignedTask) area.disabled = true;
     startDate.value = draft.startDate || "";
     startTime.value = draft.startTime || "";
     endDate.value = draft.endDate || "";
