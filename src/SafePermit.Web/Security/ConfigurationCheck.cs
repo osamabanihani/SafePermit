@@ -43,6 +43,11 @@ public static class ConfigurationCheck
             if (c.GetValue("Security:CspReportOnly", false)) Warn("Security:CspReportOnly", "The Content Security Policy is only reporting. Turn it off before production.");
         }
 
+        // Demonstration disclosure: off by default; switching it on needs the identifier of the approved demonstration configuration.
+        var demo = DemoDisclosureSettings.From(c);
+        if (demo.Problem is not null) Error(demo.Problem.StartsWith("Demo:Enabled must", StringComparison.Ordinal) ? "Demo:Enabled" : "Demo:ReleaseReference", demo.Problem);
+        else if (demo.Enabled && production) Warn("Demo:Enabled", "Demonstration mode is on: every page carries the demonstration notice. Do not use this host for real work authorization.");
+
         // AI foundation: off by default; switching it on needs a recorded evaluation sign-off, a provider that exists, and never the mock in production.
         var aiProvider = (c["Ai:Provider"] ?? "disabled").Trim().ToLowerInvariant();
         if (aiProvider is not ("disabled" or "mock" or "openai" or "anthropic" or "gemini" or "selfhosted")) Error("Ai:Provider", "Unknown provider. Use disabled, mock, openai, anthropic, gemini or selfhosted.");

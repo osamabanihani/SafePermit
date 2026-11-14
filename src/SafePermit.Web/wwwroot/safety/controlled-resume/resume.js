@@ -8,7 +8,7 @@
   const query = new URLSearchParams(location.search).get('id');
   if (query) $('permit').value = query;
   // The local harness simulates this review; in server mode the decision is recorded by the server.
-  if (/(?:^|;\s*)safepermit_mode=server/.test(document.cookie || "") && $('resumeReviewHeading')) $('resumeReviewHeading').textContent = 'HSE review';
+  if ($('resumeReviewHeading')) $('resumeReviewHeading').textContent = /(?:^|;\s*)safepermit_mode=server/.test(document.cookie || "") ? 'HSE review' : 'HSE review (demo simulation)';
   function node(tag, text) { const el = document.createElement(tag); if (text !== undefined) el.textContent = text; return el; }
   function feedback(en, ar, error = false) {
     // In server mode the record is stored by the server, not in this browser.

@@ -2077,7 +2077,7 @@
     "admin.settings.settings_affect_default_system_behavior_but_do": "Settings affect default system behavior but do not replace human approval decisions.",
     "admin.settings.admin_workspace": "Admin Workspace",
     "admin.settings.administration": "Administration",
-    "admin.settings.configure_safepermit_defaults_notification_behavior_permit_control": "Saved in this browser only. Permit rules are fixed (approval order, risk limits, automatic expiry, a note on every decision). These settings change: the default and maximum length of new tasks, which Admin notifications you receive and when an expiry alert appears, and the support contact shown in the account menu.",
+    "admin.settings.configure_safepermit_defaults_notification_behavior_permit_control": "Permit rules are fixed (approval order, risk limits, automatic expiry, a note on every decision). These settings change: the default and maximum length of new tasks, which Admin notifications you receive and when an expiry alert appears, and the support contact shown in the account menu.",
     "admin.settings.reset_defaults": "Reset Defaults",
     "admin.settings.save_settings": "Save Settings",
     "admin.settings.general": "General",
@@ -6567,7 +6567,9 @@
     "Delete this record?": "Delete this record?",
     "Review the documented corrective-action evidence before you verify. The verification is recorded on the server under your account; it is not an independent audit.": "Review the documented corrective-action evidence before you verify. The verification is recorded on the server under your account; it is not an independent audit.",
     "Check a submitted permit against open safety gates, stop-work, isolation, residual risks and SIMOPS. This check is guidance only and does not authorize work.": "Check a submitted permit against open safety gates, stop-work, isolation, residual risks and SIMOPS. This check is guidance only and does not authorize work.",
-    "HSE review": "HSE review"
+    "HSE review": "HSE review",
+    "Saved in this browser only. Permit rules are fixed (approval order, risk limits, automatic expiry, a note on every decision). These settings change: the default and maximum length of new tasks, which Admin notifications you receive and when an expiry alert appears, and the support contact shown in the account menu.": "Saved in this browser only. Permit rules are fixed (approval order, risk limits, automatic expiry, a note on every decision). These settings change: the default and maximum length of new tasks, which Admin notifications you receive and when an expiry alert appears, and the support contact shown in the account menu.",
+    "No IoT feed is connected, and a recorded item does not authorize work.": "No IoT feed is connected, and a recorded item does not authorize work."
   },
   "commercial": {
     "pricing": "Plans"

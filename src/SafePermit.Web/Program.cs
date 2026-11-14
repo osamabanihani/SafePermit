@@ -159,6 +159,20 @@ if (WorkspacePages.ServerMode(builder.Configuration))
     }
 }
 
+// Release A demonstration disclosure: off unless the server configuration switches it on (never a cookie or anything else the browser controls).
+// It sits after the workspace guard, so it only ever decorates a page the guard has already allowed.
+var demoDisclosure = DemoDisclosureSettings.From(builder.Configuration);
+if (demoDisclosure.Problem is not null)
+{
+    app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("SafePermit.Startup").LogCritical("Startup stopped: {Problem}", demoDisclosure.Problem);
+    return 1;
+}
+if (demoDisclosure.Enabled)
+{
+    app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("SafePermit.Startup").LogWarning("Demonstration disclosure is active (Demo:ReleaseReference {Reference}). Every page carries the demonstration notice.", demoDisclosure.ReleaseReference);
+    app.UseDemoDisclosure(app.Environment);
+}
+
 // /admin/active-permits -> redirects to /admin/active-permits/ and serves index.html (the site uses relative links).
 app.UseDefaultFiles();
 app.UseStaticFiles();

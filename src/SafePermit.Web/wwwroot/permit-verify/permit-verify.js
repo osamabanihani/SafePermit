@@ -46,7 +46,14 @@
   const id = String(params.get('id') || '').trim().toUpperCase();
   const idEl = document.getElementById('id');
   const details = document.getElementById('demo-details');
-  idEl.textContent = /^PTW-[A-Z0-9-]{1,24}$/.test(id) ? id : 'Invalid permit ID';
+  // Local harness only: the page's own text is mode-neutral; this mode adds the browser-demo wording that is true for it.
+  const warnTitle = typeof document.querySelector === 'function' ? document.querySelector('.warn strong') : null;
+  if (warnTitle) warnTitle.textContent = 'DEMO · UNVERIFIED';
+  if (details && typeof details.before === 'function') {
+    const production = document.createElement('p'); production.textContent = 'A production QR verification endpoint must authenticate the source and retrieve current permit status from a trusted backend.';
+    details.before(production);
+  }
+  idEl.textContent =/^PTW-[A-Z0-9-]{1,24}$/.test(id) ? id : 'Invalid permit ID';
   if (!/^PTW-[A-Z0-9-]{1,24}$/.test(id)) return;
   function parse(key, fallback) {
     try { const value = JSON.parse(localStorage.getItem(key)); return value == null ? fallback : value; }

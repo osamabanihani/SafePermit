@@ -398,9 +398,10 @@
     }
   );
 
+  // The page's own text names no storage place; each mode states where the settings really are (rows in the database, or this browser for the local harness).
+  const storageIntro = document.querySelector('[data-i18n-text="admin.settings.configure_safepermit_defaults_notification_behavior_permit_control"]');
+  if (!serverMode && storageIntro) storageIntro.textContent = "Saved in this browser only. Permit rules are fixed (approval order, risk limits, automatic expiry, a note on every decision). These settings change: the default and maximum length of new tasks, which Admin notifications you receive and when an expiry alert appears, and the support contact shown in the account menu.";
   if (serverMode) {
-    // The page text says "Saved in this browser only" for the local harness; in server mode the settings are rows in the database.
-    const storageIntro = document.querySelector('[data-i18n-text="admin.settings.configure_safepermit_defaults_notification_behavior_permit_control"]');
     if (storageIntro) storageIntro.textContent = "Saved on the SafePermit server. Permit rules are fixed (approval order, risk limits, automatic expiry, a note on every decision). These settings change: the default and maximum length of new tasks, which Admin notifications you receive and when an expiry alert appears, and the support contact shown in the account menu.";
     loadServerSettings();
   }
