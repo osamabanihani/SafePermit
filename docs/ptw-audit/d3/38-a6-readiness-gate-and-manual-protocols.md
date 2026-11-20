@@ -28,9 +28,9 @@
 | G2 | D6 fixed and tested | Done |
 | G3 | D5 English strings listed with proposals | Done (report 37, section 2) |
 | G4 | D5 proposals reviewed and applied (or declined) | **Waiting for the fluent Arabic reviewer.** Two lookup fixes for Arabic that already existed (resume introduction, sign-in placeholder) were applied separately on 2026-11-20 (report 37, section 2.1); everything else is still pending |
-| G5 | Fluent review of the Arabic demonstration copy (report 37, sections 1–2) | **Waiting for a human reviewer** |
-| G6 | Screen-reader check of the key flows (protocol A) | **Waiting for a person; NVDA install not yet asked about** |
-| G7 | Physical-phone walkthrough with an optical QR scan (protocol B) | **Waiting for a person and a phone; network method not yet chosen** |
+| G5 | Fluent review of the Arabic demonstration copy (report 37, sections 1–2) | **Waiting for a human reviewer.** Brief and response template ready: [report 39](39-a6-arabic-reviewer-brief.md) |
+| G6 | Screen-reader check of the key flows (protocol A) | **Not done.** Narrator was tried on 2026-11-20 and its speech could not be recorded by Claude (section 8.1). NVDA is not installed; **your approval is requested separately**, or a person runs Narrator by ear |
+| G7 | Physical-phone walkthrough with an optical QR scan (protocol B) | **Waiting for a person and a phone.** `adb` is present but no device is attached (section 8.2); the Wi-Fi option is not used and needs your approval |
 | G8 | Approval to create `SafePermit_Demo_A6` (section 5) | **Waiting for your approval; to be created on rehearsal day** |
 | G9 | Any corrections from G4–G7 applied and re-verified | Not started (depends on G4–G7) |
 | G10 | Two consecutive complete acceptance rounds on the final candidate | **Not run**: it must follow G4–G9, because any later code or copy change restarts it |
@@ -107,3 +107,37 @@ Common rules: use the fresh `SafePermit_Demo_A6` database on rehearsal day (sect
 ## 7. Still unverified for the Chrome-based local demo (by decision)
 
 Firefox; Safari; the real eight-hour session lapse (simulated only by removing the cookie and by deactivating the account); real-user load times and slow real networks; text on images and gradients (contrast); the two deferred contrast defects D2 and D3; list sizes above a few dozen permits (limitation L1, no pagination); an independent review of the Arabic until protocol C is done; and anything in reports 35 and 36 marked not done.
+
+## 8. Manual-check preparation done on 2026-11-20 (nothing here is a pass)
+
+### 8.1 Narrator (protocol A), attempted, not usable as evidence
+
+- **What was tried:** Windows Narrator (built in, started with `narrator.exe`) beside a headed Chrome with `--force-renderer-accessibility` on a throwaway host with the demonstration notice on (Arabic sign-in page reached; the Narrator cursor box was visible on screen). Keys were injected with `keybd_event`, then Narrator's "copy last spoken phrase" chord (Narrator key + Ctrl + X, with Insert, with Caps Lock, with Shift added, and with hardware scan codes) was used to read the speech through the clipboard.
+- **Result:** the clipboard never received a phrase in any variant, on Chrome and on a small neutral test window with named buttons. **No announcement was recorded, in English or Arabic.** Reasons not established: Narrator may ignore synthetic keystrokes, or the chord needs a physical keyboard. Window focus also returns to the Claude app after every tool call, which made reliable driving of Chrome impractical.
+- **What this means:** Claude cannot honestly report what Narrator announces. The check stays **open**. The Arabic voice (Microsoft Hoda, ar-EG) is installed, so a person can run Narrator in Arabic.
+- **Options for you:** (1) a person runs protocol A with Narrator by ear and fills the table (Narrator: Win+Ctrl+Enter; Insert+arrows to read; the page is `/auth/login/`); (2) you approve installing **NVDA** (a download, nothing installed so far; **not done and not assumed**), which has a speech viewer that logs what is spoken and could let Claude record it; (3) leave it unverified and list it as a limitation. Please choose; I will not install anything until you say so.
+- **Unchanged automated evidence (not a substitute):** no unnamed control in Chrome's accessibility tree on 11 sampled pages; the QR dialog traps focus and Escape returns focus; observation O1 (no skip link).
+
+### 8.2 Android phone over USB (protocol B), not possible yet
+
+- `adb` is installed (`C:\Program Files (x86)\Android\android-sdk\platform-tools\adb.exe`); `adb devices` shows **no device attached**. Nothing was exposed on any network; the Wi-Fi option is not used.
+- **When a phone is attached** (USB debugging on, authorised): start the host on the loopback address only, run `adb reverse tcp:<port> tcp:<port>` for the demo port, open `http://localhost:<port>` on the phone, and **display the QR code from a computer browser opened at the same `localhost:<port>` address**, because the QR encodes the address of the page it was opened on. Scan it with the phone's camera app. An iPhone or tablet cannot use this method and would need the Wi-Fi option (**needs your approval**, not requested).
+- The optical scan and all touch checks remain for a person with the phone.
+
+### 8.3 Arabic review (protocol C), ready for a reviewer
+
+[Report 39](39-a6-arabic-reviewer-brief.md): scope, questions, response template and how the answer will be applied. No reviewer is named; no wording was changed.
+
+### 8.4 Rehearsal-day command for `SafePermit_Demo_A6` (presented, **not run**)
+
+Run only after your approval, on the day of the manual checks:
+
+```
+node tools/demo-setup.cjs setup --server localhost --database SafePermit_Demo_A6 --confirm-create SafePermit_Demo_A6
+```
+
+It creates the database and applies the six legacy migrations through `AddEmailOutbox`; it excludes S4/S5; nothing is dropped, truncated or reset; `SafePermit_Dev` and the two A4 demo databases are untouched. **Not approved, not run.**
+
+### 8.5 Housekeeping
+
+The throwaway Narrator host was stopped by force, so its cleanup did not run and its database `SafePermit_E2E_194c5423` (created this session by the existing harness) is still present. Two other test-named databases also exist (`SafePermit_T_4aaf8e1d`, `SafePermit_Test_ede968c4`) whose origin is not recorded here. Nothing was dropped; **approval to drop `SafePermit_E2E_194c5423` is requested**.
