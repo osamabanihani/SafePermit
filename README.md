@@ -28,7 +28,7 @@ This repository is the code and documentation for **Release A**: an academic / d
 | A2-Q1 | Public QR page no longer requests the private permit list | Done, committed (`0e3636b`); [report 34](docs/ptw-audit/d3/34-a2-q1-public-qr-status-loading-defect.md) |
 | A3 | Setup, operations and testing documentation | This documentation set |
 | A4 | Synthetic demo dataset and setup tool | Tool built and verified on two disposable databases; see [the demo setup guide](docs/deployment/DEMO-SETUP.md). There is deliberately no reset script. |
-| A5 | Manual acceptance plans executed on the A4 dataset | **Not started** |
+| A5 | Manual acceptance plans executed on the A4 dataset | Executed 2026-11-20 in a real browser: 67 of 67 recorded checks pass, 3 defects filed (D1 blocks A6), human and hardware checks open; [report 35](docs/ptw-audit/d3/35-release-a-a5-browser-walkthrough-verification.md), [defects](docs/ptw-audit/d3/36-a5-defects.md) |
 | A6 | Demo owner sign-off and commit freeze | **Not started** |
 
 The repository has no Git remote. Nothing here has been pushed or deployed, and a hosted demo that other people can reach is a **no-go** under the current infrastructure proposal. A presenter-run demo is **not approved to be presented** until A1–A5 are complete and A6 is signed off.

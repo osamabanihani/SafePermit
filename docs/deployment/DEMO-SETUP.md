@@ -121,7 +121,7 @@ The tool has **no reset**. To discard a demo database (a partly built one, or on
 
 ## Still pending
 
-- **A5** (the manual acceptance walkthroughs) and **A6** (demo-owner sign-off) are not started. This setup supplies their data, it does not perform them.
+- **A5** (the walkthroughs) was executed against `SafePermit_Demo_A4Run1` on 2026-11-20 ([report 35](../ptw-audit/d3/35-release-a-a5-browser-walkthrough-verification.md)); that database is no longer the seeded starting state. **A6** (demo-owner sign-off) is not started. This setup supplies the data, it does not perform the walkthroughs.
 - A partial failure was exercised with fakes and against a throwaway database for the seed step; no real demo database was deliberately broken.
 - Password recovery email needs a sink; email is off, so a forgotten password cannot be reset by email in the demo (the Admin can reset it).
 - Platform Owner commercial data, notification content and volume data are not seeded.
