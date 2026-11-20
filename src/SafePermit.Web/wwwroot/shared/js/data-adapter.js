@@ -469,6 +469,9 @@
   // every status change; nothing here approves or activates anything. Reads come from an in-memory copy of what the server returned (never localStorage).
   function serverBindings() {
     const script = root.document && root.document.currentScript;
+    // A page that never uses the signed-in permit list (public QR verification) marks this script data-permit-list="off": the list is then not requested,
+    // no read error is raised for it, and it reports as unavailable instead of as an empty list. Everything else about the page is unchanged.
+    const listOff = !!script && typeof script.getAttribute === 'function' && script.getAttribute('data-permit-list') === 'off';
     const apiBase = new URL('../../api/', script ? script.src : root.location.href).href;
     const STATUS = {DRAFT:'Draft',PENDING_SUPERVISOR_REVIEW:'Pending Supervisor Review',PENDING_SAFETY_REVIEW:'Pending Safety Review',PENDING_ADMIN_APPROVAL:'Pending Admin Approval',
       APPROVED:'Approved',ACTIVE:'Active',RETURNED_FOR_CORRECTION:'Returned for Correction',REJECTED:'Rejected',STOPPED:'Stopped',EXPIRED:'Expired',CLOSED:'Closed',CANCELLED:'Cancelled'};
@@ -493,8 +496,10 @@
       retry.type = 'button'; retry.className = 'sp-btn sp-btn--secondary'; retry.textContent = ar ? 'إعادة المحاولة' : 'Retry';
       retry.addEventListener('click', () => refresh(true)); banner.replaceChildren(message, retry);
     }
-    root.document.addEventListener('DOMContentLoaded', showReadError);
-    root.document.addEventListener('safepermit:languagechange', showReadError);
+    if (!listOff) {
+      root.document.addEventListener('DOMContentLoaded', showReadError);
+      root.document.addEventListener('safepermit:languagechange', showReadError);
+    }
 
     function toLegacy(view) {
       const start = parts(view.plannedStartAt), end = parts(view.plannedEndAt), id = view.permitNumber, account = root.SafePermitAccounts && root.SafePermitAccounts.sessionAccount && root.SafePermitAccounts.sessionAccount();
@@ -632,7 +637,7 @@
         return get(record.permitId);
       }
     });
-    syncLoad();
+    if (!listOff) syncLoad();
     // Many pages still read the permit list straight from localStorage. In server mode those keys answer from the server's copy, and writes to them are
     // ignored (the server already holds the real record), so no page can show or keep a permit the server does not have.
     (function bridgeStorage() {
@@ -644,7 +649,7 @@
       proto.removeItem = function (key) { if (this === root.localStorage && (list.includes(key) || key === latest)) return; return nativeRemove.call(this, key); };
     })();
     const readAll = () => clone(permits);
-    return {repository, readPermits:readAll, readKnownPermits:readAll, getPermit:get, savePermit:repository.savePermit, applyDecision:repository.applyDecision, expireOverdue:async () => 0, permitsAvailable:() => !readError};
+    return {repository, readPermits:readAll, readKnownPermits:readAll, getPermit:get, savePermit:repository.savePermit, applyDecision:repository.applyDecision, expireOverdue:async () => 0, permitsAvailable:() => !listOff && !readError};
   }
   const serverBound = /(?:^|;\s*)safepermit_mode=server/.test((root.document && root.document.cookie) || '') ? serverBindings() : null;
   root.SafePermitData = Object.freeze({ get permitsAvailable() { return !serverBound || serverBound.permitsAvailable(); }, expireOverdue:serverBound ? serverBound.expireOverdue : expireOverdue, mode:serverBound ? "server" : "demo", validateWorkerCount, validateBasicInfo, validateSubmission,
