@@ -27,7 +27,7 @@ This repository is the code and documentation for **Release A**: an academic / d
 | A2 | Bilingual demonstration disclosure | Done, committed (`9df3ebb`); [report 32](docs/ptw-audit/d3/32-release-a-a2-disclosure-verification.md) |
 | A2-Q1 | Public QR page no longer requests the private permit list | Done, committed (`0e3636b`); [report 34](docs/ptw-audit/d3/34-a2-q1-public-qr-status-loading-defect.md) |
 | A3 | Setup, operations and testing documentation | This documentation set |
-| A4 | Synthetic demo dataset and reset script | **Not started** |
+| A4 | Synthetic demo dataset and setup tool | Tool built and verified on two disposable databases; see [the demo setup guide](docs/deployment/DEMO-SETUP.md). There is deliberately no reset script. |
 | A5 | Manual acceptance plans executed on the A4 dataset | **Not started** |
 | A6 | Demo owner sign-off and commit freeze | **Not started** |
 
@@ -125,10 +125,10 @@ Use a **new, empty database with its own name** that holds nothing you care abou
    ```powershell
    dotnet tool restore
    $env:SAFEPERMIT_CONNECTION = "Server=localhost;Database=SafePermit_Local;Integrated Security=True;TrustServerCertificate=True"
-   dotnet tool run dotnet-ef database update AddEmailOutbox --project src/SafePermit.Data --startup-project src/SafePermit.Web
+   dotnet tool run dotnet-ef database update AddEmailOutbox --project src/SafePermit.Data --configuration Release --no-build
    ```
 
-   Naming `AddEmailOutbox` stops after the six LEGACY migrations (`InitialCreate` through `AddEmailOutbox`), which is the scope the readiness audit recommends for Release A. That scope has **not yet been rehearsed on a fresh database** (that is ticket A4); the test harnesses build their throwaway databases with all eight migrations. A plain `database update` with no name also applies the two newer migrations (`AddInertPtwPolicies`, `AddPtwReadinessFoundation`), the inert S4/S5 foundation, which is not part of the Release A scope. For a reviewed, idempotent script instead, see [the deployment guide](docs/deployment/DEPLOYMENT-GUIDE.md), section 5.
+   Naming `AddEmailOutbox` stops after the six LEGACY migrations (`InitialCreate` through `AddEmailOutbox`), which is the scope the readiness audit recommends for Release A. That scope is what `tools/demo-setup.cjs` applies (below), and it has been exercised on two new disposable databases; the test harnesses build their throwaway databases with all eight migrations. Never pass `0` as the migration name: it reverts every migration. A plain `database update` with no name also applies the two newer migrations (`AddInertPtwPolicies`, `AddPtwReadinessFoundation`), the inert S4/S5 foundation, which is not part of the Release A scope. For a reviewed, idempotent script instead, see [the deployment guide](docs/deployment/DEPLOYMENT-GUIDE.md), section 5.
 
 3. Create the reference data and the first accounts. No account exists by default. Each command prompts for what it needs, and the password prompt is hidden:
 
@@ -150,6 +150,18 @@ Use a **new, empty database with its own name** that holds nothing you care abou
    `GET /healthz` answers `{"status":"ok"}` and `GET /healthz/db` checks the database. Sign in at `/auth/login/` with the account you created, then add employees from the Admin pages; each receives a temporary password that must be changed at first sign-in.
 
 If the connection string is missing, a plain `dotnet run` in Development stops with an explanation and starts nothing. With no database configured, `/api` answers 503.
+
+### Release A demo database (recommended for a presenter-run demo)
+
+Instead of the manual steps above, `tools/demo-setup.cjs` builds a complete synthetic demo database in one repeatable run: a **new** database named `SafePermit_Demo_<letters/digits>` on a **local** SQL Server you name explicitly, the six LEGACY migrations only (explicit target `AddEmailOutbox`), the installer commands, a demo company with six accounts, ten scenario records for the A5 walkthroughs, the demonstration disclosure on, and AI, Stripe, Zoom and email off. It refuses `SafePermit_Dev`, existing databases and remote or ambiguous servers, and it has no drop, truncate or reset. Passwords and the QR key are generated and kept under your user profile, outside the repository.
+
+```powershell
+node tools/demo-setup.cjs plan  --server localhost --database SafePermit_Demo_ReleaseA
+node tools/demo-setup.cjs setup --server localhost --database SafePermit_Demo_ReleaseA --confirm-create SafePermit_Demo_ReleaseA
+node tools/demo-setup.cjs start --server localhost --database SafePermit_Demo_ReleaseA
+```
+
+Run setup the day of the demonstration, because the scenario permits expire about 20 hours after it. How to verify a run, what to do if it stops partway, the accounts and scenarios, and what was and was not tested are in [docs/deployment/DEMO-SETUP.md](docs/deployment/DEMO-SETUP.md).
 
 ### Try it without creating a database
 
@@ -236,6 +248,8 @@ Out of Release A, off, or only ever exercised against fakes:
 | Recovery tests | `dotnet test tests/SafePermit.Recovery.Tests -c Release` | The recovery tool, with mocks. | None |
 | End-to-end scripts | `node tools/e2e-tasks.cjs`, `e2e-permits.cjs`, `e2e-server-mode.cjs` | Journeys through a real host and browser. | Throwaway `SafePermit_E2E_xxxxxxxx` |
 
+The demo setup tool has its own tests: `tests/demo-setup.test.cjs` (no database) and `tests/server/demo-seed.test.cjs` (a throwaway database).
+
 The harnesses own their disposable databases and are the only supported way for a test to write data. **No test or tool in this repository is permitted to touch `SafePermit_Dev`**, and tests must not be pointed at any database that holds data you want to keep. All accounts and data in tests are synthetic.
 
 Run one file while developing (build Release first; a running Debug host locks the Debug output):
@@ -291,7 +305,7 @@ src/SafePermit.Web/                 ASP.NET Core host: API controllers, security
     shared/locales/{en,ar}.json     English and Arabic strings
 src/SafePermit.Data/                EF Core model, migrations, reference-data seeding
 tests/                              Front-end tests (*.test.cjs), tests/server (real host), xUnit projects
-tools/                              test-acceptance.cjs, e2e-*.cjs, installer and database helpers, recovery tool
+tools/                              test-acceptance.cjs, demo-setup.cjs (+ demo-lib/), e2e-*.cjs, installer and database helpers, recovery tool
 deploy/                             Templates with no secrets: environment, appsettings, nginx, SQL logins, recovery
 docs/                               Operations, deployment, API and audit documentation
 postman/                            Mock/simulation collections
@@ -307,6 +321,7 @@ postman/                            Mock/simulation collections
 | [DESIGN.md](DESIGN.md) | Visual-system rules |
 | [docs/ptw-audit/d3/29-release-a-readiness-audit.md](docs/ptw-audit/d3/29-release-a-readiness-audit.md) | Release A scope, evidence, no-go list and tickets |
 | [docs/AUTH-API.md](docs/AUTH-API.md), [SERVER-DATA-API.md](docs/SERVER-DATA-API.md), [COMMERCIAL-SERVER-API.md](docs/COMMERCIAL-SERVER-API.md) | Implemented server APIs |
+| [docs/deployment/DEMO-SETUP.md](docs/deployment/DEMO-SETUP.md) | Release A demo database: setup, verification, partial failure, accounts and scenarios |
 | [docs/deployment/](docs/deployment/DEPLOYMENT-GUIDE.md) | Deployment, environment, email, backup/restore, integrations |
 | [docs/database/README.md](docs/database/README.md) | Database model, ERD and DDL for review |
 | [docs/ai/AI-FOUNDATION.md](docs/ai/AI-FOUNDATION.md) | Why AI is off and what activation would need |
