@@ -9,7 +9,7 @@
 
 ## 1. Verdict
 
-**A5 passed for everything that could be executed in this environment: 67 of 67 recorded checks pass on their final run, with 3 defects found and filed in report 36.** A5 is **not fully closed**: several checks in the audit's plan need a person, a screen reader or physical hardware and were **not performed** (section 6). **Defect D1 blocks A6** (light-theme risk-level text on the review pages is unreadable); D2 and D3 do not block it.
+**A5 passed for everything that could be executed in this environment: 67 of 67 recorded checks pass on their final run, with 3 defects found and filed in report 36.** A5 is **not fully closed**: several checks in the audit's plan need a person, a screen reader or physical hardware and were **not performed** (section 6). **Defect D1 blocked A6** (light-theme risk-level text on the review pages was unreadable); it was **fixed afterwards on 2026-11-20 and re-measured** (report 36). D2 and D3 do not block A6 and remain open.
 
 | Area | Result |
 |---|---|
@@ -239,7 +239,7 @@ These were **not** done and nothing here substitutes for them:
 
 ## 7. Defects and observations
 
-Confirmed defects are in [report 36](36-a5-defects.md): D1 (blocks A6), D2 and D3. Observations that are not defects:
+Confirmed defects are in [report 36](36-a5-defects.md): D1 (blocked A6; fixed after this walkthrough), D2 and D3. The walkthrough results in section 3 were recorded **before** the D1 fix, so the contrast scan referred to in section 4 describes the build `0ddaac6`. Observations that are not defects:
 
 - **O1.** No skip link exists; a keyboard user passes 12 Tab stops (the public navigation bar) before the sign-in form. Landmarks may satisfy bypass-block requirements; a screen-reader review should decide.
 - **O2.** On a correction page the worker is asked to choose between "Recover and review draft" and "Start fresh on this page" for a browser draft saved moments earlier by the page itself. It works, but a presenter may find the prompt confusing.

@@ -280,6 +280,19 @@
   font-size: .735rem;
 }
 
+/* A5 D1: a risk pill in the hero keeps its own tinted background, so it must keep its own dark text
+   (the rule above turned it white on a pale tint, about 1.1:1 in the light theme). Light theme: slightly deeper
+   shades of the status hues, 5.2:1 to 5.7:1 on the pill backgrounds (the shared tokens give 3.6:1 to 4.5:1).
+   Dark theme: the shared status tokens, which already read well on the dark tints. */
+.safety-review-hero__status strong.safety-risk--low { color: #276B4B; }
+.safety-review-hero__status strong.safety-risk--medium { color: #8F5017; }
+.safety-review-hero__status strong.safety-risk--high,
+.safety-review-hero__status strong.safety-risk--critical { color: #A63F3F; }
+html[data-theme="dark"] .safety-review-hero__status strong.safety-risk--low { color: var(--sp-success); }
+html[data-theme="dark"] .safety-review-hero__status strong.safety-risk--medium { color: var(--sp-warning); }
+html[data-theme="dark"] .safety-review-hero__status strong.safety-risk--high,
+html[data-theme="dark"] .safety-review-hero__status strong.safety-risk--critical { color: var(--sp-danger); }
+
 .safety-review-grid {
   margin-top: 20px;
   display: grid;

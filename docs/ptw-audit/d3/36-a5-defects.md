@@ -7,11 +7,11 @@
 
 | ID | Summary | Severity | Blocks A6 |
 |---|---|---|---|
-| D1 | Risk-level text on the Supervisor, Safety and Admin review pages is unreadable in the light theme | High | **Yes** |
+| D1 | Risk-level text on the Supervisor, Safety and Admin review pages is unreadable in the light theme | High | Was **yes**; **fixed** (section D1, "Fix") |
 | D2 | The orange "AI · Advisory" badge and panel eyebrow have very low contrast on light backgrounds | Medium | No |
 | D3 | Muted counters and small badges fall below the contrast minimum | Low | No |
 
-## D1 — Risk-level pill is unreadable in the light theme (blocks A6)
+## D1 — Risk-level pill is unreadable in the light theme (FIXED; blocked A6)
 
 - **Where:** the "RISK LEVEL" pill on the permit review pages: `/supervisor/review-permit/`, `/safety/review-permit/`, `/admin/review-permit/`.
 - **Observed:** white text on a pale tinted background.
@@ -26,7 +26,10 @@
 - **Steps to reproduce:** sign in as the demo Supervisor (or Safety Officer, or Admin), keep the light theme, open the review page of any permit that shows a risk level (for example PTW-1208), and read the "Risk level" pill in the dark header panel.
 - **Evidence:** `D01-supervisor-risk-level-pill.png`, `D01-safety-risk-pill-low.png`, `D01-admin-risk-pill-low.png`.
 - **Why it blocks A6:** the risk level is a decision datum on the pages where reviewers approve, return or reject, and it is effectively invisible in the default light theme. A presenter or an evaluator will see an empty-looking pill. The scan observed only the "High" and "Low" variants (those are the levels the demo data produces); the Medium and Critical variants were not observed and should be checked together with the fix.
-- **Direction (not done in A5):** a CSS colour correction for the light-theme pill variants (dark text, or a darker background), then re-measure all four risk levels in both themes and both languages.
+- **Root cause:** in each review page's hero panel, a rule for the status boxes (`.review-hero__status > div > strong`, `.safety-review-hero__status strong`, `.admin-review-hero__status strong`) sets `color: white`. It has higher specificity than the pill's own colour (`.review-risk--*`, `.safety-risk--*`, `.admin-risk--*`), so the pill kept its pale tinted background and received white text.
+- **Fix (2026-11-20, after the A5 report):** three CSS files only, no HTML, JavaScript or token change: `supervisor/review-permit/review-permit.css`, `safety/review-permit/review-permit.css`, `admin/review-permit/review-permit.css`. A scoped rule per risk level restores the pill's own text colour inside the hero. Light theme uses slightly deeper shades of the status hues (`#276B4B` low, `#8F5017` medium, `#A63F3F` high and critical); the dark theme uses the shared status tokens, as before. The shared tokens were not changed because they give only 3.6:1 to 4.5:1 on these tints and are used across the site (see D3).
+- **Verification after the fix (Chrome 157, demo host on `SafePermit_Demo_A4Run1`):** 60 measurements (three pages x low, medium, high, critical x English and Arabic x light and dark; the real pill on PTW-1208 plus injected variants for the levels the demo data does not show) are all **5.23:1 or better** (minimum by level: low 5.61, medium 5.66, high 5.23, critical 5.23). The real pills now read 5.23:1 (High, Supervisor) and 5.61:1 (Low, Safety and Admin) in the light theme, 5.66:1 and 6.33:1 in the dark theme. Screenshots: `D1-fixed-supervisor-review-light.png`, `D1-fixed-safety-review-light.png`, `D1-fixed-admin-review-light.png` and the `-ar-dark` variants; numbers in `docs/qa/a5/d1-after-fix.json`.
+- **Tests after the fix:** the complete front-end group, 558 of 558 (0 failed, cancelled or skipped), and the server/browser tests that exercise these pages (`p7-journey`, `p7b-journeys`, `ui-supervisor`, `ui-admin-safety`, `permit-evidence`), 32 of 32. The complete two-round acceptance run was **not** repeated for this three-file CSS change.
 
 ## D2 — Orange advisory labels have very low contrast on light backgrounds
 
