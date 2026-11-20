@@ -5989,6 +5989,7 @@
     "Corrective actions that must be completed and then verified by the HSE officer.": "Corrective actions that must be completed and then verified by the HSE officer.",
     "Reports that stop a permit's work. Close a report once controls are verified, then restart the permit from Controlled resume.": "Reports that stop a permit's work. Close a report once controls are verified, then restart the permit from Controlled resume.",
     "Decide whether a stopped permit may go back into the review cycle. Closing the stop-work report is not enough on its own; this page records the HSE decision. Demo only.": "Decide whether a stopped permit may go back into the review cycle. Closing the stop-work report is not enough on its own; this page records the HSE decision. Demo only.",
+    "Decide whether a stopped permit may go back into the review cycle. Closing the stop-work report is not enough on its own; this page records the HSE decision.": "Decide whether a stopped permit may go back into the review cycle. Closing the stop-work report is not enough on its own; this page records the HSE decision.",
     "No supervisor comment recorded.": "No supervisor comment recorded.",
     "A stop-work report must name the permit it stops.": "A stop-work report must name the permit it stops.",
     "A closed stop-work report cannot be reopened. Create a new report for the permit instead.": "A closed stop-work report cannot be reopened. Create a new report for the permit instead.",

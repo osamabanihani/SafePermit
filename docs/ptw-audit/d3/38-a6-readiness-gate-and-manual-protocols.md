@@ -27,7 +27,7 @@
 | G1 | D4 fixed and tested | Done |
 | G2 | D6 fixed and tested | Done |
 | G3 | D5 English strings listed with proposals | Done (report 37, section 2) |
-| G4 | D5 proposals reviewed and applied (or declined) | **Waiting for the fluent Arabic reviewer** |
+| G4 | D5 proposals reviewed and applied (or declined) | **Waiting for the fluent Arabic reviewer.** Two lookup fixes for Arabic that already existed (resume introduction, sign-in placeholder) were applied separately on 2026-11-20 (report 37, section 2.1); everything else is still pending |
 | G5 | Fluent review of the Arabic demonstration copy (report 37, sections 1–2) | **Waiting for a human reviewer** |
 | G6 | Screen-reader check of the key flows (protocol A) | **Waiting for a person; NVDA install not yet asked about** |
 | G7 | Physical-phone walkthrough with an optical QR scan (protocol B) | **Waiting for a person and a phone; network method not yet chosen** |

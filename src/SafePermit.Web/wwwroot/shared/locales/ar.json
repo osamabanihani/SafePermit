@@ -6149,6 +6149,7 @@
     "Corrective actions that must be completed and then verified by the HSE officer.": "إجراءات تصحيحية يجب إنجازها ثم التحقق منها من مسؤول السلامة.",
     "Reports that stop a permit's work. Close a report once controls are verified, then restart the permit from Controlled resume.": "بلاغات توقف عمل التصريح. أغلق البلاغ بعد التحقق من الضوابط، ثم أعد تشغيل التصريح من الاستئناف المضبوط.",
     "Decide whether a stopped permit may go back into the review cycle. Closing the stop-work report is not enough on its own; this page records the HSE decision. Demo only.": "قرّر ما إذا كان يمكن إعادة تصريح موقوف إلى دورة المراجعة. إغلاق بلاغ الإيقاف وحده لا يكفي؛ هذه الصفحة تسجّل قرار السلامة. للعرض التجريبي فقط.",
+    "Decide whether a stopped permit may go back into the review cycle. Closing the stop-work report is not enough on its own; this page records the HSE decision.": "قرّر ما إذا كان يمكن إعادة تصريح موقوف إلى دورة المراجعة. إغلاق بلاغ الإيقاف وحده لا يكفي؛ هذه الصفحة تسجّل قرار السلامة.",
     "No supervisor comment recorded.": "لا يوجد تعليق مسجل من المشرف.",
     "A stop-work report must name the permit it stops.": "يجب أن يحدد بلاغ الإيقاف التصريح الذي يوقفه.",
     "A closed stop-work report cannot be reopened. Create a new report for the permit instead.": "لا يمكن إعادة فتح بلاغ إيقاف مغلق. أنشئ بلاغًا جديدًا للتصريح بدلًا من ذلك.",
