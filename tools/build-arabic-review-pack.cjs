@@ -42,7 +42,10 @@ const d5 = table('## 2. D5');
 for (const c of d5) {
   const [n, prio, where, e, why, existing, proposed, notes] = c; if (n === '21') continue;
   const applied = /\*\*Applied 2026-11-20/.test(notes);
-  items.push({ id: 'D5-' + n, section: '2 English text still shown on Arabic pages: proposals', where: prio + ' · ' + where, en: e, current: existing === '—' ? '(none: the page shows English)' : existing, proposed, currentApplied: proposed, note: notes, why, applied });
+  // Rows whose existing Arabic sits in the locale file but is NOT what the page shows (page shows English). Row 5 was re-verified in the real Arabic UI on 2026-11-20; rows 16 and 18 follow report 37 / the A5 walkthrough.
+  const unusedRows = { 5: 'Verified 2026-11-20 in the Arabic UI: the page displays the English sentence.', 16: 'Per report 37 (A5 walkthrough); not re-checked on 2026-11-20.', 18: 'Per report 37 (A5 walkthrough); not re-checked on 2026-11-20.' };
+  const unused = !applied && unusedRows[n] && existing !== '—' ? { text: existing, how: unusedRows[n] } : null;
+  items.push({ id: 'D5-' + n, section: '2 English text still shown on Arabic pages: proposals', where: prio + ' · ' + where, en: e, current: existing === '—' || unused ? '(none: the Arabic page displays the English text)' : existing, unused, proposed, currentApplied: proposed, note: notes, why, applied });
 }
 // rows already applied on 2026-11-20 (report 37, 2.1): the application now shows the "proposed" text, so that is the current Arabic
 for (const it of items) if (it.applied) { it.current = it.currentApplied; it.proposed = null; it.why = ''; it.note = 'Applied 2026-11-20 (report 37, section 2.1): the existing Arabic was connected to the page; no new wording. Please confirm it.'; }
@@ -53,10 +56,10 @@ const rowHtml = it => `
   <header><span class="id">${esc(it.id)}</span><span class="where">${md(it.where || '')}</span></header>
   <div class="cols">
     <div class="col en" dir="ltr" lang="en"><h4>English source</h4><p>${esc(it.en)}</p></div>
-    <div class="col cur"><h4>Current Arabic</h4><p lang="ar">${esc(it.current)}</p>${it.previous ? `<p class="small">Previous Arabic: <span lang="ar">${esc(it.previous)}</span></p>` : ''}</div>
-    ${it.proposed !== undefined ? `<div class="col prop"><h4>Proposed Arabic <small>(not applied)</small></h4><p lang="ar">${it.proposed === null ? '— no change proposed; the current wording is already in use —' : esc(it.proposed)}</p></div>` : ''}
+    <div class="col cur"><h4>Current Arabic</h4><p lang="ar">${it.current.startsWith('(') ? '<span dir="ltr" lang="en">' + esc(it.current) + '</span>' : esc(it.current)}</p>${it.unused ? `<p class="small unused" dir="ltr" lang="en"><strong>Unused translation</strong> in the locale file, <u>not shown on screen</u>: <span lang="ar" dir="rtl" class="arblock">${esc(it.unused.text)}</span>${esc(it.unused.how)}</p>` : ''}${it.previous ? `<p class="small" dir="ltr" lang="en">Previous Arabic: <span lang="ar" dir="rtl">${esc(it.previous)}</span></p>` : ''}</div>
+    ${it.proposed !== undefined ? `<div class="col prop"><h4>Proposed Arabic <small>(not applied)</small></h4><p lang="ar">${it.proposed === null ? '<span dir="ltr" lang="en">— no change proposed; the current wording is already in use —</span>' : esc(it.proposed)}</p></div>` : ''}
   </div>
-  ${it.note || it.why ? `<p class="small note">${it.why ? 'Why English today: ' + md(it.why) + '. ' : ''}${it.note ? md(it.note) : ''}</p>` : ''}
+  ${it.note || it.why ? `<p class="small note" dir="ltr" lang="en">${it.why ? 'Why English today: ' + md(it.why) + '. ' : ''}${it.note ? md(it.note) : ''}</p>` : ''}
   <fieldset class="resp"><legend>Reviewer</legend>
     <label><input type="radio" name="v-${esc(it.id)}" value="Accept"> Accept</label>
     <label><input type="radio" name="v-${esc(it.id)}" value="Change"> Suggest a correction</label>
@@ -91,7 +94,7 @@ h1{font-size:1.5rem}h2{font-size:1.25rem;margin-top:2rem;border-block-end:1px so
 .item header{display:flex;gap:10px;align-items:baseline;margin-block-end:8px;flex-wrap:wrap}.id{font-weight:700;color:var(--acc);font-family:ui-monospace,Consolas,monospace}.where{color:var(--mut);font-size:.9rem}
 .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}.col{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px 10px}.col p{margin:0}
 .col.en{text-align:left}.prop{border-color:var(--acc)}[lang=ar]{font-size:1.1rem}
-.small{font-size:.85rem;color:var(--mut)}.note{margin:.5rem 0 0}
+.small{font-size:.85rem;color:var(--mut)}.arblock{display:block;margin:2px 0}.unused{border-top:1px dashed var(--line);margin-top:6px;padding-top:6px}.note{margin:.5rem 0 0}
 .resp{margin-block-start:10px;border:1px dashed var(--line);border-radius:6px;display:flex;flex-wrap:wrap;gap:6px 16px;align-items:flex-start}.resp legend{font-size:.8rem;color:var(--mut);padding:0 6px}
 .resp label{display:flex;gap:4px;align-items:center}.resp label.grow{flex:1 1 100%;flex-direction:column;align-items:stretch;font-size:.85rem;color:var(--mut)}
 textarea,input[type=text]{width:100%;font:inherit;padding:6px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--fg)}
@@ -117,7 +120,7 @@ button{font:inherit;padding:8px 16px;border-radius:6px;border:1px solid var(--ac
 <label>Fluency (native / professional / other)<input type="text" id="r-flu"></label><label>Did you see the pages in context in a browser? (yes / no)<input type="text" id="r-ctx"></label></div></section>
 
 <section dir="ltr" lang="en"><h2>Questions</h2>
-${questions.map(([k, q]) => `<div class="q"><span class="id">${k}.</span>${esc(q)}<textarea name="q-${k}" rows="2" dir="auto"></textarea></div>`).join('\n')}
+${questions.map(([k, q]) => `<div class="q"><span class="id">${k}.</span>${esc(q).replace(/«([^»]+)»/g, '<bdi dir="rtl" lang="ar">«$1»</bdi>').replace(/(المضبوط|المنضبط)(?=[;.])/g, '<bdi dir="rtl" lang="ar">$1</bdi>')}<textarea name="q-${k}" rows="2" dir="auto"></textarea></div>`).join('\n')}
 </section>
 
 ${sections.map(s => `<section><h2 dir="ltr" lang="en">${esc(s)}</h2>${items.filter(i => i.section === s).map(rowHtml).join('')}</section>`).join('\n')}
@@ -127,7 +130,7 @@ ${sections.map(s => `<section><h2 dir="ltr" lang="en">${esc(s)}</h2>${items.filt
 
 <script>
 (function(){
-  var items=${JSON.stringify(items.map(i => ({ id: i.id, en: i.en, current: i.current, proposed: i.proposed === undefined ? null : i.proposed })))};
+  var items=${JSON.stringify(items.map(i => ({ id: i.id, en: i.en, current: i.current, proposed: i.proposed === undefined ? null : i.proposed, unused: i.unused ? i.unused.text : null })))};
   var qs=${JSON.stringify(questions)};
   function val(n){var e=document.querySelector('[name="'+n+'"]');return e?e.value.trim():''}
   function pick(n){var e=document.querySelector('input[name="'+n+'"]:checked');return e?e.value:''}
@@ -139,7 +142,7 @@ ${sections.map(s => `<section><h2 dir="ltr" lang="en">${esc(s)}</h2>${items.filt
     qs.forEach(function(q){o.push(q[0]+'. '+q[1]);o.push('   Answer: '+val('q-'+q[0]))});
     o.push('','ITEMS');
     items.forEach(function(i){var v=pick('v-'+i.id);if(!v&&!val('t-'+i.id)&&!val('n-'+i.id))return;
-      o.push('['+i.id+'] '+v);o.push('   English: '+i.en);o.push('   Current Arabic: '+i.current);if(i.proposed)o.push('   Proposed Arabic: '+i.proposed);
+      o.push('['+i.id+'] '+v);o.push('   English: '+i.en);o.push('   Current Arabic: '+i.current);if(i.unused)o.push('   Unused locale Arabic (not on screen): '+i.unused);if(i.proposed)o.push('   Proposed Arabic: '+i.proposed);
       if(val('t-'+i.id))o.push('   Reviewer Arabic: '+val('t-'+i.id));if(val('n-'+i.id))o.push('   Notes: '+val('n-'+i.id))});
     o.push('','Anything else: '+val('q-extra'));
     var b=new Blob(['\\ufeff'+o.join('\\r\\n')],{type:'text/plain;charset=utf-8'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='SafePermit-Arabic-review-answers.txt';document.body.appendChild(a);a.click();a.remove()};
