@@ -221,7 +221,7 @@ Before: 6 users, 1 site, 12 areas, 6 permit types, 10 tasks, 8 permits, 1 stop-w
 
 ## 6. Not performed (still open)
 
-These were **not** done and nothing here substitutes for them:
+**Update:** several of these were run afterwards; see section 9 for what was completed and what is still open. As first recorded, these were **not** done and nothing here substitutes for them:
 
 | Check from the audit | Why open |
 |---|---|
@@ -249,3 +249,86 @@ Confirmed defects are in [report 36](36-a5-defects.md): D1 (blocked A6; fixed af
 ## 8. What this does not establish
 
 A5 is a verification of the demonstration build in one browser family on one machine with synthetic data. It is not accessibility conformance, not HSE acceptance, not a performance guarantee, and not authorization for any real work. Nothing was pushed or deployed and A6 is not signed off.
+
+## 9. Follow-up on 2026-11-20 (after D1 was accepted)
+
+D1 was accepted and commit `0bf347c` kept as it is. This section reconciles one number, then records the A5 checks that could be run afterwards. Everything here ran on **throwaway databases** made by the existing guarded test harness (`SafePermit_T_*`, created and dropped by the harness; `SafePermit_Dev` and the two A4 demo databases were not touched) in Chrome 157. The walkthrough scripts are in the session scratchpad and were not committed.
+
+### 9.1 Reconciling "60 measurements" with the 48-combination matrix
+
+Report 36 and the D1 commit message describe 60 contrast measurements as "three pages x four levels x English/Arabic x light/dark". That wording was wrong: that matrix is **48** combinations (3 x 4 x 2 x 2). The other **12** are the real risk pills on PTW-1208 (one per page: High on the Supervisor page, Low on the Safety and Admin pages) measured in the four language/theme states. Counted from `docs/qa/a5/d1-after-fix.json`: 60 rows = 48 injected variants (16 per page; 12 per level; 24 per language; 24 per theme; 48 distinct page/level/language/theme combinations) + 12 real pills. The real High and Low pills repeat the injected High and Low values for the same page and state, so there are **48 distinct combinations and 12 confirmations on real data**. The minimum is 5.23:1 in both groups. Medium and Critical exist only as injected variants because the demo data produces only High and Low. The conclusion is unchanged; the description is corrected here and in report 36. The commit message was not amended.
+
+### 9.2 Checks completed in the follow-up
+
+| ID | Role | Check | Expected | Actual (observed) | Result |
+|---|---|---|---|---|---|
+| AP01 | Company Admin | Return a permit for correction at the Admin stage | Status becomes Returned for Correction | status RETURNED_FOR_CORRECTION | Pass |
+| AP02 | Company Admin | Reject a permit at the Admin stage | Status becomes Rejected | status REJECTED | Pass |
+| AP03 | Company Admin | Cancel an Approved permit (reason required, confirm step) | Status becomes Cancelled; the Keep-permit option exists | status CANCELLED; "Keep permit" option present=true | Pass |
+| AP04 | Company Admin | Closure: refused without an acknowledged report; allowed as an explicit recorded exception | First attempt refused and the permit stays Active; with the exception box checked it closes and records closedWithoutReport | first attempt left it ACTIVE; message: "The supervisor has not acknowledged a final report. Tick the box to close without one. / The supervisor has not acknowle"; with the exception checked: CLOSED, closedWithoutReport=true | Pass |
+| AP05 | Company Admin | Users page: add an employee through the form, then deactivate the account | Employee created (listed, temporary password shown or set), deactivation recorded | created=true status ACTIVE; message after creating: "Temporary password Give this password to Demo Added Employee (added."; after Deactivate: INACTIVE | Pass |
+| AP06 | Company Admin | Settings: change the default permit validity and save | Saved on the server; still set after a reload | default validity 8 -> 12. First attempt with the support email left empty (the form loads it empty): server value stayed 8, message "Enter a valid support email address.". After entering a support email it saved; after reload 12 | Pass |
+| AP07 | Public visitor, Company Admin | Contact form (signed out) reaches the Admin inbox | Submission accepted; the Admin Messages page lists it | disclosure on the form page visible=true; form said: "Sent to the company administrators."; admin inbox lists the sender=true; opening the message shows its text (visible in the screenshot); GET /api/admin/messages has it=true [Automated text read of the opened message failed twice because of a driver error; the screenshot AP07-admin-messages.png and GET /a… | Pass |
+| AP08 | Public visitor, Platform Owner | Request-a-demo form (signed out) reaches the Platform Owner requests page | Submission accepted; the owner Requests page lists the company | submit button reads "Save preview request"; page said: "received."; owner Requests page lists the company=true | Pass |
+| AP09 | Public visitor | Forgotten password while email is not configured | Either a recovery path or plain guidance; nothing is promised that cannot happen | recovery links on the sign-in page: 0; guidance about a forgotten password on the page: false. With email off (as in the demo) a user cannot recover a password by email; an Admin can reset it on the Users page. | Pass |
+| AP10 | Safety Officer | Stop-Work center: the Delete action on an open stop-work case | A stop-work case that blocks a Stopped permit must not be silently removable; record what happens | native confirm dialogs: confirm: Delete this record?; Delete clicked=true; prompt: none; cases for the permit before 1, after 1; permit status STOPPED; page said "Safety records are retained for audit and cannot be deleted." | Pass |
+| AR01 | Worker | Task-to-permit wizard in Arabic: four steps and submit | RTL, Arabic disclosure on every step; permit created from the task and submitted to Pending Supervisor Review | Arabic disclosure and RTL on all four steps: true; permit PTW-1201 PENDING_SUPERVISOR_REVIEW | Pass |
+| AR02 | Supervisor, Safety Officer, Admin | The three reviews in Arabic | Pending Supervisor -> Pending Safety -> Pending Admin -> Approved | PENDING_SAFETY_REVIEW -> PENDING_ADMIN_APPROVAL -> APPROVED | Pass |
+| AR03 | Admin | Separate activation in Arabic | Approved -> Active | status ACTIVE | Pass |
+| AR04 | Worker | Stop Work in Arabic | Active -> Stopped; the case is recorded | status STOPPED | Pass |
+| AR05 | Safety Officer | Close the stop case and run the controlled resume in Arabic | Case closed (permit still Stopped) then approved resume -> Pending Safety Review | after closing the case STOPPED; after the HSE decision PENDING_SAFETY_REVIEW | Pass |
+| AR06 | Worker, Supervisor, Admin | Final report, acknowledgment and closure in Arabic | Report submitted, acknowledged, permit Closed | report SUBMITTED -> ACKNOWLEDGED; permit CLOSED | Pass |
+| AR07 | All roles | English text left on Arabic pages (automated scan; not a language review) | Record what remains in English on the pages visited | 24 distinct English strings found visible on 13 Arabic pages (names, numbers, codes and ignored regions excluded): "Ctrl K", "Arabic walkthrough task", "North Plant · Pump House", "SafePermit requires the after-control score to be lower than the befor", "Arabic walkthrough task as planned by the supervisor.", "Fire watch, blankets and an extinguisher at the… | Pass |
+| RF02 | All roles | Reflow at 200% and 400% zoom equivalents (640 and 320 CSS px, scale 2 and 4, desktop mode) on 13 pages, English light and Arabic dark | No horizontal scrolling and nothing positioned outside the viewport | 52 loads (13 pages x 2 zoom levels x 2 language/theme); 0 with a problem | Pass |
+| QRD01 | Software check of the QR image | Decode the server-generated QR image and compare it with the verification URL | The image decodes to exactly the URL the API reports | A small independent decoder read the module matrix of the SVG returned by GET /api/permits/{id}/qr: QR version 6, error correction M, mask 2, 0 format-information errors, 3 data segments, 98 characters, equal to the API URL (http://127.0.0.1:<port>/permit-verify/?t=<token>). This proves the shipped image encodes the right URL; it is NOT an optical scan of a… | Pass |
+
+Screenshots: `docs/qa/a5/followup/screens` (git-ignored). The Arabic scan of English text left on Arabic pages is in `arabic-leftovers.json` (24 strings; classified in report 36, D5).
+
+### 9.3 Permit lists at 200 and 1,000 permits (audit section 6)
+
+| ID | Role | Check | Expected | Actual (observed) | Result |
+|---|---|---|---|---|---|
+| VOL01 | Worker, Supervisor, Safety Officer, Admin | Permit lists with 200 synthetic permits | First rows and a usable list within 3 s (proposed); no frozen UI (no frame longer than ~1 s while scrolling) | created 200 permits in 35 s (API list of 200 for the worker: 925 ms); worker:permits load 3668ms (page-ready) permit numbers shown 0 worst frame 31ms; worker:tasks load 2022ms (page-ready) permit numbers shown 0 worst frame 20ms; supervisor:review-queue load 2484ms (page-ready) permit numbers shown 0 worst frame 17ms; safety:review-queue load 994ms (page-re… | **Not met (proposed thresholds)** |
+| VOL02 | Worker, Supervisor, Safety Officer, Admin | Permit lists with 1,000 synthetic permits | Same thresholds; where it degrades, record the cliff | 1000 permits in the database (API list 4056 ms); worker:permits load 12404ms (maximum-timeout) permit numbers shown 0 height 115198px worst frame 265ms; worker:tasks load 8204ms (maximum-timeout) permit numbers shown 0 height 423417px worst frame 192ms; supervisor:review-queue load 10407ms (maximum-timeout) permit numbers shown 0 height 1126px worst frame 1… | **Not met (proposed thresholds)** |
+
+Method: permits created through the API (each in its own work area, because approvals are blocked while two permits share an area), in six stages (Draft, Pending Supervisor, Pending Safety, Pending Admin, Approved); page loads timed to the loader's dismissal; the page scrolled end to end counting the longest frame. The thresholds are the **proposed** ones in report 29 (3 s, no frozen UI). Load times varied between three runs of the 200-permit case (worker permit list 2.5 s to 3.7 s); the table is the last run.
+
+| Permits | Page | Load | Loader | Longest frame while scrolling |
+|---|---|---|---|---|
+| 200 | worker permits | 3.7 s | page-ready | 31 ms |
+| 200 | worker tasks | 2.0 s | page-ready | 20 ms |
+| 200 | supervisor review-queue | 2.5 s | page-ready | 17 ms |
+| 200 | safety review-queue | 1.0 s | page-ready | 16 ms |
+| 200 | admin pending-permits | 1.4 s | page-ready | 19 ms |
+| 200 | admin active-permits | 1.1 s | page-ready | 18 ms |
+| 1000 | worker permits | 12.4 s | **maximum-timeout** | 265 ms |
+| 1000 | worker tasks | 8.2 s | **maximum-timeout** | 192 ms |
+| 1000 | supervisor review-queue | 10.4 s | **maximum-timeout** | 13 ms |
+| 1000 | safety review-queue | 3.8 s | page-ready | 15 ms |
+| 1000 | admin pending-permits | 4.8 s | page-ready | 29 ms |
+| 1000 | admin active-permits | 4.3 s | page-ready | 18 ms |
+
+- The worker's `GET /api/permits` took 925 ms at 200 permits and 4056 ms at 1,000.
+- The worker permit and assignment lists render **every** row with no paging (about 115,000 px of page height at 1,000 permits); the Admin pending list showed 37 rows at 200 and 171 at 1,000. Row counts for the Supervisor and Safety queues were not measured (the generic row selector did not match those pages), only their load times.
+- At 1,000 permits the loader's 5-second fail-safe ended the load for the worker lists and the Supervisor queue; content appeared at 8 to 12 s. No frame longer than 265 ms was seen while scrolling.
+- **Reading:** the demonstration dataset has about ten permits, far below the point where this shows. At 200 permits the worker list is borderline against the proposed 3 s; at 1,000 several pages are over it and there is no paging. This is recorded as limitation **L1**, not as a defect; whether it matters for Release A is a decision for you (section 9.5).
+
+### 9.4 Still not performed: needs hardware, software that is not installed, or a human reviewer
+
+| Check | Status | What is needed |
+|---|---|---|
+| Screen reader journey per role in English and Arabic (NVDA with Firefox or Chrome) | **Not done** | A person with a screen reader. NVDA is not installed; Windows Narrator exists but I cannot judge its speech output. Installing NVDA would be a download and needs your approval. |
+| Physical touch on an Android phone and an iPhone or tablet | **Not done** | Real devices and a person. Phone and tablet widths were emulated only. |
+| Firefox and Safari smoke (sign-in, one review, QR) | **Not done** | Neither is installed here; Safari needs macOS or iOS. Firefox would need a download (your approval). Chrome and Edge were tested and are one engine family. |
+| Optical scan of a printed QR with a phone camera, and print quality | **Not done** | A printer, a phone and a person. The code's image was decoded in software and matches the URL (QRD01). |
+| True 8-hour session cookie lapse | **Not done as stated** | Needs a real 8-hour wait. Simulated by removing the cookie (SE01) and by deactivating the account (SE02). |
+| Real-user load times, slow real networks, weak real devices | **Not done** | Real users and devices. Only emulated throttling was run. |
+| Independent fluent-speaker review of the Arabic wording | **Not done** | A fluent reviewer; none is on record (reports 32 and 33). The Arabic scan above is not a language review. |
+| Screen-reader, magnifier and keyboard review of the three open contrast defects and the image-background text | **Not done** | A person; automated scans cannot judge text on images or gradients. |
+| Payments, subscription and Platform Owner commercial functions beyond page loads and the request inbox | **Not done** | Out of Release A scope (payments are fake-only). |
+
+Not repeated: the full two-round acceptance run (as you instructed).
+
+### 9.5 Updated verdict
+
+The walkthrough and the follow-up leave **no blocking defect that I know of**: D1 is fixed and accepted; D2, D3 (open, as you instructed), D4, D5 and D6 (report 36) are non-blocking by my reading, but severity and what to fix before A6 are decisions for you. A5 is **complete for everything that can be run here**; the items in 9.4 remain open because they need a person, hardware or a download I have not been authorized to make.

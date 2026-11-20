@@ -1,15 +1,18 @@
 # 36 — A5 defects found in the real-browser walkthrough
 
 - **Source:** the A5 walkthrough (report 35), 2026-11-20, build `0ddaac6`, database `SafePermit_Demo_A4Run1`, Google Chrome 157.
-- **Scope of this file:** confirmed defects only. Observations that are not defects (skip link, draft prompt, one-click activation, throttled loader) are in report 35, section 7. Nothing was fixed in A5; no application code was changed.
+- **Scope of this file:** confirmed defects only (D1–D3 from the walkthrough, D4–D6 from the follow-up in report 35, section 9). Observations that are not defects are in report 35, section 7 and at the end of this file. Nothing was fixed in A5; no application code was changed.
 - **Evidence:** screenshots are in `docs/qa/a5/screens` (git-ignored); the contrast scan output is `docs/qa/a5/contrast-scan.json`.
 - **Method:** text contrast is measured from computed styles (text colour composited over the nearest opaque background) at the time of the scan. WCAG 2.x thresholds: 4.5:1 for normal text, 3:1 for large text. This is an automated measurement, not a conformance audit.
 
 | ID | Summary | Severity | Blocks A6 |
 |---|---|---|---|
 | D1 | Risk-level text on the Supervisor, Safety and Admin review pages is unreadable in the light theme | High | Was **yes**; **fixed** (section D1, "Fix") |
-| D2 | The orange "AI · Advisory" badge and panel eyebrow have very low contrast on light backgrounds | Medium | No |
-| D3 | Muted counters and small badges fall below the contrast minimum | Low | No |
+| D2 | The orange "AI · Advisory" badge and panel eyebrow have very low contrast on light backgrounds | Medium | No (open) |
+| D3 | Muted counters and small badges fall below the contrast minimum | Low | No (open) |
+| D4 | The first save of any Admin setting is rejected until a support email is entered | Low | No |
+| D5 | Some interface text stays in English on Arabic pages | Low | No (Arabic review pending anyway) |
+| D6 | The request-a-demo button says "Save preview request" although the request is sent for real | Low | No (needs a wording decision) |
 
 ## D1 — Risk-level pill is unreadable in the light theme (FIXED; blocked A6)
 
@@ -28,7 +31,7 @@
 - **Why it blocks A6:** the risk level is a decision datum on the pages where reviewers approve, return or reject, and it is effectively invisible in the default light theme. A presenter or an evaluator will see an empty-looking pill. The scan observed only the "High" and "Low" variants (those are the levels the demo data produces); the Medium and Critical variants were not observed and should be checked together with the fix.
 - **Root cause:** in each review page's hero panel, a rule for the status boxes (`.review-hero__status > div > strong`, `.safety-review-hero__status strong`, `.admin-review-hero__status strong`) sets `color: white`. It has higher specificity than the pill's own colour (`.review-risk--*`, `.safety-risk--*`, `.admin-risk--*`), so the pill kept its pale tinted background and received white text.
 - **Fix (2026-11-20, after the A5 report):** three CSS files only, no HTML, JavaScript or token change: `supervisor/review-permit/review-permit.css`, `safety/review-permit/review-permit.css`, `admin/review-permit/review-permit.css`. A scoped rule per risk level restores the pill's own text colour inside the hero. Light theme uses slightly deeper shades of the status hues (`#276B4B` low, `#8F5017` medium, `#A63F3F` high and critical); the dark theme uses the shared status tokens, as before. The shared tokens were not changed because they give only 3.6:1 to 4.5:1 on these tints and are used across the site (see D3).
-- **Verification after the fix (Chrome 157, demo host on `SafePermit_Demo_A4Run1`):** 60 measurements (three pages x low, medium, high, critical x English and Arabic x light and dark; the real pill on PTW-1208 plus injected variants for the levels the demo data does not show) are all **5.23:1 or better** (minimum by level: low 5.61, medium 5.66, high 5.23, critical 5.23). The real pills now read 5.23:1 (High, Supervisor) and 5.61:1 (Low, Safety and Admin) in the light theme, 5.66:1 and 6.33:1 in the dark theme. Screenshots: `D1-fixed-supervisor-review-light.png`, `D1-fixed-safety-review-light.png`, `D1-fixed-admin-review-light.png` and the `-ar-dark` variants; numbers in `docs/qa/a5/d1-after-fix.json`.
+- **Verification after the fix (Chrome 157, demo host on `SafePermit_Demo_A4Run1`):** 60 measurements = **48 distinct combinations** (three pages x low, medium, high, critical x English and Arabic x light and dark, using injected pills because the demo data only produces High and Low) **plus 12 real pills** on PTW-1208 (one per page in the four language/theme states; they repeat the injected High and Low values) are all **5.23:1 or better** (an earlier version of this sentence and the commit message called all 60 "combinations"; see report 35, section 9.1) (minimum by level: low 5.61, medium 5.66, high 5.23, critical 5.23). The real pills now read 5.23:1 (High, Supervisor) and 5.61:1 (Low, Safety and Admin) in the light theme, 5.66:1 and 6.33:1 in the dark theme. Screenshots: `D1-fixed-supervisor-review-light.png`, `D1-fixed-safety-review-light.png`, `D1-fixed-admin-review-light.png` and the `-ar-dark` variants; numbers in `docs/qa/a5/d1-after-fix.json`.
 - **Tests after the fix:** the complete front-end group, 558 of 558 (0 failed, cancelled or skipped), and the server/browser tests that exercise these pages (`p7-journey`, `p7b-journeys`, `ui-supervisor`, `ui-admin-safety`, `permit-evidence`), 32 of 32. The complete two-round acceptance run was **not** repeated for this three-file CSS change.
 
 ## D2 — Orange advisory labels have very low contrast on light backgrounds
@@ -47,6 +50,38 @@
   - A numeric badge ("2") on the review pages of all three review roles, light theme: 3.58:1 (4.5:1 required).
   - Worker pages, dark theme: "1 hazard" (`.details-count`) and an information icon, `rgb(255,155,81)` on `rgb(59,77,86)`: 4.22:1 (4.5:1 required).
 - **Impact:** low; the values are secondary and the information is repeated elsewhere. Does not block A6.
+
+## D4 — The first save of any Admin setting is blocked until a support email is entered
+
+- **Where:** `/admin/settings/` on an installation that has never saved settings.
+- **Observed:** the server returns `supportEmail: null`, so the Support Email field loads empty; the client rule (`admin/settings/settings.js`) requires a valid address, so changing an unrelated setting (default permit validity 8 to 12) and pressing Save is refused with "Enter a valid support email address." and nothing is stored (server value stayed 8). After typing an address the same save worked and the value survived a reload. The static HTML carries a placeholder address, `support@safepermit.com`, that is replaced by the empty server value.
+- **Steps to reproduce:** new database, sign in as Admin, open Settings, change "Default permit validity", Save.
+- **Evidence:** `AP06-admin-settings-first-save-blocked.png`, `AP06-admin-settings-saved.png` (follow-up folder).
+- **Impact:** low; the message is clear and it can be worked around. It will surprise a presenter who only wants to change a rule. Whether the support email should be optional is a product decision.
+
+## D5 — Some interface text stays in English on Arabic pages
+
+- **Where and observed:** an automated scan of 13 Arabic pages (the whole lifecycle in Arabic) found 24 distinct English strings still visible. Twelve are synthetic data entered in English (task titles, descriptions, site and area names, hazard text), and one is the key hint "Ctrl K"; none of those is a defect. The other eleven are **interface or server text** that stayed English:
+  - the risk-assessment rule text "SafePermit requires the after-control score to be lower than the befor…" (worker wizard, risk step);
+  - the raw checklist item keys "isolation", "barricade", "access", "lighting", "emergency", "housekeeping", "toolbox" shown on the Supervisor, Safety and Admin review pages;
+  - "Optional" on the Safety and Admin review pages;
+  - the Controlled resume page description "Decide whether a stopped permit may go back into the review cycle. Clo…";
+  - "Worker reported unsafe conditions", the title the server gives a stop-work case created from the worker's Stop Work form (server-authored text, stored in English).
+- **Evidence:** `docs/qa/a5/followup/arabic-leftovers.json`; the Arabic screenshots `AR-*-ar.png`.
+- **Impact:** low and cosmetic on a demonstration, but visible to an Arabic-speaking evaluator. It is not a language review; no independent review of the Arabic is on record.
+
+## D6 — "Save preview request" on the request-a-demo page
+
+- **Where:** `/request-demo/`: the submit button reads "Save preview request" (Arabic "احفظ طلب المعاينة") and the no-script note says "JavaScript is needed to save this preview request. No request has been sent."
+- **Observed:** submitting the form (signed out) stores a real request that appears on the Platform Owner's Requests page; the page confirms with "received." The word "preview" suggests a trial or local copy and is the same kind of wording A1 removed elsewhere.
+- **Evidence:** `AP08-request-demo-sent.png`, `AP08-owner-requests.png`.
+- **Impact:** low. Changing public wording needs your approval (as in A1 and A2); the Arabic wording would need a fluent reviewer.
+
+## Observations from the follow-up (not defects)
+
+- **O5.** With email not configured, as in the demonstration, the sign-in page has no "forgot password" link and no guidance; a user who forgets a password must ask the Admin, who can reset it on the Users page.
+- **O6.** The Stop-Work center offers a Delete action on stop-work cases. It asks "Delete this record?" and then refuses: "Safety records are retained for audit and cannot be deleted." The case and the Stopped permit were unchanged, so the safety rule holds, but the button promises something it will never do.
+- **L1.** Lists have no paging. At 200 permits the worker list loads in 2.5 to 3.7 s; at 1,000 several pages take 4 to 12 s and the loader's fail-safe fires (report 35, section 9.3). Irrelevant at demonstration size; a limit for anything larger.
 
 ## Not confirmed (needs a human or another method)
 
