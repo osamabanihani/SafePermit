@@ -167,7 +167,8 @@
 
     const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-    if (!emailPattern.test(supportEmail.value.trim())) {
+    // The support email is optional (a fresh installation has none): only an address that was typed has to be valid.
+    if (supportEmail.value.trim() !== "" && !emailPattern.test(supportEmail.value.trim())) {
       supportEmail.classList.add("is-invalid");
       document.getElementById("supportEmailError").textContent =
         "Enter a valid support email address.";

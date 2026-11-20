@@ -163,4 +163,48 @@ public sealed class SettingsApiTests(AppFixture app)
         var db = scope.ServiceProvider.GetRequiredService<SafePermitDbContext>();
         Assert.True(await db.AuditLogs.AnyAsync(l => l.Action == "SETTINGS_RESET"));
     }
+
+    // A5 D4: a fresh installation has no support email, so an empty value must not block saving unrelated settings. An address that is entered must still be valid.
+    [Fact]
+    public async Task The_support_email_is_optional_but_an_entered_address_must_still_be_valid()
+    {
+        var admin = await SignedInAsync(RoleKeys.Admin);
+        await admin.PostJsonAsync("/api/settings/reset");
+
+        foreach (var blank in new[] { "", "   " })
+        {
+            var saved = await Json(await admin.PutJsonAsync("/api/settings", Valid(defaultHours: 12, email: blank)));
+            Assert.Equal(JsonValueKind.Null, saved.GetProperty("supportEmail").ValueKind);
+            Assert.Equal(12, saved.GetProperty("defaultPermitValidity").GetInt32());
+            Assert.False(saved.GetProperty("isDefault").GetBoolean());
+        }
+
+        // the property left out altogether is the same as blank
+        var omitted = await admin.PutJsonAsync("/api/settings", new { defaultPermitValidity = 8, maximumPermitDuration = 24, notifications = new { reviewAssignment = true, returnedRejected = true, finalApproval = true, permitExpiry = true, expiryAlertMinutes = 30 } });
+        Assert.Equal(HttpStatusCode.OK, omitted.StatusCode);
+        Assert.Equal(JsonValueKind.Null, (await Json(omitted)).GetProperty("supportEmail").ValueKind);
+
+        // an address that is entered is still checked, and a refused save changes nothing
+        var good = await Json(await admin.PutJsonAsync("/api/settings", Valid(email: "  help@example.test  ")));
+        Assert.Equal("help@example.test", good.GetProperty("supportEmail").GetString());
+        foreach (var bad in new[] { "not-an-email", "two@@example.test", "no-at-sign.example.test", "@example.test", "help@" })
+        {
+            var refused = await admin.PutJsonAsync("/api/settings", Valid(defaultHours: 4, maximum: 8, email: bad));
+            Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+            Assert.Equal("INVALID_REQUEST", await refused.ErrorCodeAsync());
+        }
+        // longer than the 100-character limit is refused by model validation before the controller runs
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PutJsonAsync("/api/settings", Valid(defaultHours: 4, maximum: 8, email: new string('a', 95) + "@example.test"))).StatusCode);
+        var after = await Json(await admin.GetAsync("/api/settings"));
+        Assert.Equal("help@example.test", after.GetProperty("supportEmail").GetString());
+        Assert.Equal(8, after.GetProperty("defaultPermitValidity").GetInt32());
+
+        // clearing a saved address is allowed and stores none
+        var cleared = await Json(await admin.PutJsonAsync("/api/settings", Valid(email: "")));
+        Assert.Equal(JsonValueKind.Null, cleared.GetProperty("supportEmail").ValueKind);
+
+        // authorization is unchanged: a worker still cannot change settings, blank or not
+        var worker = await SignedInAsync(RoleKeys.Worker);
+        Assert.Equal(HttpStatusCode.Forbidden, (await worker.PutJsonAsync("/api/settings", Valid(email: ""))).StatusCode);
+    }
 }

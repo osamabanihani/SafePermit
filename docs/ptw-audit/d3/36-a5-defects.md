@@ -8,11 +8,11 @@
 | ID | Summary | Severity | Blocks A6 |
 |---|---|---|---|
 | D1 | Risk-level text on the Supervisor, Safety and Admin review pages is unreadable in the light theme | High | Was **yes**; **fixed** (section D1, "Fix") |
-| D2 | The orange "AI · Advisory" badge and panel eyebrow have very low contrast on light backgrounds | Medium | No (open) |
-| D3 | Muted counters and small badges fall below the contrast minimum | Low | No (open) |
-| D4 | The first save of any Admin setting is rejected until a support email is entered | Low | No |
-| D5 | Some interface text stays in English on Arabic pages | Low | No (Arabic review pending anyway) |
-| D6 | The request-a-demo button says "Save preview request" although the request is sent for real | Low | No (needs a wording decision) |
+| D2 | The orange "AI · Advisory" badge and panel eyebrow have very low contrast on light backgrounds | Medium | No. **Deferred** by the demo owner (2026-11-20); the finding stays documented |
+| D3 | Muted counters and small badges fall below the contrast minimum | Low | No. **Deferred** by the demo owner (2026-11-20); the finding stays documented |
+| D4 | The first save of any Admin setting is rejected until a support email is entered | Low | No. **Fixed** 2026-11-20 |
+| D5 | Some interface text stays in English on Arabic pages | Low | No. **Proposals for fluent review** in report 37; two lookup fixes applied separately |
+| D6 | The request-a-demo button says "Save preview request" although the request is sent for real | Low | No. **Fixed** 2026-11-20 (the Arabic wording awaits fluent review) |
 
 ## D1 — Risk-level pill is unreadable in the light theme (FIXED; blocked A6)
 
@@ -57,7 +57,10 @@
 - **Observed:** the server returns `supportEmail: null`, so the Support Email field loads empty; the client rule (`admin/settings/settings.js`) requires a valid address, so changing an unrelated setting (default permit validity 8 to 12) and pressing Save is refused with "Enter a valid support email address." and nothing is stored (server value stayed 8). After typing an address the same save worked and the value survived a reload. The static HTML carries a placeholder address, `support@safepermit.com`, that is replaced by the empty server value.
 - **Steps to reproduce:** new database, sign in as Admin, open Settings, change "Default permit validity", Save.
 - **Evidence:** `AP06-admin-settings-first-save-blocked.png`, `AP06-admin-settings-saved.png` (follow-up folder).
-- **Impact:** low; the message is clear and it can be worked around. It will surprise a presenter who only wants to change a rule. Whether the support email should be optional is a product decision.
+- **Impact:** low; the message is clear and it can be worked around. It will surprise a presenter who only wants to change a rule.
+- **Fix (2026-11-20, demo-owner decision):** the support email is optional. `Controllers/SettingsController.cs` no longer requires it: blank or whitespace is stored as none, and an address that is entered must still be a valid email of at most 100 characters (`400 INVALID_REQUEST`, "Enter a valid support email address."). `admin/settings/settings.js` validates the field only when something is typed. Authorization is unchanged.
+- **Verification:** new backend test `SettingsApiTests.The_support_email_is_optional_but_an_entered_address_must_still_be_valid` (blank, whitespace and omitted save; invalid, two-@, no-@, leading-@, trailing-@ and over-100-character addresses are refused and change nothing; clearing a saved address works; a worker is still refused), **confirmed to fail without the server change**. New real-browser test `tests/server/a6-d4-d6.test.cjs`: a fresh installation saves an unrelated change with the field empty; "not-an-email" shows the message, marks the field invalid and stores nothing; a valid address saves; clearing it saves as none.
+- Tests after the fix (2026-11-20): front-end group 558 of 558; the targeted server/browser files (`ui-owner-commercial`, `commercial-readiness`, `ui-admin-safety`, `a6-d4-d6`, `a2-demo-disclosure`) 31 of 31; backend 704 of 704 (0 failed, cancelled or skipped). The two-round acceptance run is deferred until the release candidate is settled (report 38).
 
 ## D5 — Some interface text stays in English on Arabic pages
 
@@ -69,19 +72,23 @@
   - "Worker reported unsafe conditions", the title the server gives a stop-work case created from the worker's Stop Work form (server-authored text, stored in English).
 - **Evidence:** `docs/qa/a5/followup/arabic-leftovers.json`; the Arabic screenshots `AR-*-ar.png`.
 - **Impact:** low and cosmetic on a demonstration, but visible to an Arabic-speaking evaluator. It is not a language review; no independent review of the Arabic is on record.
+- **Status (2026-11-20):** a wider crawl of every role's pages and of the messages that actions produce, in Arabic, found 167 distinct English strings; 21 rows are interface text. They are listed with proposed Arabic, ordered by what a presenter needs, in [report 37](37-a6-arabic-review-pack.md), section 2. **Nothing there has been applied** except two lookup fixes for Arabic that already existed (recorded in that report); everything else awaits a fluent reviewer.
 
 ## D6 — "Save preview request" on the request-a-demo page
 
 - **Where:** `/request-demo/`: the submit button reads "Save preview request" (Arabic "احفظ طلب المعاينة") and the no-script note says "JavaScript is needed to save this preview request. No request has been sent."
 - **Observed:** submitting the form (signed out) stores a real request that appears on the Platform Owner's Requests page; the page confirms with "received." The word "preview" suggests a trial or local copy and is the same kind of wording A1 removed elsewhere.
 - **Evidence:** `AP08-request-demo-sent.png`, `AP08-owner-requests.png`.
-- **Impact:** low. Changing public wording needs your approval (as in A1 and A2); the Arabic wording would need a fluent reviewer.
+- **Impact:** low.
+- **Fix (2026-11-20, demo-owner decision):** `request-demo/index.html`: the button reads "Submit demo request" and the no-script note "JavaScript is needed to submit this demo request. No request has been sent." The Arabic became "إرسال طلب العرض التجريبي" and "يلزم JavaScript لإرسال طلب العرض التجريبي. لم يتم إرسال طلب.", **chosen by Claude and flagged for fluent review** (report 37, section 1.2). The confirmation text was not changed.
+- **Verification:** `tests/server/a6-d4-d6.test.cjs`, second test, in a real browser: no "preview request" in the page source; the English button "Submit demo request" and the Arabic button as above; no "preview" on the page; a signed-out submission shows "Request received. Reference: …" and the request appears on the Platform Owner Requests page; no Content-Security-Policy violation.
+- Tests after the fix (2026-11-20): front-end group 558 of 558; the targeted server/browser files (`ui-owner-commercial`, `commercial-readiness`, `ui-admin-safety`, `a6-d4-d6`, `a2-demo-disclosure`) 31 of 31; backend 704 of 704 (0 failed, cancelled or skipped). The two-round acceptance run is deferred until the release candidate is settled (report 38).
 
 ## Observations from the follow-up (not defects)
 
 - **O5.** With email not configured, as in the demonstration, the sign-in page has no "forgot password" link and no guidance; a user who forgets a password must ask the Admin, who can reset it on the Users page.
 - **O6.** The Stop-Work center offers a Delete action on stop-work cases. It asks "Delete this record?" and then refuses: "Safety records are retained for audit and cannot be deleted." The case and the Stopped permit were unchanged, so the safety rule holds, but the button promises something it will never do.
-- **L1.** Lists have no paging. At 200 permits the worker list loads in 2.5 to 3.7 s; at 1,000 several pages take 4 to 12 s and the loader's fail-safe fires (report 35, section 9.3). Irrelevant at demonstration size; a limit for anything larger.
+- **L1 (accepted by the demo owner, 2026-11-20, for the small local demonstration dataset; no pagination in this release).** Lists have no paging. At 200 permits the worker list loads in 2.5 to 3.7 s; at 1,000 several pages take 4 to 12 s and the loader's fail-safe fires (report 35, section 9.3). Irrelevant at demonstration size; a limit for anything larger.
 
 ## Not confirmed (needs a human or another method)
 

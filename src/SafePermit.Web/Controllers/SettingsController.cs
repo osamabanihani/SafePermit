@@ -14,7 +14,7 @@ public sealed record NotificationOptions(bool ReviewAssignment, bool ReturnedRej
 public sealed record SettingsView(string? SupportEmail, int DefaultPermitValidity, int MaximumPermitDuration, NotificationOptions Notifications,
     bool AutoExpirePermits, bool RequireDecisionConfirmation, bool RequireActivationConfirmation, bool RequireClosureComment, int Version, bool IsDefault);
 public sealed record SettingsRequest(
-    [Required, EmailAddress, MaxLength(100)] string SupportEmail,
+    [MaxLength(100)] string? SupportEmail,
     int DefaultPermitValidity,
     int MaximumPermitDuration,
     [Required] NotificationOptions Notifications,
@@ -54,6 +54,9 @@ public sealed class SettingsController(SafePermitDbContext db, OrganizationProvi
         if (request.AdditionalFields?.Keys.Any(key => key.Replace("_", "").Replace("-", "").Equals("lifecyclemodel", StringComparison.OrdinalIgnoreCase)) == true)
             return Conflict(new ErrorResponse("LIFECYCLE_MODE_LOCKED", "Lifecycle mode is read-only in this release; staged activation is unavailable."));
         if (!ModelState.IsValid) return BadRequest(new ErrorResponse("INVALID_REQUEST", "Enter a valid support email address."));
+        // The support email is optional: blank is stored as "none"; an address that was entered must still be valid.
+        var supportEmail = request.SupportEmail?.Trim();
+        if (!string.IsNullOrEmpty(supportEmail) && !new EmailAddressAttribute().IsValid(supportEmail)) return BadRequest(new ErrorResponse("INVALID_REQUEST", "Enter a valid support email address."));
         if (!DefaultHours.Contains(request.DefaultPermitValidity)) return BadRequest(new ErrorResponse("INVALID_DEFAULT", "Default permit validity must be 4, 8, 12 or 24 hours."));
         if (!MaximumHours.Contains(request.MaximumPermitDuration)) return BadRequest(new ErrorResponse("INVALID_MAXIMUM", "Maximum permit duration must be 8, 12, 24 or 48 hours."));
         if (request.DefaultPermitValidity > request.MaximumPermitDuration) return BadRequest(new ErrorResponse("DEFAULT_ABOVE_MAXIMUM", "Default Permit Validity cannot be longer than Maximum Permit Duration."));
@@ -68,7 +71,7 @@ public sealed class SettingsController(SafePermitDbContext db, OrganizationProvi
         var n = request.Notifications;
         row.DefaultTaskHours = request.DefaultPermitValidity;
         row.MaximumTaskHours = request.MaximumPermitDuration;
-        row.SupportContact = request.SupportEmail.Trim();
+        row.SupportContact = string.IsNullOrEmpty(supportEmail) ? null : supportEmail;
         row.ExpiryAlertLeadMinutes = n.ExpiryAlertMinutes;
         row.AdminNotificationOptions = JsonSerializer.Serialize(new { n.ReviewAssignment, n.ReturnedRejected, n.FinalApproval, n.PermitExpiry }, Json);
         row.UpdatedAt = DateTime.UtcNow;

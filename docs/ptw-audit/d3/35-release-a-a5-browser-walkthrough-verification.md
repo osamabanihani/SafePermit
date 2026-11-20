@@ -331,4 +331,12 @@ Not repeated: the full two-round acceptance run (as you instructed).
 
 ### 9.5 Updated verdict
 
-The walkthrough and the follow-up leave **no blocking defect that I know of**: D1 is fixed and accepted; D2, D3 (open, as you instructed), D4, D5 and D6 (report 36) are non-blocking by my reading, but severity and what to fix before A6 are decisions for you. A5 is **complete for everything that can be run here**; the items in 9.4 remain open because they need a person, hardware or a download I have not been authorized to make.
+The walkthrough and the follow-up leave **no blocking defect that I know of**: D1 is fixed and accepted; D4 and D6 were fixed afterwards (section 10); D2 and D3 are deferred by the demo owner; D5 awaits a fluent reviewer (report 37). A5 is **complete for everything that can be run here**; the items in 9.4 remain open because they need a person, hardware or a download I have not been authorized to make.
+
+## 10. Decisions and fixes after section 9 (2026-11-20)
+
+- **Fixed:** D4 (the support email is optional on the Admin settings page; an entered address is still validated) and D6 (the request-a-demo button reads "Submit demo request"; a submission still reaches the Platform Owner inbox). Details, tests and results: [report 36](36-a5-defects.md). Tests after the fixes: front-end 558 of 558, targeted server/browser 31 of 31, backend 704 of 704.
+- **Deferred by the demo owner:** D2 and D3; the contrast findings stay documented in report 36.
+- **Accepted by the demo owner:** limitation L1 for the small local demonstration dataset; no pagination in this release.
+- **D5:** English interface text on Arabic pages is listed with proposed Arabic in [report 37](37-a6-arabic-review-pack.md) for a fluent reviewer.
+- **Required before A6 and not done:** a screen-reader check of the key flows, a physical-phone walkthrough with an optical QR scan, and a fluent review of the Arabic demonstration copy. Firefox, Safari and the real eight-hour session lapse stay unverified for this Chrome-based local demo. The gate, the protocols and the proposed `SafePermit_Demo_A6` database (approval not given, not created) are in [report 38](38-a6-readiness-gate-and-manual-protocols.md).
