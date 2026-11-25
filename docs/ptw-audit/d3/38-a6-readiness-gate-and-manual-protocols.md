@@ -14,11 +14,12 @@
 | 4 | **D5:** list the remaining English strings from the Arabic walkthrough and propose Arabic for review, instructions first. **Done as proposals, not applied** (report 37). |
 | 5 | **D2 and D3 are deferred**, and their contrast findings stay documented in report 36. |
 | 6 | **L1 is accepted** for the small local demonstration dataset. No pagination in this release. |
-| 7 | Required before A6: a **screen-reader check** of the key flows, a **physical-phone walkthrough with an optical QR scan**, and a **fluent review of the Arabic demonstration copy**. |
+| 7 | Physical-phone walkthrough with an optical QR scan remains required before A6. See decisions 9 and 10 for the deferred checks. |
 | 8 | **Unverified for this Chrome-based local demo and left that way:** Firefox, Safari, and the real eight-hour session lapse. |
 | 9 | **Decided 2026-11-20:** keep Windows Narrator off, do **not** install NVDA, defer the screen-reader check for this local demo; G6 is recorded as **Not tested**. |
-| 10 | Keep `SafePermit_Demo_A4Run1` and `SafePermit_Demo_A4Run2`. Propose `SafePermit_Demo_A6` as the fresh database and ask for approval before creating it; prepare it on rehearsal day so the permits are still valid. |
-| 11 | After the fixes and the required manual checks, run **two consecutive acceptance rounds on the final candidate**, report the results and remaining limitations, then stop for A6 sign-off. |
+| 10 | Demo owner accepts the current Arabic wording for this local demo and defers independent review. D5-5 remains a known English string. |
+| 11 | Keep `SafePermit_Demo_A4Run1` and `SafePermit_Demo_A4Run2`. Propose `SafePermit_Demo_A6` as the fresh database and ask for approval before creating it; prepare it on rehearsal day so the permits are still valid. |
+| 12 | After the fixes and the required manual checks, run **two consecutive acceptance rounds on the final candidate**, report the results and remaining limitations, then stop for A6 sign-off. |
 
 ## 2. The gate: what stands between now and A6 sign-off
 
@@ -27,8 +28,8 @@
 | G1 | D4 fixed and tested | Done |
 | G2 | D6 fixed and tested | Done |
 | G3 | D5 English strings listed with proposals | Done (report 37, section 2) |
-| G4 | D5 proposals reviewed and applied (or declined) | **Waiting for the fluent Arabic reviewer.** Two lookup fixes for Arabic that already existed (resume introduction, sign-in placeholder) were applied separately on 2026-11-20 (report 37, section 2.1); everything else is still pending |
-| G5 | Fluent review of the Arabic demonstration copy (report 37, sections 1â€“2) | **Waiting for a human reviewer.** Brief and response template ready: [report 39](39-a6-arabic-reviewer-brief.md) |
+| G4 | Disposition of D5 wording | **Current wording accepted by the demo owner for this local demo.** The two existing lookup fixes remain applied. Remaining proposals are deferred, including D5-5, which displays English on the Arabic risk-assessment page. |
+| G5 | Independent fluent review of Arabic demonstration copy (protocol C) | **Deferred; not performed.** The demo owner accepted the current wording for this local demo. The [reviewer brief](39-a6-arabic-reviewer-brief.md) remains available for later review. |
 | G6 | Screen-reader check of the key flows (protocol A) | **Not tested.** Deferred by the demo owner on 2026-11-20 for this local demo. Narrator was tried and its speech could not be recorded (section 8.1); Narrator stays off and NVDA is **not** to be installed. Listed as a limitation for A6 |
 | G7 | Physical-phone walkthrough with an optical QR scan (protocol B) | **Waiting for a person and a phone.** `adb` is present but no device is attached (section 8.2); the Wi-Fi option is not used and needs your approval |
 | G8 | Approval to create `SafePermit_Demo_A6` (section 5) | **Waiting for your approval; to be created on rehearsal day** |
@@ -77,6 +78,8 @@ Common rules: use the fresh `SafePermit_Demo_A6` database on rehearsal day (sect
   5. Check that the QR dialog on the phone is large and clear enough to scan from another phone.
 - **Pass conditions (audit):** all actions reachable; no hover-only control; touch targets usable; the QR dialog readable; scanning opens the verify page and shows the correct live status.
 - **Record:** device model, OS and browser versions, network method, a photo of each scan result (no credentials in the photo).
+
+**Current disposition:** protocol C is deferred for this local demo. No independent review took place.
 
 ### Protocol C â€” fluent review of the Arabic demonstration copy
 

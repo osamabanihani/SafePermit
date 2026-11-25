@@ -28,6 +28,18 @@ Every setting can be an environment variable: replace `:` with `__` (for example
 
 Never in the repository: connection string password, QR key, Stripe and Zoom secrets, installer passwords. `.gitignore` excludes `appsettings.Production.json`, `deploy/*.env` and `*.bak`.
 
+## Permit QR signing configuration
+
+QR issuance and verification require `Qr:SigningKey`; `--check-config` reports its absence as a warning, so exit 0 alone does **not** prove QR is available. A configured key is at least 32 characters. Use a cryptographically random value, keep it stable across ordinary restarts, and never copy the public fixture key from a test harness.
+
+For local Development under the same Windows account, ASP.NET user-secrets keeps the setting outside the repository. This is development secret storage, not an encrypted production vault. First inspect presence without printing values and preserve all other settings. Initialize **only a missing key**; an existing, short, unexpected or externally supplied key requires an explicit repair/rotation decision. Never overwrite it as routine setup: replacing the key invalidates previously issued QR signatures.
+
+The installed .NET CLI accepts JSON on standard input with `dotnet user-secrets set --project src/SafePermit.Web`; it does not use a `--stdin` flag. Generate the value in memory and pipe it to that command rather than passing the key as a command-line argument. Do not print the JSON, use `user-secrets list` in shared logs, or save the key in a report. Confirm that non-QR settings are unchanged, then run `--check-config` in Development without `--verify-deployment` if no database access is authorized.
+
+`PublicBaseUrl` determines the link origin when set; otherwise Development uses the request's scheme and host. Use the intended stable HTTPS origin for deployed installations. A desktop `localhost` URL is not automatically reachable from a phone; no LAN exposure or phone-ready origin should be inferred from a successful desktop scan.
+
+Acceptance must distinguish configuration from live verification: a permitted signed-in user obtains the code, an anonymous scan reads the current server standing, and an altered/missing code is refused. A genuine code for a Stopped, Expired, Closed or Cancelled permit is not work authorization; even an Active permit outside its time window is not authorized. Issuance remains access-controlled and the public response remains limited to the existing non-personal fields. Do not add an automatic key, browser-side signer, unsigned fallback or permissive result to bypass missing configuration.
+
 ## AI foundation (off by default)
 
 | Setting | Default | Meaning |

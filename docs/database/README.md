@@ -1,10 +1,12 @@
-# SafePermit database design
+# SafePermit database design — historical reference model
+
+> **Current application (2026-11-23).** SafePermit is now server-backed. The current EF model is documented in [ef-model-inventory.html](ef-model-inventory.html) and [ef-erd.html](ef-erd.html): **84 tables, 925 columns, 218 foreign-key relationships**, verified from model metadata without SQL access. These counts describe the latest model, not which migrations are installed on a particular database. The 79-table reference below is historical/proposed documentation and its DDL must not be applied as an installation step. See the [current handoff](../deployment/FINAL-HANDOFF.ar.md).
 
 SQL Server (T-SQL) reference model: **79 tables, 880 columns, 207 relationships, 9 groups.**
 
 This file is generated from [`database-data.js`](database-data.js), the single source of truth. The interactive version (ER diagram, schema diagram, tables explorer, SQL, rules) is [`database.html`](database.html); open it through a local web server. The SQL is in [`database.sql`](database.sql).
 
-> **Status.** This is documentation and reference DDL. The SQL has **not been executed** against any database. The active application is a static frontend that stores its data in the browser; no database is connected to it.
+> **Historical status.** This section describes documentation and reference DDL from the browser-prototype stage. Its claim of browser-only storage applied to that earlier stage; it does not describe the current server-backed application. The reference SQL is not an operational migration script.
 
 ## Contents
 

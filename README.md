@@ -17,6 +17,12 @@ A bilingual (English / العربية, LTR / RTL), role-based **Permit-to-Work (
 > [!IMPORTANT]
 > **Demonstration software — not an operational authorization system.** SafePermit records that named accounts took decisions in a fixed order. It does not verify that controls exist on site, that people are competent or appointed, or that any procedure meets a regulation or site standard. It is not certified and has not been accepted by any HSE authority. **No permit, approval, QR result or safety panel shown by this application authorizes real work.** Use synthetic data only.
 
+## Current handoff — 2026-11-23
+
+**Post-acceptance repairs:** report guidance and permit-list query batching have changed after the earlier delivery snapshot. [Report 58](docs/ptw-audit/d3/58-gap-remediation-and-verification.ar.md) is the source for current repair scope and verification. Reports 56/57 and the `e80ee2` package describe the earlier candidate; they must not be treated as acceptance of later code. Existing HSE policy and LEGACY authority remain unchanged.
+
+Start with the [Arabic delivery and discussion guide](docs/deployment/FINAL-HANDOFF.ar.md). The two complete final acceptance rounds passed on the same source: 558 frontend, 270 server/browser, 728 backend, 126 recovery and 13/40/42 E2E checks **in each round**; see [report 56](docs/ptw-audit/d3/56-final-two-round-acceptance.ar.md). The owner chose the existing local installation, not a new demo database. Delivery snapshot verification is recorded in [report 57](docs/ptw-audit/d3/57-final-delivery-package.ar.md); A6 sign-off is still pending. No operational D2/D3 or live provider is activated.
+
 ## Status
 
 This repository is the code and documentation for **Release A**: an academic / demonstration release of the LEGACY permit-to-work workflow, run by a presenter on one machine against a synthetic database. The authoritative scope, evidence and no-go list is the [Release A readiness audit](docs/ptw-audit/d3/29-release-a-readiness-audit.md).

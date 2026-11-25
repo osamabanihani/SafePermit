@@ -1,7 +1,7 @@
 # 37 — Arabic review pack for A6 (demonstration copy)
 
 - **Purpose:** one place for a **fluent Arabic reviewer** to read and approve the Arabic that a presenter or evaluator will see in the Release A demonstration, before A6.
-- **Status:** **NOT REVIEWED.** Every Arabic text in this pack was written or chosen by Claude (an AI model) or by the demo owner; **no independent fluent-speaker or professional-translator review is on record** (reports 32 and 33). Section 1 is applied and awaits review. In section 2 only **two lookup fixes for Arabic that already existed** were applied on 2026-11-20 (section 2.1); every other proposal there is **not applied**.
+- **Status:** The demo owner accepted the current Arabic wording for this local demo and deferred independent review. The two existing D5 lookup fixes remain applied. Other proposals remain unapplied. D5-5 is a known English string on the Arabic risk-assessment page.
 - **Date:** 2026-11-20. Build: the commit that contains this file.
 - **How to use it:** for each row, write "accept", or the corrected Arabic, and sign the log in section 4. Corrections are then applied in a separate change and re-verified.
 

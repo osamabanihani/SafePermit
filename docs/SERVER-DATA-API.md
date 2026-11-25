@@ -161,6 +161,8 @@ Still not on the server: an explicit per-site time zone for date rules.
 
 New column `permit_completion_reports.notes` (migration `AddCompletionReportNotes`).
 
+Review and withdrawal accept an optional `reportId` identifying the report shown to the caller. Current report controls always send the captured ID; if another revision or replacement is now latest, the server returns `409 CONCURRENT_UPDATE` without changing it. IDs, not just revision numbers, are necessary because withdrawal followed by submission can reuse a revision number. Callers omitting the ID retain the legacy latest-report contract. Review and withdrawal compete atomically for a still-SUBMITTED row, with the decision/deletion and audit in one transaction. No migration is needed.
+
 **Audit trail**: every permit record carries `auditTrail`, built from `audit_logs` (who did what and when: created, submitted, each decision, activated, stopped, resumed, report submitted / withdrawn / returned / acknowledged, closed, cancelled, and the system's expiry with no actor). The permit pages and the Admin reports and audit page read it through the same permit repository as before.
 
 **Notifications**: the notification pages keep deriving their entries from the server's permit records (decisions, returns, activation, stop, closure, report acknowledgments, assignments), so they follow the real data on every device. Only the read / unread marks stay in this browser for each account (a personal convenience, not a record). The `notifications` table is reserved for pushed or e-mailed notifications and is not written yet.
