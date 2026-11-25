@@ -1,12 +1,23 @@
 // Real-browser test for the D2 ELEC prototype. Uses the repo's dependency-free Chrome/CDP helper.
 // It starts only the prototype's own static server on an ephemeral loopback port. No SafePermit host, database or config is touched.
-// Usage: node prototypes/d2-elec-evidence/test/run.cjs   (writes test-output/results.json and screenshots/*.png)
+// Usage: node prototypes/d2-elec-evidence/test/run.cjs [--out <new-directory>]
+// Without --out, retains the historical test-output/screenshots destinations.
 const fs = require('node:fs'), path = require('node:path');
 const { create } = require('../serve.cjs');
 const { launch } = require('../../../tests/helpers/browser.cjs');
 const root = path.resolve(__dirname, '../../..');
-const outDir = path.resolve(__dirname, '../test-output'), shotDir = path.resolve(__dirname, '../screenshots');
-fs.mkdirSync(outDir, { recursive: true }); fs.mkdirSync(shotDir, { recursive: true });
+const args = process.argv.slice(2);
+if (args.length && (args.length !== 2 || args[0] !== '--out' || !args[1].trim())) {
+  console.error('Usage: node prototypes/d2-elec-evidence/test/run.cjs [--out <new-directory>]'); process.exit(2);
+}
+const outDir = args.length ? path.resolve(args[1]) : path.resolve(__dirname, '../test-output');
+const shotDir = args.length ? path.join(outDir, 'screenshots') : path.resolve(__dirname, '../screenshots');
+if (args.length) {
+  fs.mkdirSync(path.dirname(outDir), { recursive: true });
+  try { fs.mkdirSync(outDir); }
+  catch (error) { console.error(error.code === 'EEXIST' ? 'Refusing to overwrite an existing output target: ' + outDir : 'Cannot create output directory: ' + error.message); process.exit(2); }
+} else fs.mkdirSync(outDir, { recursive: true });
+fs.mkdirSync(shotDir, { recursive: true });
 const results = [];
 function check(name, ok, detail) { results.push({ name, ok: !!ok, detail: detail === undefined ? '' : String(detail) }); console.log((ok ? 'PASS ' : 'FAIL ') + name + (ok ? '' : '  -> ' + detail)); }
 const ROLES = ['worker', 'supervisor', 'safety', 'admin'];

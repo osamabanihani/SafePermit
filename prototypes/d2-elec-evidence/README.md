@@ -8,7 +8,7 @@ Static, fixture-only browser prototype for the D2 first slice ([doc 40](../../do
 node prototypes/d2-elec-evidence/serve.cjs      # http://127.0.0.1:5179/
 ```
 
-The server is read-only, loopback-only and has no API. It serves this folder plus an allow-list of two existing design assets (`tokens.css` and the cinematic fonts) from `wwwroot` without copying them. Deep links: `/#role=worker|supervisor|safety|admin&case=c1..c8&lang=en|ar&theme=light|dark`.
+The server is read-only, loopback-only and has no API. Its exact prototype allow-list is `index.html`, `proto.css`, `proto.js` and `proto-data.js`; `/` maps to `index.html`. The separate `/ref/` allow-list serves only `tokens.css` and the bundled cinematic `.woff2` fonts from `wwwroot`, without copying them. Internal tests, screenshots, reports and other application assets are not served. Deep links: `/#role=worker|supervisor|safety|admin&case=c1..c8&lang=en|ar&theme=light|dark`.
 
 ## What is here
 
@@ -45,6 +45,17 @@ The server is read-only, loopback-only and has no API. It serves this folder plu
 Not done: no screen-reader pass, no review of the Arabic wording, no run in Firefox or Safari.
 
 ## Screenshots
+
+### Committee re-verification (2026-11-21)
+
+See [report 48](../../docs/ptw-audit/d3/48-committee-d2-scope-and-prototype-verification.ar.md) for the scope boundary, static-server correction and current evidence. The complete prototype browser run passed **68/68** checks again, and the static-server boundary suite passed **25/25** tests (24 subtests plus their parent), with no failures, cancellations or skips. No application host or SQL database was used.
+
+```bash
+node --test prototypes/d2-elec-evidence/test/server-boundaries.test.cjs
+node prototypes/d2-elec-evidence/test/run.cjs --out docs/qa/<new-prototype-run>
+```
+
+Use `--out` with a new directory to preserve earlier evidence. An existing target is refused before the browser starts. Without `--out`, the historical command still writes to `test-output/` and `screenshots/` and can overwrite those files. The new run is under `docs/qa/committee-stage3-d2-20261121/prototype-acceptance/` (git-ignored), with 20 screenshots. Two additional viewport screenshots were visually inspected: Arabic/dark Worker at 390px and English/light Admin at 1280px. This is a bounded visual check, not a full accessibility or language review.
 
 `screenshots/role-<role>-<scenario>-<en|ar>.png` (all four roles, both languages), `scenario-c1..c8-*` (each scenario, including the refused S-2 attempt in EN and AR), `mobile-worker-c7-ar-390.png`, `theme-dark-worker-c1-en.png`.
 

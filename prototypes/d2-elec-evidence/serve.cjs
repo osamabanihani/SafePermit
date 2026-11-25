@@ -6,6 +6,7 @@ const here = __dirname;
 const wwwroot = path.resolve(here, '../../src/SafePermit.Web/wwwroot');
 const mime = {'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.woff2':'font/woff2','.svg':'image/svg+xml','.png':'image/png'};
 const refAllow = [/^shared\/css\/tokens\.css$/, /^assets\/fonts\/cinematic\/[\w.-]+\.woff2$/];
+const prototypeFiles = new Set(['index.html', 'proto.css', 'proto.js', 'proto-data.js']);
 function resolve(pathname) {
   if (pathname.startsWith('/ref/')) {
     const rel = pathname.slice(5);
@@ -13,7 +14,7 @@ function resolve(pathname) {
     return path.resolve(wwwroot, rel);
   }
   const rel = pathname === '/' ? 'index.html' : pathname.slice(1);
-  if (/^(serve\.cjs|test-output|README)/.test(rel)) return null;
+  if (!prototypeFiles.has(rel)) return null;
   return path.resolve(here, rel);
 }
 function create() {
