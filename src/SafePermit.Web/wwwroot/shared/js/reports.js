@@ -214,7 +214,18 @@
         if (!state.catalog.some(r => r.id === state.id)) state.id = state.catalog[0].id;
         if (scope === 'admin') {
           try { const response = await root.fetch(new URL('../../api/sites', base).href, { credentials: 'same-origin', headers: { Accept: 'application/json' } }); if (response.ok) state.sites = (await response.json()).map(s => ({ id: s.id, name: s.name })); } catch (_) { /* site filter stays text-less */ }
-          try { const response = await root.fetch(new URL('../../api/admin/users', base).href, { credentials: 'same-origin', headers: { Accept: 'application/json' } }); if (response.ok) { const list = await response.json(); state.users = (Array.isArray(list) ? list : list.items || []).map(u => ({ id: u.id, fullName: u.fullName })); } } catch (_) { /* person filter becomes a text box */ }
+          try {
+            // The users API answers one page at a time (50 by default). Read every page so the person filter never offers only the first accounts.
+            const byId = new Map();
+            for (let page = 1; page <= 20; page++) {
+              const response = await root.fetch(new URL('../../api/admin/users?pageSize=500&page=' + page, base).href, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+              if (!response.ok) { byId.clear(); break; }
+              const list = await response.json(), items = Array.isArray(list) ? list : list.items || [];
+              items.forEach(u => { if (!byId.has(u.id)) byId.set(u.id, { id: u.id, fullName: u.fullName }); });
+              if (Array.isArray(list) || items.length === 0 || byId.size >= list.total) break;
+            }
+            state.users = [...byId.values()];
+          } catch (_) { /* person filter becomes a text box */ }
         }
         renderAll(); load();
       } catch (e) { main.replaceChildren(); const p = E('p', e.denied ? say('denied') : say('error'), 'sp-report__state'); p.setAttribute('role', 'alert'); main.append(p); }
