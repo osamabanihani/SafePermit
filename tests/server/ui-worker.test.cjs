@@ -39,7 +39,7 @@ test('worker workspace against the real server', { timeout: 900000 }, async t =>
       const lifecycle = { active: ['Active'], stopped: ['Stopped'], returned: ['Returned for Correction'], draft: ['Draft'], pending: ['Pending Supervisor Review'] };
       for (const [filter, expected] of Object.entries(lifecycle)) {
         await b.goto('/worker/permits/?status=' + filter);
-        await until(() => document.querySelectorAll('#permitTableBody .permit-item').length >= 8, 'permit list loaded (' + filter + ')');
+        await until(() => Number(document.getElementById('permitTableBody').dataset.listTotal) >= 8, 'permit list loaded (' + filter + ')'); // the list states its total; only the rows that pass the filter are in the page
         assert.deepEqual(await b.eval(() => [...document.querySelectorAll('#permitTableBody .permit-item:not(.is-hidden)')].map(row => row.dataset.lifecycle || 'Draft')), expected, filter);
         if (filter === 'pending') assert.equal(await b.eval(() => document.querySelector('[data-status-filter=pending] strong').textContent), '1');
       }

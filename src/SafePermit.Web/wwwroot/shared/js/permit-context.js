@@ -124,7 +124,10 @@
     const loading = nativeState === "loading";
     const rows = Array.from(source.children).filter(el => !el.hidden && el.matches('tr,article'));
     const count = rows.filter(el => !el.classList.contains("is-hidden")).length;
-    const state = unavailable ? "error" : loading ? "loading" : !rows.length ? "empty" : !count ? "filtered" : "ready";
+    // A paged list keeps only one page of rows in the document, so "nothing here" and "nothing matches" cannot be read from the rows: such a list states its own
+    // totals (data-list-total = every entry, data-list-matching = entries that pass the filters).
+    const paged = source.dataset.listTotal !== undefined;
+    const state = unavailable ? "error" : loading ? "loading" : paged ? (!Number(source.dataset.listTotal) ? "empty" : !Number(source.dataset.listMatching) ? "filtered" : "ready") : !rows.length ? "empty" : !count ? "filtered" : "ready";
     feedback.dataset.state = state;
     const labels = {
       error: text("Permit data is unavailable. Records below are hidden until a successful refresh; no clearance is implied.", "بيانات التصاريح غير متاحة. تُخفى السجلات حتى نجاح التحديث؛ ولا يعني ذلك اجتياز متطلبات السلامة."),
@@ -278,7 +281,7 @@
       root.addEventListener("popstate", () => { restoreFilters(); schedule(); });
     }
     enhance();
-    new MutationObserver(schedule).observe(document.querySelector("main"), { childList:true,subtree:true,attributes:true,attributeFilter:["class","hidden","data-state","data-list-state"] });
+    new MutationObserver(schedule).observe(document.querySelector("main"), { childList:true,subtree:true,attributes:true,attributeFilter:["class","hidden","data-state","data-list-state","data-list-total","data-list-matching"] });
     document.addEventListener("safepermit:languagechange", schedule);
     root.addEventListener("storage", schedule);
     root.addEventListener("safepermit:permits-updated", schedule);

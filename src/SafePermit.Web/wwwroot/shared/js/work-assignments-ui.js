@@ -278,11 +278,11 @@
       bar=node('div');bar.id='taskToolbar';bar.className='sp-task-toolbar';
       const search=node('input');search.type='search';search.id='taskSearch';search.autocomplete='off';
       const searchLabel=node('label');searchLabel.htmlFor=search.id;searchLabel.className='sp-task-search-label';
-      search.addEventListener('input',()=>{query=search.value.trim().toLowerCase();render();});
+      search.addEventListener('input',()=>{query=search.value.trim().toLowerCase();if(pager)pager.reset();render();});
       const chips=node('div');chips.className='sp-task-filters';chips.setAttribute('role','group');
       [['all','All','الكل'],...GROUPS].forEach(([key,en,ar])=>{
         const chip=node('button');chip.type='button';chip.className='sp-task-filter';chip.dataset.view=key;chip.dataset.en=en;chip.dataset.ar=ar;
-        chip.addEventListener('click',()=>{view=key;const url=new URL(location.href);url.searchParams.set('view',key);history.replaceState(null,'',url);render();});chips.append(chip);
+        chip.addEventListener('click',()=>{view=key;if(pager)pager.reset();const url=new URL(location.href);url.searchParams.set('view',key);history.replaceState(null,'',url);render();});chips.append(chip);
       });
       bar.append(searchLabel,search,chips);list.before(bar);
     }
@@ -297,7 +297,10 @@
     });
     return bar;
   }
+  // The worker's list shows one bounded page of cards; counts, search and the filters below still cover every assignment (client-pager.js).
+  let pager=null;
   function render(){
+    if(pager)pager.hide();
     if(api.readError){
       document.getElementById('taskEditor').hidden=true;
       if(document.getElementById('taskToolbar'))document.getElementById('taskToolbar').hidden=true;
@@ -328,7 +331,11 @@
     const haystack=task=>[task.title,task.description,task.site,task.area,...task.workers.map(w=>w.name)].join(' ').toLowerCase();
     const shown=grouped.filter(g=>(view==='all'||g.group===view)&&(!query||haystack(g.task).includes(query)));
     if(!shown.length){list.append(node('p',pick('No assignments match. Clear the search or choose another filter.','لا توجد تكليفات مطابقة. امسح البحث أو اختر فلترًا آخر.')));const clear=node('button',pick('Clear search and filters','مسح البحث والفلاتر'));clear.type='button';clear.className='sp-btn sp-btn--secondary';clear.addEventListener('click',()=>{query='';view='all';document.querySelector('#taskToolbar input').value='';render();});list.append(clear);return;}
-    if(worker){shown.forEach(({task})=>list.append(workerTask(task)));return;}
+    if(worker){
+      if(!pager&&window.SafePermitPager)pager=SafePermitPager.mount({host:list.parentElement,after:list,size:50,nounEn:'assignments',scrollTo:document.getElementById('taskListTitle')||list,onPage:()=>render()});
+      const slice=pager?pager.update(shown.length):{start:0,end:shown.length};
+      shown.slice(slice.start,slice.end).forEach(({task})=>list.append(workerTask(task)));return;
+    }
     GROUPS.forEach(([key,en,ar])=>{
       const rows=shown.filter(g=>g.group===key).sort((a,b)=>key==='finished'?deadline(b.task)-deadline(a.task):deadline(a.task)-deadline(b.task));
       if(!rows.length)return;

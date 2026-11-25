@@ -168,8 +168,12 @@ test('Phase 2: contextual QR, role navigation, filters and safety-preserving dee
       assert.equal(await b.eval(()=>document.querySelector('.sp-list-feedback').dataset.state),'filtered');
       await b.eval(()=>document.querySelector('.sp-list-feedback button').click());await b.delay(80);
       assert.equal(await b.eval(()=>document.querySelector('.sp-list-feedback').dataset.state),'ready');
-      await b.eval(()=>{document.querySelector('#permitTableBody').replaceChildren();document.querySelector('#permitCards').replaceChildren();});await b.delay(80);
+      // Empty data is reached the real way: the worker's stored list has no entries. (The list is data-driven and shows one page of rows, so emptying the table's markup is not a state the page can be in.)
+      await b.eval(()=>localStorage.setItem('safePermitSubmittedPermits','[]'));
+      await b.eval(()=>window.dispatchEvent(new Event('storage')));await b.delay(120);
       assert.equal(await b.eval(()=>document.querySelector('.sp-list-feedback').dataset.state),'empty');
+      // Put the stored list back for the next case, as it was before this one emptied it.
+      await b.eval(p=>localStorage.setItem('safePermitSubmittedPermits',JSON.stringify([p])),permit);
     });
 
     // P9-B 3: authenticated replacements / retirement are traced in docs/ptw-audit/d3/28-p9-b-test-coverage-modernization.md.
