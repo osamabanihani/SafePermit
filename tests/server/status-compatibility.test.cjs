@@ -9,17 +9,53 @@ test('S3 status display remains safe across workspaces, reports, notifications a
   const ui = await serverUi({ port: 5333 });
   const { b, people, host, world } = ui;
   const out = path.join(host.repo, 'docs/qa/s3-status-compatibility');
-  const errors = [], pendingResponses = new Set(), navigationCancellations = [];
+  const errors = [], pendingResponses = new Set(), browserCancellations = [], interceptionFailures = [];
+  const cancelledRequests = new Map();
+  const networkRecords = new Map(), navigationTrace = [], replacedLoaders = new Set();
+  let operation = 'initial';
+  let abortProbe, dashboardProbe;
+  const confirmedCancellation = failure => failure.message === 'Invalid InterceptionId.' && !!failure.networkId && (
+    (cancelledRequests.get(failure.networkId)?.canceled === true && cancelledRequests.get(failure.networkId)?.errorText === 'net::ERR_ABORTED') ||
+    (failure.loaderReplacedAtFailure === true && !!networkRecords.get(failure.networkId)?.loaderId && replacedLoaders.has(networkRecords.get(failure.networkId).loaderId))
+  );
   let off, navigationEpoch = 0;
   const drain = async () => { while (pendingResponses.size) await Promise.all([...pendingResponses]); };
   const goto = b.goto, command = b.command;
-  b.goto = async (...args) => { await drain(); navigationEpoch++; return goto(...args); };
+  const signIn = b.signIn;
+  b.signIn = async person => {
+    await signIn(person);
+    dashboardProbe?.baseReady();
+    // The shared sign-in helper waits for the URL, not the asynchronous
+    // dashboard read. Do not replace that document while it is still loading.
+    await b.until(() => document.readyState === 'complete' && !!document.getElementById('dash-other-title'), 'signed-in dashboard status data rendered');
+    await drain();
+  };
+  b.goto = async (...args) => { await drain(); navigationEpoch++; operation = 'goto ' + args[0]; return goto(...args); };
   b.command = async (method, ...args) => {
     if (['Page.reload','Page.navigateToHistoryEntry'].includes(method)) { await drain(); navigationEpoch++; }
     return command(method, ...args);
   };
-  const offNavigation = b.on('Page.frameNavigated', e => { if (!e.params.frame.parentId) navigationEpoch++; });
+  let currentLoader;
+  const offNavigation = b.on('Page.frameNavigated', e => {
+    if (!e.params.frame.parentId) {
+      navigationEpoch++;
+      if (currentLoader && currentLoader !== e.params.frame.loaderId) replacedLoaders.add(currentLoader);
+      currentLoader = e.params.frame.loaderId;
+    }
+  });
+  const offCancelled = b.on('Network.loadingFailed', e => {
+    if (e.params.canceled === true) cancelledRequests.set(e.params.requestId, { canceled: e.params.canceled, errorText: e.params.errorText });
+  });
+  const offRequest = b.on('Network.requestWillBeSent', e => {
+    const url = new URL(e.params.request.url);
+    if (url.pathname.startsWith('/api/')) networkRecords.set(e.params.requestId, { document: new URL(e.params.documentURL).pathname, type: e.params.type, operation, loaderId: e.params.loaderId });
+  });
+  const offFinished = b.on('Network.loadingFinished', e => {
+    const record = networkRecords.get(e.params.requestId); if (record) record.finished = true;
+  });
+  const offStarted = b.on('Page.frameStartedNavigating', e => { navigationTrace.push({ epoch: navigationEpoch, path: new URL(e.params.url).pathname }); });
   try {
+    await b.command('Network.enable');
     const { permit } = await ui.permit('PENDING_SUPERVISOR_REVIEW');
     await ui.permit('APPROVED');
     const reportSource = await world.sessions.admin.get('/api/admin/reports/permits');
@@ -28,10 +64,17 @@ test('S3 status display remains safe across workspaces, reports, notifications a
     off = b.on('Fetch.requestPaused', event => {
       const epoch = navigationEpoch;
       const work = (async () => {
-      const { requestId, request, responseStatusCode } = event.params;
+      const { requestId, request, responseStatusCode, networkId } = event.params;
+      let protocolStep = 'continue';
       try {
         if (request.method !== 'GET' || responseStatusCode !== 200) { await b.command('Fetch.continueRequest', { requestId }); return; }
         const url = new URL(request.url);
+        const source = networkRecords.get(networkId);
+        if (dashboardProbe && !dashboardProbe.intercepted && url.pathname === '/api/permits' && source?.document === '/worker/dashboard/' && source.type === 'Fetch') {
+          dashboardProbe.intercepted = true; dashboardProbe.paused(); await dashboardProbe.held;
+        }
+        if (abortProbe && url.searchParams.has('__s3_abort_probe')) { abortProbe.networkId = networkId; abortProbe.paused(); await abortProbe.held; }
+        protocolStep = 'getResponseBody';
         const body = await b.command('Fetch.getResponseBody', { requestId });
         let value = JSON.parse(body.base64Encoded ? Buffer.from(body.body, 'base64').toString() : body.body);
         let code = 200;
@@ -54,15 +97,20 @@ test('S3 status display remains safe across workspaces, reports, notifications a
             value.total = value.rows.length;
           }
         } else if (url.pathname.endsWith('/api/verify/permit')) value = { ...value, status, authorized: true }; // unknown state must still fail closed in the UI
+        protocolStep = 'fulfillRequest';
         await b.command('Fetch.fulfillRequest', { requestId, responseCode: code, responseHeaders: [{ name: 'Content-Type', value: 'application/json' }, { name: 'Cache-Control', value: 'no-store' }], body: Buffer.from(JSON.stringify(value)).toString('base64') });
       } catch (error) {
-        // A cancelled old document's response is not delivered test data.
-        // Require evidence of navigation; every other protocol/app error fails.
-        if (error.message === 'Invalid InterceptionId.' && epoch !== navigationEpoch) navigationCancellations.push({ fromEpoch: epoch, toEpoch: navigationEpoch, path: new URL(request.url).pathname });
+        // AbortController cancellation has an exact Network event. Document
+        // replacement can retire an interception without that event, so record
+        // the request's proven loader retirement now, never from a later visit.
+        if (error.message === 'Invalid InterceptionId.') interceptionFailures.push({ message: error.message, networkId, fromEpoch: epoch, toEpoch: navigationEpoch, path: new URL(request.url).pathname, protocolStep, responseStatusCode, operation, trace: navigationTrace.slice(-3), loaderReplacedAtFailure: !!networkRecords.get(networkId)?.loaderId && replacedLoaders.has(networkRecords.get(networkId).loaderId) });
         else errors.push(error.message);
         try { await b.command('Fetch.continueRequest', { requestId }); } catch (_) { /* original error is retained above */ }
       }
-      })().finally(() => pendingResponses.delete(work));
+      })().finally(() => {
+        pendingResponses.delete(work);
+        const record = networkRecords.get(event.params.networkId); if (record) record.handled = true;
+      });
       pendingResponses.add(work);
     });
     await b.command('Fetch.enable', { patterns: [
@@ -126,7 +174,6 @@ test('S3 status display remains safe across workspaces, reports, notifications a
       status = 'FUTURE_REVIEW';
       for (const role of ['worker', 'supervisor', 'safety', 'admin']) {
         await b.signIn(people[role]);
-        await b.goto('/' + role + '/dashboard/');
         await b.until(() => !!document.getElementById('dash-other-title'), role + ' other status panel');
         assert.match(await b.eval(() => document.getElementById('dash-other-title').parentElement.parentElement.textContent), /FUTURE_REVIEW/);
         if (role === 'supervisor') {
@@ -206,12 +253,86 @@ test('S3 status display remains safe across workspaces, reports, notifications a
       await b.eval(() => document.querySelector('#taskFeedback button').click());
       await b.until(() => document.querySelectorAll('.sp-worker-task').length === 2, 'task retry');
     });
+    await t.test('sign-in does not finish before the first dashboard response is delivered and rendered', async () => {
+      let release, paused, baseReady, returned = false;
+      const held = new Promise(resolve => { release = resolve; });
+      const arrived = new Promise(resolve => { paused = resolve; });
+      const baseDone = new Promise(resolve => { baseReady = resolve; });
+      dashboardProbe = { held, paused, baseReady, intercepted: false };
+      const signingIn = b.signIn(people.worker).then(() => { returned = true; });
+      try {
+        assert.equal(await Promise.race([Promise.all([arrived, baseDone]).then(() => true), ui.delay(5000).then(() => false)]), true, 'real dashboard response held after the base helper sees its URL');
+        assert.equal(await b.eval(() => !!document.getElementById('dash-other-title')), false, 'dashboard data is not rendered yet');
+        assert.equal(returned, false, 'the next test navigation cannot discard the pending dashboard response');
+        release(); await signingIn;
+        assert.equal(returned, true);
+        assert.match(await b.eval(() => document.getElementById('dash-other-title').parentElement.parentElement.textContent), /FUTURE_REVIEW/);
+        await b.goto('/worker/tasks/');
+        await b.until(() => document.querySelectorAll('.sp-worker-task').length === 2, 'navigation after completed sign-in keeps assignments');
+      } finally { release(); await signingIn; dashboardProbe = null; }
+    });
+    await t.test('document replacement must be proven for the exact request before a retired interception is classified', async () => {
+      await drain();
+      let release, paused; const held = new Promise(resolve => { release = resolve; }), arrived = new Promise(resolve => { paused = resolve; });
+      abortProbe = { held, paused };
+      try {
+        await b.eval(id => {
+          fetch('/api/permits/' + id + '?__s3_abort_probe=navigation').catch(() => {});
+        }, permit.id);
+        assert.equal(await Promise.race([arrived.then(() => true), ui.delay(5000).then(() => false)]), true, 'response paused in the old document');
+        const loader = networkRecords.get(abortProbe.networkId)?.loaderId;
+        assert.ok(loader);
+        assert.equal(replacedLoaders.has(loader), false);
+        assert.equal(confirmedCancellation({ message: 'Invalid InterceptionId.', networkId: abortProbe.networkId, loaderReplacedAtFailure: true }), false, 'a current loader is not cancellation evidence');
+        // Bypass the test's drain deliberately to reproduce page-driven navigation.
+        await command('Page.navigate', { url: host.origin + '/worker/tasks/?__s3_navigation_probe=1' });
+        await b.until(() => location.search.includes('__s3_navigation_probe=1') && document.readyState === 'complete', 'replacement document');
+        assert.equal(replacedLoaders.has(loader), true);
+        release(); await drain();
+        networkRecords.set('classifier-future-replacement', { loaderId: loader });
+        assert.equal(confirmedCancellation({ message: 'Invalid InterceptionId.', networkId: 'classifier-future-replacement', loaderReplacedAtFailure: false }), false, 'a replacement observed only after an error cannot explain it');
+        assert.equal(confirmedCancellation({ message: 'Invalid InterceptionId.', networkId: abortProbe.networkId, loaderReplacedAtFailure: true }), true);
+        assert.equal(confirmedCancellation({ message: 'Unexpected protocol failure', networkId: abortProbe.networkId, loaderReplacedAtFailure: true }), false);
+        assert.equal(confirmedCancellation({ message: 'Invalid InterceptionId.', networkId: 'unobserved-request', loaderReplacedAtFailure: true }), false);
+        await b.until(() => document.querySelectorAll('.sp-worker-task').length === 2, 'new page still renders the intercepted assignments');
+      } finally {
+        release(); await drain(); abortProbe = null;
+      }
+    });
+    await t.test('AbortController cancellation requires an exact browser event and never counts as delivered fixture data', async () => {
+      let release, paused; const held = new Promise(resolve => { release = resolve; }), arrived = new Promise(resolve => { paused = resolve; });
+      abortProbe = { held, paused };
+      try {
+        await b.eval(id => {
+          window.__s3Abort = new AbortController(); window.__s3AbortResult = 'pending';
+          fetch('/api/permits/' + id + '?__s3_abort_probe=1', { signal: __s3Abort.signal })
+            .then(() => { window.__s3AbortResult = 'delivered'; }).catch(error => { window.__s3AbortResult = error.name; });
+        }, permit.id);
+        assert.equal(await Promise.race([arrived.then(() => true), ui.delay(5000).then(() => false)]), true, 'the real response reached the interception');
+        await b.eval(() => window.__s3Abort.abort());
+        await b.until(() => window.__s3AbortResult === 'AbortError', 'browser abort, not a delivered fixture');
+        release(); await drain();
+        assert.equal(cancelledRequests.get(abortProbe.networkId)?.canceled, true);
+        assert.equal(confirmedCancellation({ message: 'Invalid InterceptionId.', networkId: abortProbe.networkId }), true);
+        assert.equal(confirmedCancellation({ message: 'Invalid InterceptionId.', networkId: 'unobserved-request' }), false);
+        assert.equal(confirmedCancellation({ message: 'Unexpected protocol failure', networkId: abortProbe.networkId }), false);
+        assert.equal(confirmedCancellation({ message: 'Invalid InterceptionId.' }), false);
+      } finally { release(); await drain(); abortProbe = null; }
+    });
   } finally {
     off?.(); await drain();
     try { await b.command('Fetch.disable'); } catch (error) { errors.push(error.message); }
+    try { await b.command('Network.disable'); } catch (error) { errors.push(error.message); }
+    offCancelled();
+    offRequest(); offFinished(); offStarted();
     offNavigation(); await ui.stop();
   }
-  console.log('S3 navigation-cancelled responses (not delivered fixtures): '+JSON.stringify(navigationCancellations));
+  interceptionFailures.forEach(failure => {
+    failure.network = networkRecords.get(failure.networkId);
+    if (confirmedCancellation(failure)) browserCancellations.push({ ...failure, evidence: cancelledRequests.get(failure.networkId) });
+    else errors.push(JSON.stringify(failure));
+  });
+  console.log('S3 browser-confirmed cancelled responses (not delivered fixtures): '+JSON.stringify(browserCancellations));
   assert.deepEqual(errors, []);
   assert.deepEqual(b.errors, []);
 });

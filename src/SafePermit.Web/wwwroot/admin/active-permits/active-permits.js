@@ -188,6 +188,7 @@
     if (window.SafePermitJourney) listEl.querySelectorAll('.active-card').forEach((card,index)=>{const entry=filtered[index];card.append(window.SafePermitJourney.summary(entry,'admin'));});
     reasonDrafts.forEach((draft,id)=>{const button=listEl.querySelector('[data-action="'+draft.kind+'"][data-id="'+CSS.escape(id)+'"]');if(button){openReasonForm(button,draft.kind,false);const form=button.closest('.active-card').querySelector('.active-cancel');form.querySelector('textarea').value=draft.value;const box=form.querySelector('[name=withoutReport]');if(box)box.checked=draft.withoutReport;}});
     if(needsReadRefresh)listEl.querySelectorAll('[data-action]').forEach(button=>{button.disabled=true;});
+    window.SafePermitI18n?.apply(listEl);
     updateReadiness();
   }
   // Each report opens in place so the admin reads what the worker said before closing.
@@ -417,7 +418,7 @@
   document.addEventListener?.('safepermit:languagechange',()=>{refreshButton.textContent=activationMessage('Refresh permits','تحديث التصاريح');paintView();render();});
   search.addEventListener('input',render);
   filter.addEventListener('change',render);
-  document.getElementById('resetFilters').addEventListener('click',()=>{search.value='';filter.value='';render();});
+  document.getElementById('resetFilters').addEventListener('click',()=>{search.value='';filter.value=view?.status||'';render();});
   const sidebar=document.getElementById('adminSidebar'),overlay=document.getElementById('adminOverlay');
   document.getElementById('sidebarOpen')?.addEventListener('click',()=>{sidebar.classList.add('is-open');overlay.classList.add('is-open');});
   document.getElementById('sidebarClose')?.addEventListener('click',()=>{sidebar.classList.remove('is-open');overlay.classList.remove('is-open');});
@@ -446,12 +447,11 @@
     document.querySelector('.admin-active-header h1').textContent=view.title[language];
     document.querySelector('.admin-active-header p').textContent=view.lede[language];
     document.title=view.title[language]+' | SafePermit';
-    if(view.status){filter.value=view.status;filter.hidden=true;}
+    if(view.status){filter.value=view.status;filter.dataset.spFixedStatus=view.status;filter.hidden=true;}
     const keep=view.cards.map(id=>document.getElementById(id)?.closest('article'));
     document.querySelectorAll('.active-summary article').forEach(card=>{card.hidden=!keep.includes(card);});
     document.querySelector('.active-summary').dataset.count=String(view.cards.length);
     if(closureView)document.querySelector('.active-summary').hidden=true;
-    document.getElementById('resetFilters').addEventListener('click',()=>{filter.value=view.status||'';render();});
   }
   // The old shortcut to the stopped list is now its own sidebar view.
   document.querySelector('p[style*="margin:14px 0"] a[href="?status=Stopped"]')?.parentElement.remove();

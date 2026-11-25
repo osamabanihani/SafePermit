@@ -104,10 +104,26 @@ test('server-mode lists, review dialogs, notifications and references', { timeou
         assert.match(await b.eval(()=>document.querySelector('[data-readiness]').textContent),/gate/i);
         await b.eval(()=>document.getElementById('resetFilters').click());
         assert.equal(await b.eval(()=>document.getElementById('permitSearch').value),'');
-        assert.equal(await b.eval(()=>document.getElementById('statusFilter').value),'','the existing Clear/Reset contract clears filters');
+        assert.equal(await b.eval(()=>document.getElementById('statusFilter').value),'Approved','Reset clears search within the named activation-checks view');
+        assert.equal(await b.eval(()=>new URLSearchParams(location.search).get('status')),'approved','the named view survives refresh');
+        assert.equal(await b.eval(()=>[...document.querySelectorAll('.active-status')].every(row=>row.dataset.status==='Approved')),true,'Reset never broadens the named view to other lifecycle states');
+        await b.until(id=>document.querySelector('[data-readiness="'+id+'"]')?.dataset.state==='blocked','the current gate remains blocked after Reset',permit.permitNumber);
+        assert.equal(await b.eval(id=>document.querySelector('[data-action=activate][data-id="'+id+'"]').disabled,permit.permitNumber),true);
         assert.equal((await sessions.admin.get('/api/permits/'+permit.id)).status,'APPROVED');
         assert.equal((await sessions.admin.raw('POST','/api/permits/'+permit.id+'/activate',{})).status,409,'backend gate remains authoritative');
       }
+      // The general control page still supports clearing every filter. Keeping
+      // a named view scoped must not remove that existing capability.
+      await b.goto('/admin/active-permits/?status=closed&q=phase-six-no-match');
+      await b.until(()=>document.getElementById('activePermitList').dataset.listState==='ready','general controls loaded');
+      await b.eval(()=>document.getElementById('resetFilters').click());
+      assert.equal(await b.eval(()=>document.getElementById('permitSearch').value),'');
+      assert.equal(await b.eval(()=>document.getElementById('statusFilter').value),'');
+      assert.equal(await b.eval(()=>new URLSearchParams(location.search).has('status')),false);
+      assert.equal(await b.eval(()=>[...document.querySelectorAll('.active-status')].some(row=>row.dataset.status==='Active')),true);
+      await b.until(id=>document.querySelector('[data-readiness="'+id+'"]')?.dataset.state==='blocked','the same gate stays blocked in the general view',permit.permitNumber);
+      assert.equal(await b.eval(id=>document.querySelector('[data-action=activate][data-id="'+id+'"]').disabled,permit.permitNumber),true);
+      assert.equal((await sessions.admin.raw('POST','/api/permits/'+permit.id+'/activate',{})).status,409,'clearing all filters never overrides the gate');
       await b.signOut();
     });
 

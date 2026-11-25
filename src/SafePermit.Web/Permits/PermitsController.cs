@@ -22,7 +22,8 @@ public sealed record PermitDecisionRequest([Required] string Decision, [StringLe
 public sealed record ClosePermitRequest([StringLength(1000)] string? Note, bool WithoutReport, int? Version);
 public sealed record ReportHazardInput(string? ControlsWorked, string? Comment);
 public sealed record ReportInput(string? WorkCompleted, IReadOnlyList<ReportHazardInput>? Hazards, string? UnplannedHad, string? UnplannedDescription, string? IncidentLevel, string? IncidentDescription, bool SiteSafe, string? Notes);
-public sealed record ReportReviewInput(string? Decision, string? Comment);
+public sealed record ReportReviewInput(string? Decision, string? Comment, string? ReportId = null);
+public sealed record ReportIdentityInput(string? ReportId);
 public sealed record CancelPermitRequest([StringLength(1000)] string? Reason, int? Version);
 
 /// <summary>
@@ -65,8 +66,7 @@ public sealed class PermitsController(SafePermitDbContext db, AccessContext acce
                 || (supervises && p.SupervisorId == me)
                 || (safetyOn && p.Status != PermitStatus.Draft && (safetyAll || safetySites.Contains(p.SiteId))))
             .OrderByDescending(p => p.CreatedAt).ToListAsync(cancel);
-        var views = new List<PermitView>();
-        foreach (var permit in rows) views.Add(await ViewAsync(permit, cancel));
+        var views = await PermitListReader.ReadAsync(db, rows, cancel);
         return Ok(views);
     }
 
@@ -482,20 +482,27 @@ public sealed class PermitsController(SafePermitDbContext db, AccessContext acce
     }
 
     [HttpPost("{id}/report/withdraw")]
-    public async Task<IActionResult> WithdrawReport(string id, CancellationToken cancel)
+    public async Task<IActionResult> WithdrawReport(string id, [FromBody] ReportIdentityInput? input, CancellationToken cancel)
     {
         var permit = await db.Permits.AsNoTracking().SingleOrDefaultAsync(p => p.Id == id, cancel);
         if (permit is null || permit.RequestedById != UserId) return NotFound(new ErrorResponse("PERMIT_NOT_FOUND", "No such permit."));
         var latest = await db.PermitCompletionReports.Where(r => r.PermitId == id).OrderByDescending(r => r.Revision).FirstOrDefaultAsync(cancel);
         if (latest is null || latest.Status != "SUBMITTED") return Conflict(new ErrorResponse("NOT_WITHDRAWABLE", "Only a submitted report can be withdrawn."));
-        await InTransactionAsync(async () =>
+        if (input?.ReportId is not null && input.ReportId != latest.Id) return Stale();
+        var failure = await InTransactionAsync(async () =>
         {
+            // Take the same row lock as review before removing its children. A concurrent
+            // acknowledgment must either win first or see the row gone, never be undone.
+            var claimed = await db.PermitCompletionReports.Where(r => r.Id == latest.Id && r.Status == "SUBMITTED")
+                .ExecuteUpdateAsync(s => s.SetProperty(r => r.Status, "SUBMITTED"), cancel);
+            if (claimed != 1) return Stale();
             await db.PermitCompletionReportHazards.Where(h => h.ReportId == latest.Id).ExecuteDeleteAsync(cancel);
             await db.PermitCompletionReports.Where(r => r.Id == latest.Id).ExecuteDeleteAsync(cancel);
             audit.Add("COMPLETION_REPORT_WITHDRAWN", UserId, "permit", id);
             await db.SaveChangesAsync(cancel);
             return null;
         }, cancel);
+        if (failure is not null) return failure;
         return Ok(await ViewAsync(permit, cancel));
     }
 
@@ -515,10 +522,22 @@ public sealed class PermitsController(SafePermitDbContext db, AccessContext acce
         if (decision == "return" && comment.Length < 5) return Bad("RATIONALE_REQUIRED", "Say what the worker should clarify (5 characters or more).");
         var latest = await db.PermitCompletionReports.Where(r => r.PermitId == id).OrderByDescending(r => r.Revision).FirstOrDefaultAsync(cancel);
         if (latest is null || latest.Status != "SUBMITTED") return Conflict(new ErrorResponse("NO_SUBMITTED_REPORT", "There is no submitted report to review."));
+        if (input.ReportId is not null && input.ReportId != latest.Id) return Stale();
         var now = DateTime.UtcNow;
-        latest.Status = decision == "acknowledge" ? "ACKNOWLEDGED" : "RETURNED"; latest.ReviewDecision = decision == "acknowledge" ? "ACKNOWLEDGE" : "RETURN"; latest.ReviewComment = comment.Length == 0 ? null : comment; latest.ReviewedById = UserId; latest.ReviewedAt = now;
-        audit.Add(decision == "acknowledge" ? "COMPLETION_REPORT_ACKNOWLEDGED" : "COMPLETION_REPORT_RETURNED", UserId, "permit", id, JsonSerializer.Serialize(new { reason = comment.Length == 0 ? null : comment }, Json));
-        await db.SaveChangesAsync(cancel);
+        var reviewer = UserId;
+        var failure = await InTransactionAsync(async () =>
+        {
+            var changed = await db.PermitCompletionReports.Where(r => r.Id == latest.Id && r.Status == "SUBMITTED")
+                .ExecuteUpdateAsync(s => s.SetProperty(r => r.Status, decision == "acknowledge" ? "ACKNOWLEDGED" : "RETURNED")
+                    .SetProperty(r => r.ReviewDecision, decision == "acknowledge" ? "ACKNOWLEDGE" : "RETURN")
+                    .SetProperty(r => r.ReviewComment, comment.Length == 0 ? null : comment)
+                    .SetProperty(r => r.ReviewedById, reviewer).SetProperty(r => r.ReviewedAt, now), cancel);
+            if (changed != 1) return Stale();
+            audit.Add(decision == "acknowledge" ? "COMPLETION_REPORT_ACKNOWLEDGED" : "COMPLETION_REPORT_RETURNED", reviewer, "permit", id, JsonSerializer.Serialize(new { reason = comment.Length == 0 ? null : comment }, Json));
+            await db.SaveChangesAsync(cancel);
+            return null;
+        }, cancel);
+        if (failure is not null) return failure;
         return Ok(await ViewAsync(permit, cancel));
     }
 

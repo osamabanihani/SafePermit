@@ -131,6 +131,15 @@
   }
 
   function getPermitFromStorageById(id) {
+    // A selected browser snapshot is navigation context, never server authority.
+    // It may still say Approved after controlled resume requires a new review.
+    const data = window.SafePermitData;
+    if (data?.mode === "server" || /(?:^|;\s*)safepermit_mode=server/.test(document.cookie || "")) {
+      return data?.permitsAvailable !== false && typeof data?.getPermit === "function"
+        ? data.getPermit(id)
+        : null;
+    }
+
     const directKeys = [
       "safePermitSubmittedPermit",
       "safePermitAdminSelectedPermit"

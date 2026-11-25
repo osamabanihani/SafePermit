@@ -5,6 +5,31 @@
   const pick = (en, ar) => document.documentElement.lang === 'ar' ? ar : en;
   const text = v => String(v == null ? '' : v).trim();
   const node = (tag, value, cls) => { const el = document.createElement(tag); if (value !== undefined) el.textContent = value; if (cls) el.className = cls; return el; };
+  const panels = new Map(), messages = new WeakMap();
+  const failureMessage = error => error.code === 'CONCURRENT_UPDATE'
+    ? pick('Permit state changed; reload before updating.', 'تغيّرت حالة التصريح؛ أعد التحميل قبل التحديث.') : error.message;
+  function showMessage(element, value) { messages.set(element, value); element.textContent = value(); }
+
+  // Project translated copy onto the existing DOM. Inputs, focus, selection,
+  // disabled/pending state, handlers and the captured report identity stay intact.
+  function syncCopy(current, translated) {
+    if (current.nodeType !== translated.nodeType) return;
+    if (current.nodeType === 3) { if (current.data !== translated.data) current.data = translated.data; return; }
+    if (current.nodeType !== 1 || current.tagName !== translated.tagName || /^(INPUT|TEXTAREA|SELECT)$/.test(current.tagName)) return;
+    if (current.childNodes.length !== translated.childNodes.length) return;
+    Array.from(current.childNodes).forEach((child, index) => syncCopy(child, translated.childNodes[index]));
+  }
+  document.addEventListener('safepermit:languagechange', () => {
+    panels.forEach((render, host) => {
+      if (!host.isConnected) { panels.delete(host); return; }
+      const translated = document.createElement('section');
+      render(translated);
+      syncCopy(host, translated);
+      host.querySelectorAll('.sp-cr__feedback,.sp-cr__error').forEach(element => {
+        const value = messages.get(element); if (value) element.textContent = value();
+      });
+    });
+  });
   const actor = () => { try { return root.SafePermitAccounts?.sessionAccount?.() || null; } catch (_) { return null; } };
   const repo = () => root.SafePermitData?.repository;
   // The report can still be written after the scheduled end has passed (Expired): finishing the paperwork is not "using" the permit.
@@ -112,20 +137,20 @@
     return updated;
   }
 
-  function withdraw(permitId) {
-    if (SERVER) return viaServer(permitId, '/withdraw');
+  function withdraw(permitId, reportId) {
+    if (SERVER) return viaServer(permitId, '/withdraw', { reportId });
     return mutate(permitId, REPORTABLE, (live) => {
       if (stateOf(live) !== 'submitted') throw new Error(pick('Only a submitted report can be withdrawn.', 'يمكن سحب التقرير المقدَّم فقط.'));
       return { change: { completionReport: null, closureRequest: null }, entry: { type: 'COMPLETION_REPORT_WITHDRAWN' } };
     });
   }
 
-  function review(permitId, decision, comment) {
+  function review(permitId, decision, comment, reportId) {
     const note = text(comment);
     if (SERVER) {
       if (!['acknowledge', 'return'].includes(decision)) return Promise.reject(new Error('Invalid decision'));
       if (decision === 'return' && note.length < 5) return Promise.reject(new Error(pick('Say what the worker should clarify (5 characters or more).', 'اكتب ما على العامل توضيحه (5 أحرف أو أكثر).')));
-      return viaServer(permitId, '/review', { decision, comment: note });
+      return viaServer(permitId, '/review', { decision, comment: note, reportId });
     }
     return mutate(permitId, REPORTABLE, (live, at, who) => {
       if (stateOf(live) !== 'submitted') throw new Error(pick('There is no submitted report to review.', 'لا يوجد تقرير مقدَّم للمراجعة.'));
@@ -187,19 +212,31 @@
 
   // The worker's form (also used to rewrite a returned report).
   function mountWorker(host, permit, done) {
+    renderWorker(host, permit, done);
+    panels.set(host, target => renderWorker(target, permit, done));
+  }
+  function renderWorker(host, permit, done) {
     host.replaceChildren();
     const state = stateOf(permit), report = reportOf(permit);
+    if (!REPORTABLE.includes(permit.status)) {
+      if (!report) { host.hidden = true; return; }
+      host.append(node('h2', pick('Final work report', 'التقرير النهائي للعمل')), summaryNode(report),
+        node('p', pick('Stored report — read only. The current permit state does not allow report changes.', 'تقرير محفوظ — للقراءة فقط. حالة التصريح الحالية لا تسمح بتعديل التقرير.'), 'sp-cr__hint'));
+      host.hidden = false; return;
+    }
     host.append(node('h2', pick('Final work report', 'التقرير النهائي للعمل')));
     const feedback = node('p', undefined, 'sp-cr__feedback'); feedback.setAttribute('role', 'status');
-    const run = async (button, work) => { button.disabled = true; try { await work(); done(); } catch (error) { feedback.textContent = error.message; feedback.dataset.state = 'error'; if (error.fields) showErrors(form, error.fields); button.disabled = false; } };
+    const run = async (button, work) => { button.disabled = true; try { await work(); done(); } catch (error) { showMessage(feedback, () => failureMessage(error)); feedback.dataset.state = 'error'; if (form && error.fields) showErrors(form, error.fields); button.disabled = false; } };
     let form = null;
-    const showErrors = (scope, errors) => { scope.querySelectorAll('.sp-cr__error').forEach(el => { el.textContent = errors[el.dataset.key] || ''; }); };
+    const showErrors = (scope, errors, refresh) => { scope.querySelectorAll('.sp-cr__error').forEach(el => { showMessage(el, () => (refresh ? refresh() : errors)[el.dataset.key] || ''); }); };
     if (state === 'submitted' || state === 'acknowledged') {
       host.append(node('p', state === 'acknowledged'
-        ? pick('Your supervisor acknowledged this report. The Admin closes the permit next.', 'أكّد المشرف استلام التقرير. يغلق الأدمن التصريح بعد ذلك.')
+        ? permit.status === 'Expired'
+          ? pick('Your supervisor acknowledged this report. The permit remains expired and does not authorize work. Normal closure is unavailable for an expired permit.', 'أكّد المشرف استلام التقرير. يبقى التصريح منتهيًا ولا يجيز العمل. الإغلاق المعتاد غير متاح للتصريح المنتهي.')
+          : pick('Your supervisor acknowledged this report. Admin reviews the remaining closure checks.', 'أكّد المشرف استلام التقرير. يراجع الأدمن فحوص الإغلاق المتبقية.')
         : pick('Sent to your supervisor. You can withdraw it until it is acknowledged.', 'أُرسل إلى المشرف. يمكنك سحبه قبل تأكيد استلامه.')));
       host.append(summaryNode(report));
-      if (state === 'submitted') { const undo = node('button', pick('Withdraw report', 'سحب التقرير')); undo.type = 'button'; undo.className = 'sp-btn sp-btn--secondary'; undo.addEventListener('click', () => run(undo, () => withdraw(permit.id))); host.append(undo); }
+      if (state === 'submitted') { const undo = node('button', pick('Withdraw report', 'سحب التقرير')); undo.type = 'button'; undo.className = 'sp-btn sp-btn--secondary'; undo.addEventListener('click', () => run(undo, () => withdraw(permit.id, report.id))); host.append(undo); }
       host.append(feedback); host.hidden = false; return;
     }
     host.append(node('p', pick('When your work is finished, tell your supervisor what actually happened. Your supervisor acknowledges the report; Admin then reviews closure using the current checks.', 'عند انتهاء عملك، أخبر المشرف بما حدث فعلاً. يؤكد المشرف استلام التقرير، ثم يراجع الأدمن الإغلاق وفق الفحوص الحالية.')));
@@ -233,8 +270,8 @@
       const input = { workCompleted: data.get('workCompleted') || '', unplannedHad: data.get('unplannedHad') || '', unplannedDescription: data.get('unplannedDescription'), incidentLevel: data.get('incidentLevel') || '',
         incidentDescription: data.get('incidentDescription'), siteSafe: form.elements.siteSafe.checked, notes: data.get('notes'), hazards: planned.map((_, i) => ({ controlsWorked: data.get('hazard' + i) || '', comment: data.get('hazardComment' + i) })) };
       const { errors } = validate(input, permit);
-      showErrors(form, errors);
-      if (Object.keys(errors).length) { feedback.textContent = pick('Some answers need your attention.', 'بعض الإجابات تحتاج إلى انتباهك.'); feedback.dataset.state = 'error'; form.querySelector('.sp-cr__error:not(:empty)')?.closest('fieldset')?.querySelector('input,textarea')?.focus(); return; }
+      showErrors(form, errors, () => validate(input, permit).errors);
+      if (Object.keys(errors).length) { showMessage(feedback, () => pick('Some answers need your attention.', 'بعض الإجابات تحتاج إلى انتباهك.')); feedback.dataset.state = 'error'; form.querySelector('.sp-cr__error:not(:empty)')?.closest('fieldset')?.querySelector('input,textarea')?.focus(); return; }
       run(send, () => submit(permit.id, input));
     });
     host.append(form); host.hidden = false;
@@ -242,23 +279,35 @@
 
   // The supervisor's panel: read the report, then acknowledge it or send it back.
   function mountSupervisor(host, permit, done) {
+    renderSupervisor(host, permit, done);
+    panels.set(host, target => renderSupervisor(target, permit, done));
+  }
+  function renderSupervisor(host, permit, done) {
     host.replaceChildren();
     const state = stateOf(permit), report = reportOf(permit);
     if (!report && !REPORTABLE.includes(permit.status)) { host.hidden = true; return; }
     host.append(node('h2', pick('Final work report', 'التقرير النهائي للعمل')));
     if (!report) { host.append(node('p', pick('The worker has not submitted the final report yet. Once submitted, review and acknowledge it or return it with comments. Admin handles closure separately.', 'لم يقدّم العامل التقرير النهائي بعد. عند تقديمه، راجعه وأكد استلامه أو أعده بملاحظات. يتولى الأدمن الإغلاق بشكل منفصل.'))); host.hidden = false; return; }
     host.append(summaryNode(report));
+    if (!REPORTABLE.includes(permit.status)) {
+      host.append(node('p', pick('Stored report — read only. The current permit state does not allow report review.', 'تقرير محفوظ — للقراءة فقط. حالة التصريح الحالية لا تسمح بمراجعة التقرير.'), 'sp-cr__hint'));
+      host.hidden = false; return;
+    }
     const feedback = node('p', undefined, 'sp-cr__feedback'); feedback.setAttribute('role', 'status');
     if (state === 'submitted') {
       const label = node('label', pick('Comment (required if you send it back)', 'تعليق (مطلوب إذا أعدته)'), 'sp-cr__sub'), comment = area('reviewComment', '', 3); comment.id = 'reportReviewComment'; label.htmlFor = comment.id;
       const actions = node('div', undefined, 'sp-cr__actions');
       const ack = node('button', pick('Acknowledge report', 'تأكيد استلام التقرير')), back = node('button', pick('Return for clarification', 'إعادته للتوضيح'));
       ack.type = back.type = 'button'; ack.className = 'sp-btn sp-btn--primary'; back.className = 'sp-btn sp-btn--secondary';
-      const act = (button, decision) => async () => { button.disabled = true; try { await review(permit.id, decision, comment.value); done(); } catch (error) { feedback.textContent = error.message; feedback.dataset.state = 'error'; button.disabled = false; } };
+      const act = (button, decision) => async () => { button.disabled = true; try { await review(permit.id, decision, comment.value, report.id); done(); } catch (error) { showMessage(feedback, () => failureMessage(error)); feedback.dataset.state = 'error'; button.disabled = false; } };
       ack.addEventListener('click', act(ack, 'acknowledge')); back.addEventListener('click', act(back, 'return'));
       actions.append(ack, back); host.append(label, comment, actions);
     } else {
-      host.append(node('p', state === 'acknowledged' ? pick('You acknowledged this report. Admin reviews the remaining closure checks.', 'أكدت استلام هذا التقرير. يراجع الأدمن فحوص الإغلاق المتبقية.') : pick('Waiting for the worker to answer your request.', 'بانتظار رد العامل على طلبك.'), 'sp-cr__hint'));
+      host.append(node('p', state === 'acknowledged'
+        ? permit.status === 'Expired'
+          ? pick('You acknowledged this report. The permit remains expired; acknowledgment does not authorize work or enable normal closure.', 'أكدت استلام هذا التقرير. يبقى التصريح منتهيًا؛ الإقرار لا يجيز العمل ولا يتيح الإغلاق المعتاد.')
+          : pick('You acknowledged this report. Admin reviews the remaining closure checks.', 'أكدت استلام هذا التقرير. يراجع الأدمن فحوص الإغلاق المتبقية.')
+        : pick('Waiting for the worker to answer your request.', 'بانتظار رد العامل على طلبك.'), 'sp-cr__hint'));
     }
     host.append(feedback); host.hidden = false;
   }

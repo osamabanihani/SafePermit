@@ -522,6 +522,7 @@
     renderApprovalFlow(submitted);
     renderRisk(risk);
     renderChecklist(checklist);
+    window.SafePermitI18n?.apply(document);
   }
 
   function renderRisk(risk) {
@@ -668,6 +669,18 @@
     document.getElementById("checklistCount").textContent =
       complete + " / " + answers.length + " complete";
   }
+
+  // The repository emits this only after refreshing its confirmed records.
+  // Ignore unchanged status so a background refresh cannot discard report input
+  // or move focus. In particular, Stop Work must hide the Active report form.
+  window.addEventListener("safepermit:permits-updated", function () {
+    const id = new URLSearchParams(window.location.search).get("id");
+    const latest = id ? findSubmittedPermit(id) : parseStorage("safePermitSubmittedPermit");
+    if (latest && latest.status !== currentPermit?.status) {
+      renderPermit();
+      window.SafePermitI18n?.apply(document);
+    }
+  });
 
   renderPermit();
 })();

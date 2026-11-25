@@ -9,45 +9,62 @@
   const actor = () => { try { return root.SafePermitAccounts?.sessionAccount?.() || null; } catch (_) { return null; } };
 
   const LEVELS = {
-    likelihood: [['1', 'Very unlikely', 'غير مرجح جدًا'], ['2', 'Unlikely', 'غير مرجح'], ['3', 'Possible', 'ممكن'], ['4', 'Likely', 'مرجح'], ['5', 'Almost certain', 'شبه مؤكد']],
-    severity: [['1', 'Negligible', 'ضئيل'], ['2', 'Minor', 'طفيف'], ['3', 'Moderate', 'متوسط'], ['4', 'Serious', 'خطير'], ['5', 'Severe', 'شديد']]
+    // Match the existing permit wizard's LEGACY labels; never remap stored ratings.
+    likelihood: [['1', 'Rare', 'نادر', '1_rare'], ['2', 'Unlikely', 'غير محتمل', '2_unlikely'], ['3', 'Possible', 'ممكن', '3_possible'], ['4', 'Likely', 'مرجح', '4_likely'], ['5', 'Almost Certain', 'شبه مؤكد', '5_almost_certain']],
+    severity: [['1', 'Minor', 'طفيف', '1_minor'], ['2', 'Moderate', 'متوسط', '2_moderate'], ['3', 'Serious', 'خطير', '3_serious'], ['4', 'Major', 'كبير', '4_major'], ['5', 'Catastrophic', 'كارثي', '5_catastrophic']]
   };
 
   function select(kind, current) {
     const el = node('select');
-    el.append(Object.assign(node('option', pick('Select', 'اختر')), { value: '' }));
-    LEVELS[kind].forEach(([value, en, ar]) => el.append(Object.assign(node('option', value + ' – ' + pick(en, ar)), { value })));
+    const prefix = 'worker.create_permit.risk_assessment.';
+    const placeholder = Object.assign(node('option', pick('Select', 'اختر')), { value: '' });
+    placeholder.dataset.i18nText = prefix + 'select'; el.append(placeholder);
+    LEVELS[kind].forEach(([value, en, ar, key]) => {
+      const option = Object.assign(node('option', value + ' - ' + pick(en, ar)), { value });
+      option.dataset.i18nText = prefix + key; el.append(option);
+    });
+    root.SafePermitI18n?.apply(el);
     el.value = current ? String(current) : '';
     return el;
   }
-  function labelled(label, control) { const wrap = node('label', undefined, 'sp-th__field'); wrap.append(node('span', label), control); return wrap; }
+  // Translate only our copy in place: never replace controls or translate user evidence.
+  function copy(tag, en, ar, cls) {
+    const el = node(tag, pick(en, ar), cls);
+    el.dataset.thEn = en; el.dataset.thAr = ar; el.dataset.i18nIgnore = '';
+    return el;
+  }
+  function paintCopy(el, suffix = el.dataset.thSuffix || '') {
+    el.dataset.thSuffix = String(suffix); el.textContent = pick(el.dataset.thEn, el.dataset.thAr) + suffix;
+  }
+  document.addEventListener('safepermit:languagechange', () => document.querySelectorAll('[data-th-en]').forEach(el => paintCopy(el)));
+  function labelled(en, ar, control) { const wrap = node('label', undefined, 'sp-th__field'); wrap.append(copy('span', en, ar), control); return wrap; }
 
   // Editable list of hazards. read() returns the raw rows; the shared rules (api().cleanHazards) check them.
   function editor(host, hazards) {
     host.replaceChildren();
     const rows = node('div', undefined, 'sp-th__rows');
-    const add = node('button', pick('Add a hazard', 'إضافة خطر')); add.type = 'button'; add.className = 'sp-btn sp-btn--secondary';
+    const add = copy('button', 'Add a hazard', 'إضافة خطر'); add.type = 'button'; add.className = 'sp-btn sp-btn--secondary';
     host.append(rows, add);
-    function renumber() { [...rows.children].forEach((row, i) => { row.querySelector('legend').textContent = pick('Hazard ', 'الخطر ') + (i + 1); row.querySelector('.sp-th__remove').hidden = rows.children.length < 2; }); }
+    function renumber() { [...rows.children].forEach((row, i) => { paintCopy(row.querySelector('legend'), i + 1); row.querySelector('.sp-th__remove').hidden = rows.children.length < 2; }); }
     function addRow(h) {
-      const row = node('fieldset', undefined, 'sp-th__row'); row.append(node('legend'));
+      const row = node('fieldset', undefined, 'sp-th__row'); row.append(copy('legend', 'Hazard ', 'الخطر '));
       const name = node('input'); name.type = 'text'; name.maxLength = 200; name.value = h?.hazard || ''; name.dataset.k = 'hazard';
       const controls = node('textarea'); controls.rows = 2; controls.maxLength = 500; controls.value = h?.controls || ''; controls.dataset.k = 'controls';
       const grid = node('div', undefined, 'sp-th__grid');
       const il = select('likelihood', h?.initialLikelihood), is = select('severity', h?.initialSeverity), rl = select('likelihood', h?.residualLikelihood), rs = select('severity', h?.residualSeverity);
       [[il, 'initialLikelihood'], [is, 'initialSeverity'], [rl, 'residualLikelihood'], [rs, 'residualSeverity']].forEach(([el, k]) => { el.dataset.k = k; });
-      const before = node('span', undefined, 'sp-th__score'), after = node('span', undefined, 'sp-th__score');
+      const before = copy('span', 'Before controls: ', 'قبل الإجراءات: ', 'sp-th__score'), after = copy('span', 'With controls: ', 'مع الإجراءات: ', 'sp-th__score');
       const paint = () => {
         const b = Number(il.value) * Number(is.value), a = Number(rl.value) * Number(rs.value);
-        before.textContent = pick('Before controls: ', 'قبل الإجراءات: ') + (b || '—'); after.textContent = pick('With controls: ', 'مع الإجراءات: ') + (a || '—');
+        paintCopy(before, b || '—'); paintCopy(after, a || '—');
         after.classList.toggle('is-bad', !!a && (a >= 10 || (!!b && a >= b)));
       };
       [il, is, rl, rs].forEach(el => el.addEventListener('change', paint)); paint();
-      grid.append(labelled(pick('Likelihood before controls', 'الاحتمالية قبل الإجراءات'), il), labelled(pick('Severity before controls', 'الشدة قبل الإجراءات'), is), before,
-        labelled(pick('Likelihood with controls', 'الاحتمالية مع الإجراءات'), rl), labelled(pick('Severity with controls', 'الشدة مع الإجراءات'), rs), after);
-      const remove = node('button', pick('Remove', 'إزالة')); remove.type = 'button'; remove.className = 'sp-btn sp-btn--secondary sp-th__remove';
+      grid.append(labelled('Likelihood before controls', 'الاحتمالية قبل الإجراءات', il), labelled('Severity before controls', 'الشدة قبل الإجراءات', is), before,
+        labelled('Likelihood with controls', 'الاحتمالية مع الإجراءات', rl), labelled('Severity with controls', 'الشدة مع الإجراءات', rs), after);
+      const remove = copy('button', 'Remove', 'إزالة'); remove.type = 'button'; remove.className = 'sp-btn sp-btn--secondary sp-th__remove';
       remove.addEventListener('click', () => { row.remove(); renumber(); });
-      row.append(labelled(pick('Hazard and possible harm', 'الخطر والضرر المحتمل'), name), labelled(pick('Specific controls: action, who, how it is checked', 'إجراءات التحكم المحددة: الإجراء والمسؤول وطريقة التحقق'), controls), grid, remove);
+      row.append(labelled('Hazard and possible harm', 'الخطر والضرر المحتمل', name), labelled('Specific controls: action, who, how it is checked', 'إجراءات التحكم المحددة: الإجراء والمسؤول وطريقة التحقق', controls), grid, remove);
       rows.append(row); renumber();
     }
     add.addEventListener('click', () => addRow());
@@ -158,5 +175,5 @@
   }
   document.addEventListener('DOMContentLoaded', autoMount);
 
-  root.SafePermitTaskHazards = Object.freeze({ editor, summaryNode, mountSafetyQueue });
+  root.SafePermitTaskHazards = Object.freeze({ editor, summaryNode, mountSafetyQueue, copyNode: copy });
 })(window);

@@ -68,7 +68,7 @@
     const params = new URLSearchParams(location.search);
     controls.forEach(({element,key,initial}) => {
       const alias = key === "decision" ? {returned:"return",approved:"approve",rejected:"reject"}[params.get("status")] : "";
-      const value = params.get(key) || alias || initial;
+      const value = element.dataset?.spFixedStatus || params.get(key) || alias || initial;
       const option = element.tagName === "SELECT" && Array.from(element.options).find(o => o.value.toLowerCase() === value.toLowerCase());
       element.value = element.tagName === "SELECT" ? option ? option.value : initial : value;
       element.dispatchEvent(new Event(element.tagName === "SELECT" ? "change" : "input", { bubbles: true }));
@@ -84,8 +84,9 @@
   function resetFilters() {
     updating = true;
     const workerStatus=route==='worker/permits/'?new URLSearchParams(location.search).get('status'):null;
+    const fixedStatus=controls.find(({element}) => element.dataset?.spFixedStatus)?.element.dataset.spFixedStatus;
     controls.forEach(({element,initial}) => {
-      element.value = initial;
+      element.value = element.dataset?.spFixedStatus || initial;
       element.dispatchEvent(new Event(element.tagName === "SELECT" ? "change" : "input", { bubbles: true }));
     });
     if(!workerStatus)document.querySelector('[data-status-filter="all"]')?.click();
@@ -93,6 +94,7 @@
     const url = new URL(location.href);
     ["q","risk","status","sort","start","site","decision","checklist"].forEach(key => url.searchParams.delete(key));
     if(workerStatus)url.searchParams.set("status",workerStatus);
+    else if(fixedStatus)url.searchParams.set("status",fixedStatus.toLowerCase());
     history.replaceState(history.state, "", url);
     root.dispatchEvent(new CustomEvent("safepermit:viewchange"));
     updating = false;

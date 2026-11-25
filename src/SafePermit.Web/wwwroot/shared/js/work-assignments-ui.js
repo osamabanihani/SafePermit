@@ -351,7 +351,7 @@
       site.addEventListener('change',()=>{area.replaceChildren(new Option(pick('Select area','اختر المنطقة'),''));const values=sites.find(s=>s.id===site.value)?.areas||[];values.forEach(a=>area.add(new Option(a.name,a.id)));area.disabled=!values.length;});
       // Planned hazards come first: they go to the safety officer before any worker sees the task.
       const hazardField=node('fieldset');hazardField.className='sp-task-hazards-field sp-th';
-      hazardField.append(node('legend',pick('Planned hazards and required controls','المخاطر المخططة وإجراءات التحكم الإلزامية')),node('p',pick('List the hazards of this work and how each is controlled. The safety officer reviews them before the task reaches the workers. Workers receive them locked and can only add more.','اذكر مخاطر هذا العمل وكيف يُتحكم بكل منها. يراجعها موظف السلامة قبل أن تصل المهمة للعمال. يستلمها العمال مقفلة ولا يستطيعون إلا الإضافة.')));
+      hazardField.append(window.SafePermitTaskHazards.copyNode('legend','Planned hazards and required controls','المخاطر المخططة وإجراءات التحكم الإلزامية'),window.SafePermitTaskHazards.copyNode('p','List the hazards of this work and how each is controlled. The safety officer reviews them before the task reaches the workers. Workers receive them locked and can only add more.','اذكر مخاطر هذا العمل وكيف يُتحكم بكل منها. يراجعها موظف السلامة قبل أن تصل المهمة للعمال. يستلمها العمال مقفلة ولا يستطيعون إلا الإضافة.'));
       const hazardHost=node('div');hazardField.append(hazardHost);let hazardEditor=window.SafePermitTaskHazards.editor(hazardHost,null);
       form.insertBefore(hazardField,form.querySelector('fieldset'));
       // End time follows the start by the Admin's default permit length, until the supervisor types an end themselves.
@@ -369,15 +369,18 @@
       // A list the supervisor can search, tick one by one, or select all at once.
       const bar=node('div'),search=node('input'),allBox=node('label'),all=node('input'),count=node('span'),rowsBox=node('div');
       bar.className='sp-worker-list__bar';search.type='search';search.placeholder=pick('Search workers','ابحث عن عامل');search.setAttribute('aria-label',pick('Search workers','ابحث عن عامل'));
-      all.type='checkbox';allBox.className='sp-worker-list__all';allBox.append(all,' '+pick('Select all','تحديد الكل'));
+      all.type='checkbox';allBox.className='sp-worker-list__all';allBox.append(all,' ',window.SafePermitTaskHazards.copyNode('span','Select all','تحديد الكل'));
       count.className='sp-worker-list__count';count.setAttribute('role','status');count.setAttribute('aria-live','polite');
       rowsBox.className='sp-worker-list__rows';rowsBox.setAttribute('role','group');rowsBox.setAttribute('aria-label',pick('Workers','العمال'));
       bar.append(search,allBox,count);target.classList.add('sp-worker-list');target.append(bar,rowsBox);
       const boxes=[];
       workers.forEach(w=>{const label=node('label'),input=node('input'),name=node('span',w.name);input.type='checkbox';input.name='workerIds';input.value=w.id;name.dir='auto';label.append(input,name);label.dataset.name=w.name.toLowerCase();rowsBox.append(label);boxes.push(input);});
-      const empty=node('p',pick('No worker matches this search.','لا يوجد عامل مطابق للبحث.'));empty.className='sp-worker-list__empty';empty.hidden=true;rowsBox.append(empty);
+      const empty=window.SafePermitTaskHazards.copyNode('p','No worker matches this search.','لا يوجد عامل مطابق للبحث.');empty.className='sp-worker-list__empty';empty.hidden=true;rowsBox.append(empty);
       const visible=()=>boxes.filter(box=>!box.parentElement.hidden);
       const sync=()=>{const chosen=boxes.filter(box=>box.checked).length,shown=visible();count.textContent=pick(chosen+' of '+boxes.length+' selected',chosen+' من '+boxes.length+' محدد');all.checked=!!shown.length&&shown.every(box=>box.checked);all.indeterminate=!all.checked&&shown.some(box=>box.checked);};
+      search.dataset.i18nIgnore='';count.dataset.i18nIgnore='';
+      const workerLanguage=()=>{const label=pick('Search workers','ابحث عن عامل');search.placeholder=label;search.setAttribute('aria-label',label);rowsBox.setAttribute('aria-label',pick('Workers','العمال'));sync();};
+      document.addEventListener('safepermit:languagechange',workerLanguage);
       search.addEventListener('input',()=>{const q=search.value.trim().toLowerCase();boxes.forEach(box=>{box.parentElement.hidden=!!q&&!box.parentElement.dataset.name.includes(q);});empty.hidden=visible().length>0;sync();});
       all.addEventListener('change',()=>{visible().forEach(box=>{box.checked=all.checked;});sync();});
       rowsBox.addEventListener('change',sync);

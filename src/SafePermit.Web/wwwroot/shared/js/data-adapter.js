@@ -528,7 +528,7 @@
         }
       }
       const lc = value => String(value || '').toLowerCase();
-      const convertReport = r => ({workCompleted:lc(r.workCompleted), hazards:r.hazards.map((h, i) => ({hazard:h.hazard, controls:(riskAssessment.hazards[i] || {}).controls || '', controlsWorked:lc(h.controlsWorked), comment:h.comment || ''})),
+      const convertReport = r => ({id:r.id, workCompleted:lc(r.workCompleted), hazards:r.hazards.map((h, i) => ({hazard:h.hazard, controls:(riskAssessment.hazards[i] || {}).controls || '', controlsWorked:lc(h.controlsWorked), comment:h.comment || ''})),
         unplanned:{had:r.unplannedHad, description:r.unplannedDescription || ''}, incident:{level:{NONE:'none', NEAR_MISS:'near-miss', INCIDENT:'incident'}[r.incidentLevel] || 'none', description:r.incidentDescription || ''},
         siteSafe:r.siteSafe, notes:r.notes || '', status:{SUBMITTED:'Submitted', RETURNED:'Returned', ACKNOWLEDGED:'Acknowledged'}[r.status] || r.status, submittedAt:utc(r.submittedAt), submittedBy:r.submittedByName, submittedById:r.submittedById,
         revision:r.revision, review:r.review ? {decision:r.review.decision === 'ACKNOWLEDGE' ? 'acknowledge' : 'return', comment:r.review.comment || '', reviewer:r.review.reviewer, reviewerAccountId:r.review.reviewerId, at:utc(r.review.at)} : null});
