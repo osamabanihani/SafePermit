@@ -577,10 +577,23 @@
       return data;
     }
     root.SafePermitServerApi = Object.freeze({call});
+    // Only the newest read may change what the pages see. An older response that arrives late (slow network, overlapping calls) is dropped,
+    // its caller is handed the newest result instead, and a request to re-announce the update is carried to the read that actually applies.
+    let refreshSeq = 0, newestRead = Promise.resolve(), announcePending = false;
     async function refresh(announce) {
-      try { adopt(await call('GET', 'permits')); readError = null; } catch (error) { adopt([]); readError = error; }
-      showReadError();
-      if (announce) root.dispatchEvent && root.dispatchEvent(new CustomEvent('safepermit:permits-updated'));
+      const mine = ++refreshSeq;
+      if (announce) announcePending = true;
+      const read = (async () => {
+        let data = null, failure = null;
+        try { data = await call('GET', 'permits'); } catch (error) { failure = error; }
+        if (mine !== refreshSeq) return; // a newer read has started; it decides what is shown
+        if (failure) { adopt([]); readError = failure; } else { adopt(data); readError = null; }
+        showReadError();
+        if (announcePending) { announcePending = false; root.dispatchEvent && root.dispatchEvent(new CustomEvent('safepermit:permits-updated')); }
+      })();
+      newestRead = read;
+      await read;
+      if (mine !== refreshSeq) await newestRead;
     }
     const get = id => { const p = byAnyId.get(String(id)); return p ? clone(p) : null; };
     const findOrThrow = id => { const p = byAnyId.get(String(id)); if (!p) throw Error('Permit not found.'); return p; };
