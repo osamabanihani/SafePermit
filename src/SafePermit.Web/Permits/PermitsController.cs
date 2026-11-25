@@ -50,24 +50,54 @@ public sealed class PermitsController(SafePermitDbContext db, AccessContext acce
     [HttpGet]
     public async Task<IActionResult> List([FromQuery] string? status, CancellationToken cancel)
     {
-        var me = UserId;
-        var query = db.Permits.AsNoTracking().AsQueryable();
+        var (scoped, denied) = await ScopedPermitsAsync(cancel);
+        if (denied is not null) return denied;
+        var query = scoped!;
         if (!string.IsNullOrWhiteSpace(status)) query = query.Where(p => p.Status == status);
+        var rows = await query.OrderByDescending(p => p.CreatedAt).ToListAsync(cancel);
+        var views = await PermitListReader.ReadAsync(db, rows, cancel);
+        return Ok(views);
+    }
+
+    /// <summary>The permits the caller may see, before any filter, order or page. List and Page share this one definition of scope, so a page can never reach
+    /// a record the full list would not show. A Safety Officer sees every permit at their sites except other people's drafts; company-wide (scope null) means every site.</summary>
+    private async Task<(IQueryable<Permit>? Rows, IActionResult? Denied)> ScopedPermitsAsync(CancellationToken cancel)
+    {
+        var me = UserId;
         var safety = await access.SiteScopeAsync(me, RoleKeys.SafetyOfficer, cancel);
         var admin = await IsAdminAsync(me, cancel);
         var supervises = await access.SiteScopeAsync(me, RoleKeys.Supervisor, cancel) is not { Count: 0 };
         var works = await access.SiteScopeAsync(me, RoleKeys.Worker, cancel) is not { Count: 0 };
-        if (!admin && safety is { Count: 0 } && !supervises && !works) return Denied();
-        // A Safety Officer sees every permit at their sites except other people's drafts; company-wide (scope null) means every site.
+        if (!admin && safety is { Count: 0 } && !supervises && !works) return (null, Denied());
         var safetyOn = safety is not { Count: 0 }; var safetyAll = safety is null; var safetySites = safety?.ToList() ?? [];
-        var rows = await query.Where(p =>
+        var rows = db.Permits.AsNoTracking().Where(p =>
                 admin
                 || (works && p.RequestedById == me)
                 || (supervises && p.SupervisorId == me)
-                || (safetyOn && p.Status != PermitStatus.Draft && (safetyAll || safetySites.Contains(p.SiteId))))
-            .OrderByDescending(p => p.CreatedAt).ToListAsync(cancel);
-        var views = await PermitListReader.ReadAsync(db, rows, cancel);
-        return Ok(views);
+                || (safetyOn && p.Status != PermitStatus.Draft && (safetyAll || safetySites.Contains(p.SiteId))));
+        return (rows, null);
+    }
+
+    /// <summary>A bounded page of the same permits List returns. Scope first, then the search term, then the status, then the order, then the page: the total and the
+    /// per-status counts describe the whole filtered set, never just the page. Order is newest first with the permit id as a tie-breaker, so a page boundary never
+    /// repeats or skips a row. A page past the end is an empty page with the true total, not an error. List itself is unchanged for existing pages.</summary>
+    [HttpGet("page")]
+    public async Task<IActionResult> Page([FromQuery] string? status, [FromQuery] string? q, [FromQuery] int page = 1, [FromQuery] int pageSize = 50, CancellationToken cancel = default)
+    {
+        var (scoped, denied) = await ScopedPermitsAsync(cancel);
+        if (denied is not null) return denied;
+        page = Math.Max(page, 1); pageSize = Math.Clamp(pageSize, 1, 200);
+        var searched = scoped!;
+        var term = q?.Trim();
+        if (!string.IsNullOrEmpty(term)) searched = searched.Where(p => p.PermitNumber.Contains(term) || p.Title.Contains(term));
+        // Counts by status for the searched set (not narrowed by the status filter), so every status tab can show a true number.
+        var counts = await searched.GroupBy(p => p.Status).Select(g => new { Status = g.Key, Count = g.Count() }).ToListAsync(cancel);
+        var filtered = string.IsNullOrWhiteSpace(status) ? searched : searched.Where(p => p.Status == status);
+        var total = string.IsNullOrWhiteSpace(status) ? counts.Sum(c => c.Count) : counts.Where(c => c.Status == status).Sum(c => c.Count);
+        var rows = await filtered.OrderByDescending(p => p.CreatedAt).ThenBy(p => p.Id)
+            .Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(cancel);
+        var items = await PermitListReader.ReadAsync(db, rows, cancel);
+        return Ok(new { total, page, pageSize, pages = (int)Math.Ceiling(total / (double)pageSize), counts = counts.ToDictionary(c => c.Status, c => c.Count), items });
     }
 
     [HttpGet("{id}")]
