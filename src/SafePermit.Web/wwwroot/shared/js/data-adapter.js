@@ -595,6 +595,28 @@
       await read;
       if (mine !== refreshSeq) await newestRead;
     }
+    // Read ONE permit the page already knows from the detail endpoint instead of downloading the whole list, then put that record into the shared copy in place.
+    // An unknown id, any failure, or a full read that starts meanwhile falls back to / defers to the full read, so errors and ordering behave as before.
+    const latestDetail = new Map();
+    async function refreshOne(id) {
+      const known = byAnyId.get(String(id));
+      if (!known) return refresh(false);
+      const key = known.serverId, startedAt = refreshSeq;
+      const read = (async () => {
+        let view = null;
+        try { view = await call('GET', 'permits/' + encodeURIComponent(key)); } catch (_) { return 'fallback'; } // any failure, including 404, is decided by the full read
+        if (startedAt !== refreshSeq || latestDetail.get(key) !== read) return 'stale';
+        const index = permits.findIndex(p => p.serverId === key);
+        const record = toLegacy(view);
+        if (index >= 0) permits[index] = record; else permits.push(record);
+        byAnyId.set(record.id, record); byAnyId.set(record.serverId, record);
+        return 'done';
+      })();
+      latestDetail.set(key, read);
+      const outcome = await read;
+      if (outcome === 'fallback') return refresh(false);
+      if (outcome === 'stale') { if (startedAt !== refreshSeq) await newestRead; else if (latestDetail.get(key)) await latestDetail.get(key); }
+    }
     const get = id => { const p = byAnyId.get(String(id)); return p ? clone(p) : null; };
     const findOrThrow = id => { const p = byAnyId.get(String(id)); if (!p) throw Error('Permit not found.'); return p; };
     const hazardBody = h => ({hazard:h.hazard, controls:h.controls, initialLikelihood:Number(h.initialLikelihood), initialSeverity:Number(h.initialSeverity), residualLikelihood:Number(h.residualLikelihood), residualSeverity:Number(h.residualSeverity)});
@@ -620,7 +642,7 @@
       listPermits: async () => { await refresh(false); return clone(permits); },
       listKnownPermits: async () => { await refresh(false); return clone(permits); },
       listForReview: async role => { const required = prerequisites[role]; if (!required) throw Error('Unknown review role'); await refresh(false); return clone(permits.filter(p => p.status === required)); },
-      getPermit: async id => { await refresh(false); return get(id); },
+      getPermit: async id => { await refreshOne(id); return get(id); },
       createPermit: submitNew,
       resubmitPermit: async item => {
         const live = findOrThrow(item.id);
