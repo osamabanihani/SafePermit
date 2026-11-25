@@ -100,10 +100,36 @@
     banner.textContent = message || "";
     banner.hidden = !message;
   }
+  // The API returns one page at a time with the company total. Read every page (at most DIRECTORY_MAX_PAGES), join them by account id so a
+  // row that moved between two reads is never listed twice, and keep the true total so the page can say plainly when it shows fewer accounts.
+  const DIRECTORY_PAGE_SIZE = 500, DIRECTORY_MAX_PAGES = 20;
+  let directoryTotal = null;
+  async function fetchDirectory() {
+    const byId = new Map(); let total = 0;
+    for (let page = 1; page <= DIRECTORY_MAX_PAGES; page++) {
+      const result = await serverCall("GET", "admin/users?pageSize=" + DIRECTORY_PAGE_SIZE + "&page=" + page);
+      total = result.total;
+      result.items.forEach(item => { if (!byId.has(item.id)) byId.set(item.id, item); });
+      if (result.items.length === 0 || byId.size >= total) break;
+    }
+    return { items: [...byId.values()], total };
+  }
+  function showDirectoryNotice() {
+    let note = document.getElementById("directoryNotice");
+    const partial = directoryTotal !== null && users.length < directoryTotal;
+    if (!partial) { if (note) note.hidden = true; return; }
+    if (!note) {
+      note = document.createElement("p"); note.id = "directoryNotice"; note.className = "admin-server-error"; note.setAttribute("role", "status");
+      const wrap = tableBody.closest(".admin-users-table-wrap") || tableBody; wrap.parentNode.insertBefore(note, wrap);
+    }
+    note.hidden = false;
+    note.textContent = "Showing " + users.length + " of " + directoryTotal + " accounts. Search and the filters only cover the accounts shown; the role and status counts above are for these accounts only.";
+  }
   async function reloadUsers() {
     try {
-      const result = await serverCall("GET", "admin/users?pageSize=500");
-      users = result.items.map(mapUser);
+      const directory = await fetchDirectory();
+      users = directory.items.map(mapUser);
+      directoryTotal = directory.total;
       showServerError("");
     } catch (error) {
       users = [];
@@ -372,7 +398,8 @@
   }
 
   function updateSummary() {
-    totalUsers.textContent = users.length;
+    totalUsers.textContent = directoryTotal !== null ? directoryTotal : users.length;
+    showDirectoryNotice();
 
     activeUsers.textContent = users.filter(function (user) {
       return user.status === "Active";

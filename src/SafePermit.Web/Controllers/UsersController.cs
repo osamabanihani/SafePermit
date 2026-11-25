@@ -70,7 +70,7 @@ public sealed partial class UsersController(UserManager<User> users, SafePermitD
             query = query.Where(u => db.UserRoles.Any(ur => ur.UserId == u.Id && ur.Role.Key == role)
                 || db.OrganizationMemberships.Any(m => m.UserId == u.Id && m.Status == "ACTIVE" && db.MembershipRoles.Any(mr => mr.MembershipId == m.Id && mr.Role.Key == role)));
         var total = await query.CountAsync(cancel);
-        var rows = await query.OrderBy(u => u.FullName).ThenBy(u => u.Email).Skip((Math.Max(page, 1) - 1) * pageSize).Take(pageSize).ToListAsync(cancel);
+        var rows = await query.OrderBy(u => u.FullName).ThenBy(u => u.Email).ThenBy(u => u.Id).Skip((Math.Max(page, 1) - 1) * pageSize).Take(pageSize).ToListAsync(cancel);
         var views = new List<UserView>();
         foreach (var user in rows) views.Add(await ViewAsync(user, cancel));
         return Ok(new { total, page = Math.Max(page, 1), pageSize, items = views });
