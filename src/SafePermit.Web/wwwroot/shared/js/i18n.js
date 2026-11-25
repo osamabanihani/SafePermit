@@ -459,3 +459,11 @@
     loadLocales();
   }
 })();
+// Every page loads this script, so it also brings in the shared skip link (first Tab stop); the page markup stays unchanged.
+(function () {
+  var current = document.currentScript;
+  if (!current || !current.src) return;
+  var s = document.createElement("script");
+  s.src = new URL("skip-link.js", current.src).href; s.defer = true;
+  document.head.appendChild(s);
+})();

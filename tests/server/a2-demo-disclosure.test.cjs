@@ -50,7 +50,7 @@ const probe = () => {
   return {
     count: all.length, shown: shown.map(p => p.lang), dirs: shown.map(p => p.dir), text: shown.map(p => p.textContent.replace(/\s+/g, ' ').trim()).join(' | '),
     top: Math.round(r.top), left: Math.round(r.left), width: Math.round(r.width), height: Math.round(r.height), viewport: document.documentElement.clientWidth,
-    position: cs.position, animation: cs.animationName, covered, overlaps: overlaps.slice(0, 4), pageOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth, firstInBody: document.body.firstElementChild === n,
+    position: cs.position, animation: cs.animationName, covered, overlaps: overlaps.slice(0, 4), pageOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth, firstInBody: [...document.body.children].find(e => !e.classList.contains('sp-skip-link')) === n, // the focus-only skip link (A1) is out of flow and sits ahead of the notice in the Tab order; the notice stays the first thing a person reads,
     focusable: n.querySelectorAll('a,button,input,select,textarea,summary,[tabindex],[contenteditable]').length,
     role: n.getAttribute('role'), name: (n.getAttribute('aria-labelledby') || '').split(/\s+/).map(id => document.getElementById(id)?.textContent || '').join(' '),
     live: n.getAttribute('aria-live'), modal: n.getAttribute('aria-modal'), languageReady: document.documentElement.hasAttribute('data-language'),
