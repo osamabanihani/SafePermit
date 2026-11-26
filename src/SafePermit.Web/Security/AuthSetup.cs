@@ -49,6 +49,16 @@ public static class AuthSetup
             options.Cookie.SecurePolicy = environment.IsDevelopment() ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
             options.ExpireTimeSpan = TimeSpan.FromHours(8);
             options.SlidingExpiration = true;
+            // The stamp is checked on every request (see below), and the stock validator marks the cookie for renewal each time it does. Every response would then
+            // carry a fresh session cookie, so a request still in flight when the user signs out could finish after the logout response and bring the session back.
+            // Keep the check, but leave renewal to sliding expiration alone (it still extends an active session once half of its lifetime has passed).
+            var checkStamp = options.Events.OnValidatePrincipal;
+            options.Events.OnValidatePrincipal = async context =>
+            {
+                var renewForSlidingExpiration = context.ShouldRenew;
+                await checkStamp(context);
+                context.ShouldRenew = renewForSlidingExpiration;
+            };
             options.LoginPath = "/auth/login/";
             // The API answers with status codes; only page navigations redirect.
             options.Events.OnRedirectToLogin = context => Respond(context.Response, context.Request, StatusCodes.Status401Unauthorized, () => context.Response.Redirect(context.RedirectUri));
