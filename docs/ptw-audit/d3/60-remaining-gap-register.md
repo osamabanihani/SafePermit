@@ -100,6 +100,14 @@ The roughly 2–3 seconds that remain at 1,000 permits are the full-list downloa
 
 **What S3-R is, exactly:** the two worker lists keep the full list in memory and show 50 rows or cards per page. Counts, search, status, risk and sort are computed over the whole list; the page number is in the address (`?page=N`; refresh and back/forward work); a real filter change returns to page 1 while the shared filter-restore on back/forward keeps the page; an out-of-range page is clamped; the pager is hidden when the list fits on one page. It is **client-side** paging of a fully loaded list, not server paging, and does not by itself make the load bounded.
 
+## 4a-4. Decision (2026-11-26): server-side paging of the permit list is deferred
+
+Reading the shared scripts that need the full list showed that a "lightweight read" is not enough to let a page stop downloading it: `worker-updates.js` builds worker notices from each permit's full decision history, report review and status; `work-assignments.js` matches every task to the worker's permit; `shared.js` and `session-sidebar.js` use the list for navigation and search. Letting a page drop the full list without replacing these would make worker notices and task-to-permit links incomplete without any error, which is worse than the current load time.
+
+- **Not done:** no code changed for this decision; `GET /api/permits/page` still has no consumer; G07 stays open.
+- **Why it is acceptable for now:** after batching the list API answers in 45 ms (200 permits) and 269 ms (1,000), and the rendering cost is bounded by the client paging slices S3-R, S3-S and S3-D. Remaining cost is the one full download per page load (2–5 s measured at 400 permits in the S3-S run) and a hidden-row DOM on history, queue and notification pages. The owner accepted L1 for the small demo dataset.
+- **If much larger datasets are expected, required first:** a server feed for worker notices, a task-to-permit link read, and a light search read; then `risk` and `sort` on the paged contract; then page-by-page migration (worker list first). Each is its own slice with red-first browser tests in EN and AR.
+
 ## 4b. Where the permit list is consumed (code audit, 2026-11-25)
 
 No page uses `GET /api/permits/page`. Every permit list, history, queue, dashboard and review page still reads the full in-memory copy that `SafePermitData` builds from `GET /api/permits`, so none of them can show one page as if it were the whole set; none of them is paginated either. The two places that **did** mistake one page of a paged API for the whole set were both on the Users API (G07-b, G07-d) and are fixed. The paged permit contract has been verified for role isolation; **site-scoped Safety Officer isolation was not tested separately** (the scope code was moved verbatim and the existing isolation tests still pass).
