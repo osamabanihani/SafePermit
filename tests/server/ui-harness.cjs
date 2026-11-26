@@ -49,8 +49,9 @@ async function serverUi({ port, env = {} }) {
     },
     async desktop() { await b.command('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false }); },
     async phone() { await b.command('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: false }); },
-    async language(code) { await b.eval(c => window.SafePermitI18n.setLanguage(c), code); await delay(150); },
-    async theme(name) { await b.eval(n => window.SafePermitTheme.setTheme(n), name); await delay(100); },
+    // b.signIn can return while the page is still loading its scripts, so wait until the language / theme library exists instead of calling it blind.
+    async language(code) { await b.until(() => !!(window.SafePermitI18n && window.SafePermitI18n.setLanguage), 'language library ready'); await b.eval(c => window.SafePermitI18n.setLanguage(c), code); await delay(150); },
+    async theme(name) { await b.until(() => !!(window.SafePermitTheme && window.SafePermitTheme.setTheme), 'theme library ready'); await b.eval(n => window.SafePermitTheme.setTheme(n), name); await delay(100); },
     /** Fails when the page reported a Content Security Policy violation. */
     async expectNoCspViolation(label = '') { const v = await b.eval(() => window.__csp || []); if (v.length) throw Error('CSP violations ' + label + ': ' + v.join('; ')); },
     async stop() { try { await b.close(); } finally { await host.stop(); } },

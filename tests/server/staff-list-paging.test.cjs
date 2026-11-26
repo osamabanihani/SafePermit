@@ -33,6 +33,8 @@ test('S3-S: supervisor, safety and admin lists render one page, state the true t
     await ui.desktop();
     // Waiting-age labels ("1m") move with the clock, so they are not part of an item's identity.
     const items = selector => b.eval(sel => [...document.querySelectorAll(sel)].map(e => e.innerText.trim().replace(/\s+/g, ' ').replace(/\b\d+ ?(?:m|min|h|d)\b/g, '#')), selector);
+    // Some controls (for example the QR link on a card) are added a moment after the first draw, so a list is read once two reads in a row agree.
+    const settled = async selector => { let prev = null; for (let i = 0; i < 40; i++) { const cur = JSON.stringify(await items(selector)); if (cur === prev) return JSON.parse(cur); prev = cur; await wait(300); } throw Error('the list did not settle: ' + selector); };
     const status = () => b.eval(() => (document.querySelector('.sp-pager__status') || {}).textContent || '');
     const ready = path => b.until(() => { const p = document.querySelector('.sp-pager'); return !!p && !p.hidden && /Page 1 of/.test(p.querySelector('.sp-pager__status').textContent); }, 'pager on ' + path);
     let who = null;
@@ -60,10 +62,10 @@ test('S3-S: supervisor, safety and admin lists render one page, state the true t
       assert.equal(new Set(seen).size, total, path + ': nothing is repeated across pages');
       assert.equal(await b.eval(() => document.querySelector('[data-pager=next]').getAttribute('aria-disabled')), 'true', path + ': Next is disabled on the last page');
       // Refresh keeps the page.
-      const lastPage = await items(selector);
+      const lastPage = await settled(selector);
       await b.eval(() => location.reload()); await b.until(() => !!document.querySelector('.sp-pager__status') && /Page \d+ of/.test(document.querySelector('.sp-pager__status').textContent) && !document.querySelector('.sp-pager').hidden, 'reload ' + path);
       assert.equal(new URL(await b.eval(() => location.href)).searchParams.get('page'), String(pages));
-      assert.deepEqual(await items(selector), lastPage, path + ': a refresh shows the same page');
+      assert.deepEqual(await settled(selector), lastPage, path + ': a refresh shows the same page');
       // A search for an item that is on the last page finds it and starts again from page 1.
       if (searchSelector) {
         // The permit number when the item has one, otherwise its area name (assignment cards are searched by title, area, site and workers).
@@ -71,7 +73,7 @@ test('S3-S: supervisor, safety and admin lists render one page, state the true t
         assert.ok(token, path + ': a searchable token exists in ' + lastPage[0].slice(0, 80));
         await b.eval(({ sel, text }) => { const box = document.querySelector(sel); box.value = text; box.dispatchEvent(new Event('input', { bubbles: true })); }, { sel: searchSelector, text: token });
         await wait(400);
-        const found = await items(selector);
+        const found = await settled(selector);
         assert.ok(found.length >= 1 && found.length <= PAGE, path + ': the search shows its matches');
         assert.ok(found.some(text => text.includes(token)), path + ': the search finds the item that was on the last page');
         assert.equal(new URL(await b.eval(() => location.href)).searchParams.get('page'), null, path + ': a new search starts at page 1');
