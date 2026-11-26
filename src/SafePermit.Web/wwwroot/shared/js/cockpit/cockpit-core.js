@@ -42,6 +42,20 @@
     const routes = root.SafePermitDashboard && root.SafePermitDashboard.DETAIL_ROUTE;
     return routes ? url(routes[role](encodeURIComponent(id), status || "")) : "#";
   }
+  // The dashboard lists (the selection panel, Blocked and Waiting, the activity of one day, the table view) show one bounded page of entries at a time. The counts beside them
+  // (panel count, tab counts) stay over every entry. The page is kept in memory per list, not in the address (several lists share one page). items are functions that build one entry.
+  const LIST_PAGE = 20;
+  function pageList(state, key, container, listEl, items, noun) {
+    let pager = null;
+    function draw() {
+      const slice = pager ? pager.update(items.length) : { start: 0, end: items.length, page: 1 };
+      if (pager) state.pages[key] = slice.page;
+      listEl.replaceChildren(...items.slice(slice.start, slice.end).map(build => build()));
+      translate(listEl);
+    }
+    if (root.SafePermitPager && items.length > LIST_PAGE) pager = root.SafePermitPager.mount({ host: container, after: listEl, size: LIST_PAGE, url: false, page: state.pages[key] || 1, nounEn: noun, onPage: draw });
+    draw();
+  }
   function translate(scope) { if (root.SafePermitI18n && typeof root.SafePermitI18n.apply === "function") root.SafePermitI18n.apply(scope); }
   const rtl = () => doc.documentElement.dir === "rtl";
   // Latin digits in both languages, matching the rest of the application.
@@ -450,7 +464,7 @@
     a.click();
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 0);
   }
-  function renderTable(host, spec) {
+  function renderTable(host, spec, state) {
     host.replaceChildren();
     const wrap = el("div", "spc-table-wrap");
     wrap.tabIndex = 0;
@@ -460,7 +474,7 @@
     spec.columns.forEach(c => { const th = el("th", "", c.label); th.scope = "col"; tr0.append(th); });
     thead.append(tr0);
     const tbody = el("tbody", "");
-    spec.rows.forEach(function (r) {
+    const buildRow = function (r) {
       const row = el("tr", "");
       spec.columns.forEach(function (c, i) {
         const v = typeof c.value === "function" ? c.value(r) : r[c.key];
@@ -471,8 +485,8 @@
         else cell.textContent = v == null ? "" : String(v);
         row.append(cell);
       });
-      tbody.append(row);
-    });
+      return row;
+    };
     if (!spec.rows.length) {
       const row = el("tr", ""), td = el("td", "spc-table__empty", tr("No records match this view."));
       td.colSpan = spec.columns.length || 1;
@@ -481,6 +495,7 @@
     table.append(thead, tbody);
     wrap.append(table);
     host.append(wrap);
+    if (spec.rows.length) pageList(state, "table", host, tbody, spec.rows.map(r => () => buildRow(r)), "records");
   }
 
   function selectKey(state, key, focusPanel) {
@@ -526,10 +541,10 @@
       panel.append(nav);
     }
     const list = el("ul", "spc-panel__list");
-    (spec.hazards || []).forEach(row => list.append(viz.hazardItem(ctx, row)));
-    (spec.permits || []).forEach(p => list.append(permitItem(ctx, p)));
-    if (!count) list.append(el("li", "spc-panel__empty", spec.empty || tr("No records here.")));
     panel.append(list);
+    if (!count) list.append(el("li", "spc-panel__empty", spec.empty || tr("No records here.")));
+    else pageList(state, "panel:" + (state.selection ? JSON.stringify(state.selection.key) : "default"), panel, list,
+      [...(spec.hazards || []).map(row => () => viz.hazardItem(ctx, row)), ...(spec.permits || []).map(p => () => permitItem(ctx, p))], "items");
     translate(panel);
     if (focus) title.focus({ preventScroll: false });
   }
@@ -538,7 +553,7 @@
     const ctx = buildContext(state);
     const viz = registry[state.role];
     state.dom.deck.dataset.mode = state.mode;
-    if (state.mode === "table") renderTable(state.dom.stage, tableSpec(state, ctx));
+    if (state.mode === "table") renderTable(state.dom.stage, tableSpec(state, ctx), state);
     else if (viz) {
       state.dom.stage.replaceChildren();
       viz.render(state.dom.stage, ctx, { first: !state.drawn });
@@ -585,11 +600,8 @@
       if (!items.length) body.append(el("p", "spc-empty", state.list === "blocked" ? tr("No live permit is blocked.") : tr("Nothing is waiting on another role.")));
       else {
         const ul = el("ul", "spc-panel__list spc-panel__list--grid");
-        items.forEach(function (it) {
-          const p = ctx.all.find(x => String(x.id) === it.id);
-          if (p) ul.append(permitItem(ctx, p));
-        });
         body.append(ul);
+        pageList(state, "list:" + state.list, body, ul, items.map(it => ctx.all.find(x => String(x.id) === it.id)).filter(Boolean).map(p => () => permitItem(ctx, p)), "permits");
       }
     }
     host.append(list, body);
@@ -622,16 +634,16 @@
     const shown = state.day ? (days.find(d => d.start === state.day) || { events: [] }).events : evs.slice(0, 12);
     if (!shown.length) { wrap.append(el("p", "spc-empty", tr("No recorded changes yet."))); return wrap; }
     const ol = el("ol", "spc-events");
-    shown.forEach(function (ev) {
+    wrap.append(ol);
+    pageList(state, "day:" + state.day, wrap, ol, shown.map(ev => () => {
       const li = el("li", "spc-event");
       const time = el("time", "spc-event__when", root.SafePermitStatus.formatDate(ev.time));
       time.dateTime = ev.at;
       const id = data("a", "spc-event__id", ev.permitId);
       id.href = detailHref(ctx.role, ev.permitId, "");
       li.append(time, id, el("span", "spc-event__what", ev.what), el("span", "spc-event__who", ev.actor));
-      ol.append(li);
-    });
-    wrap.append(ol);
+      return li;
+    }), "events");
     return wrap;
   }
 
@@ -682,7 +694,7 @@
     if (!D()) return false;
     let state = states.get(container);
     if (!state) {
-      state = { role, filters: {}, mode: "chart", selection: null, list: "blocked", open: {}, drawn: false, day: null };
+      state = { role, filters: {}, mode: "chart", selection: null, list: "blocked", open: {}, drawn: false, day: null, pages: {} };
       state.dom = skeleton(container, role);
       states.set(container, state);
       tooltip();
