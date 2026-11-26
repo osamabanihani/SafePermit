@@ -153,15 +153,21 @@
     const duration=new Date(p.end)-new Date();
     return Number.isFinite(duration)&&duration>0&&duration<=14400000;
   }
+  // One bounded page of permit cards at a time; the counts above and the search and status filters cover every permit (client-pager.js).
+  const PAGE_SIZE=50;
+  const pager=window.SafePermitPager?window.SafePermitPager.mount({host:listEl.parentElement,after:listEl,size:PAGE_SIZE,nounEn:"permits",scrollTo:listEl,onPage:function(){render();}}):null;
   function render() {
     const query=search.value.trim().toLowerCase(),state=filter.value;
-    const filtered=entries.filter(p=>(!query||[p.id,p.worker,p.site,p.type].join(' ').toLowerCase().includes(query))&&(!state||p.status===state)&&(!closureView||(['Active','Expired'].includes(p.status)&&(p.report||p.closureRequest))));
+    const matching=entries.filter(p=>(!query||[p.id,p.worker,p.site,p.type].join(' ').toLowerCase().includes(query))&&(!state||p.status===state)&&(!closureView||(['Active','Expired'].includes(p.status)&&(p.report||p.closureRequest))));
     for(const [id,status] of [['approvedCount','Approved'],['activeCount','Active'],['closedCount','Closed'],['stoppedCount','Stopped']]) {
       const el=document.getElementById(id);if(el)el.textContent=entries.filter(p=>p.status===status).length;
     }
     document.getElementById('expiringCount').textContent=entries.filter(isExpiring).length;
-    if (listEl.dataset.listState === 'error' || listEl.dataset.listState === 'loading') return;
-    if(!filtered.length){listEl.innerHTML='<div class="active-empty" data-i18n-ignore>'+activationMessage(closureView?'No final reports or closure requests in this view. Reports appear here after the worker submits them.':'No permits match the current filters.',closureView?'لا توجد تقارير نهائية أو طلبات إغلاق في هذا العرض. تظهر التقارير هنا بعد أن يرسلها العامل.':'لا تطابق أي تصاريح المرشحات الحالية.')+'</div>';return;}
+    if (listEl.dataset.listState === 'error' || listEl.dataset.listState === 'loading') {if(pager)pager.hide();return;}
+    if(pager)pager.sync([query,state,closureView].join('|'));
+    const slice=pager?pager.update(matching.length):{start:0,end:matching.length};
+    const filtered=matching.slice(slice.start,slice.end);
+    if(!matching.length){listEl.innerHTML='<div class="active-empty" data-i18n-ignore>'+activationMessage(closureView?'No final reports or closure requests in this view. Reports appear here after the worker submits them.':'No permits match the current filters.',closureView?'لا توجد تقارير نهائية أو طلبات إغلاق في هذا العرض. تظهر التقارير هنا بعد أن يرسلها العامل.':'لا تطابق أي تصاريح المرشحات الحالية.')+'</div>';return;}
     listEl.innerHTML=filtered.map(p=>{
       const validity=expirationCheck(p.end);
       const notStarted=startCheck(p.start);

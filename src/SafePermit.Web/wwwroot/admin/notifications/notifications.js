@@ -30,8 +30,13 @@ if(actor){
 const list=document.getElementById('notificationList'),filter=document.getElementById('notificationFilter'),feedback=document.getElementById('notificationFeedback');
 const pick=(en,ar)=>document.documentElement?.lang==='ar'?ar:en;
 function escapeHTML(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+// One bounded page of notifications at a time; the filter and Mark all as read cover every notification (client-pager.js).
+const pager=window.SafePermitPager?window.SafePermitPager.mount({host:list.parentElement,after:list,size:50,nounEn:'notifications',scrollTo:list,onPage:()=>render()}):null;
 function render(){
- const rows=items.filter(n=>filter.value==='all'||(filter.value==='unread'&&!n.read)||n.type===filter.value);
+ const matching=items.filter(n=>filter.value==='all'||(filter.value==='unread'&&!n.read)||n.type===filter.value);
+ if(pager)pager.sync(filter.value);
+ const slice=pager?pager.update(matching.length):{start:0,end:matching.length};
+ const rows=matching.slice(slice.start,slice.end);
  list.innerHTML=rows.map(n=>'<article class="notification-card '+(!n.read?'is-unread':'')+'" data-id="'+escapeHTML(n.id)+'"><div class="notification-icon">'+(n.type==='approval'?'A':'L')+'</div><div><h3>'+escapeHTML(n.title)+'</h3><p>'+escapeHTML(n.text)+'</p>'+
  (!n.read?'<button type="button" class="sp-btn sp-btn--secondary" data-i18n-ignore data-notification-read="'+escapeHTML(n.id)+'" aria-label="'+escapeHTML(pick('Mark notification read: ','تحديد الإشعار كمقروء: ')+n.title)+'">'+pick('Mark as read','تحديد كمقروء')+'</button>':'<span data-i18n-ignore>'+pick('Read','مقروء')+'</span>')+'</div><time>'+escapeHTML(n.time)+'</time></article>').join('')||'<div class="active-empty">'+pick('No notifications in this view.','لا توجد إشعارات في هذا العرض.')+'</div>';
 }

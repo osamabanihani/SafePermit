@@ -268,6 +268,9 @@
     }
   }
 
+  // One bounded page of permits is visible at a time; search, filters, sort, the summary and the count cover every permit in the queue (client-pager.js).
+  const PAGE_SIZE = 50;
+  const pager = window.SafePermitPager ? window.SafePermitPager.mount({ host: emptyState.parentElement, after: emptyState, size: PAGE_SIZE, nounEn: "permits", scrollTo: tableBody.closest("table") || tableBody , onPage: function () { applyQueue(); } }) : null;
   function applyQueue() {
     const term = search.value.trim().toLowerCase();
     const risk = riskFilter.value;
@@ -281,13 +284,14 @@
     });
 
     const sorted = sortRows(filtered.slice());
+    if (pager) pager.sync([term, risk, start, sortFilter.value].join("|"));
+    const slice = pager ? pager.update(sorted.length) : { start: 0, end: sorted.length };
+    const onPage = sorted.slice(slice.start, slice.end);
     rows.forEach(function (row) { row.classList.add("is-hidden"); });
-    sorted.forEach(function (row) {
-      row.classList.remove("is-hidden");
-      tableBody.appendChild(row);
-    });
+    sorted.forEach(function (row) { tableBody.appendChild(row); });
+    onPage.forEach(function (row) { row.classList.remove("is-hidden"); });
 
-    buildMobileCards(sorted);
+    buildMobileCards(onPage);
     emptyState.hidden = sorted.length !== 0;
     // An empty queue and an over-filtered queue need different words; "match your filters" is wrong when nothing is waiting.
     const emptyTitle = emptyState.querySelector("strong"), emptyText = emptyState.querySelector("p");
@@ -297,7 +301,7 @@
       emptyTitle.textContent = nothing ? (ar ? "لا توجد تصاريح بانتظار مراجعتك" : "No permits are waiting for your review") : (ar ? "لا توجد تصاريح تطابق المرشحات" : "No permits match your filters");
       emptyText.textContent = nothing ? (ar ? "ستظهر هنا التصاريح التي يرسلها العمال المكلّفون من طرفك." : "Permits sent by the workers you assigned will appear here.") : (ar ? "جرّب تغيير الخطورة أو مرشح وقت البدء أو كلمة البحث." : "Try changing the risk, start-time filter, or search term.");
     }
-    visibleCount.textContent = sorted.length === 1 ? "1 permit shown" : sorted.length + " permits shown";
+    visibleCount.textContent = sorted.length === 1 ? "1 permit shown" : sorted.length > PAGE_SIZE ? sorted.length + " permits match (" + PAGE_SIZE + " per page)" : sorted.length + " permits shown"
   }
 
   search.addEventListener("input", applyQueue);

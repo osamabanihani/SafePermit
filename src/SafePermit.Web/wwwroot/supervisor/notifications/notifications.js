@@ -136,6 +136,9 @@
     sidebarUnreadBadge.hidden = unread === 0;
   }
 
+  // One bounded page of notifications is visible at a time; the filter, the search, the counts and Mark all as read cover every notification (client-pager.js).
+  const PAGE_SIZE = 50;
+  const pager = window.SafePermitPager ? window.SafePermitPager.mount({ host: emptyState.parentElement, after: emptyState, size: PAGE_SIZE, nounEn: "notifications" , onPage: function () { applyFilters(); } }) : null;
   function applyFilters() {
     const searchValue = searchInput.value.trim().toLowerCase();
     let shown = 0;
@@ -161,12 +164,19 @@
       }
     });
 
+    const matched = notificationItems.filter(function (item) { return !item.classList.contains("is-hidden"); });
+    if (pager) pager.sync([activeFilter, searchValue].join("|"));
+    const slice = pager ? pager.update(matched.length) : { start: 0, end: matched.length };
+    matched.forEach(function (item, index) { item.classList.toggle("is-hidden", index < slice.start || index >= slice.end); });
+
     emptyState.hidden = shown !== 0;
 
     visibleCount.textContent =
       shown === 1
         ? "1 notification shown"
-        : shown + " notifications shown";
+        : shown > PAGE_SIZE
+          ? shown + " notifications match (" + PAGE_SIZE + " per page)"
+          : shown + " notifications shown";
   }
 
   function markAsRead(item) {

@@ -345,6 +345,9 @@
     }
   }
 
+  // One bounded page of permits is visible at a time; search, filters, sort, the summary and the count cover every permit in the queue (client-pager.js).
+  const PAGE_SIZE = 50;
+  const pager = window.SafePermitPager ? window.SafePermitPager.mount({ host: emptyState.parentElement, after: emptyState, size: PAGE_SIZE, nounEn: "permits", scrollTo: tableBody.closest("table") || tableBody , onPage: function () { applyFilters(); } }) : null;
   function applyFilters() {
     const rows = getRows();
     const term = search.value.trim().toLowerCase();
@@ -360,15 +363,16 @@
 
     const sorted = sortRows(filtered.slice());
 
+    if (pager) pager.sync([term, risk, checklist, sortFilter.value].join("|"));
+    const slice = pager ? pager.update(sorted.length) : { start: 0, end: sorted.length };
+    const onPage = sorted.slice(slice.start, slice.end);
     rows.forEach(function (row) { row.classList.add("is-hidden"); });
-    sorted.forEach(function (row) {
-      row.classList.remove("is-hidden");
-      tableBody.appendChild(row);
-    });
+    sorted.forEach(function (row) { tableBody.appendChild(row); });
+    onPage.forEach(function (row) { row.classList.remove("is-hidden"); });
 
-    buildMobileCards(sorted);
+    buildMobileCards(onPage);
     emptyState.hidden = sorted.length !== 0;
-    visibleCount.textContent = sorted.length === 1 ? "1 permit shown" : sorted.length + " permits shown";
+    visibleCount.textContent = sorted.length === 1 ? "1 permit shown" : sorted.length > PAGE_SIZE ? sorted.length + " permits match (" + PAGE_SIZE + " per page)" : sorted.length + " permits shown"
   }
 
   search.addEventListener("input", applyFilters);

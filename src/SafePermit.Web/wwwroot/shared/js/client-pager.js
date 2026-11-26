@@ -22,7 +22,7 @@
     root.history[push ? "pushState" : "replaceState"](null, "", url.href);
   }
   function mount(options) {
-    var size = options.size || 50, page = readPage(), total = 0, lastPages = 1;
+    var size = options.size || 50, page = readPage(), total = 0, lastPages = 1, lastKey = null;
     var nav = doc.createElement("nav");
     nav.className = "sp-pager"; nav.hidden = true; nav.setAttribute("data-i18n-ignore", "");
     var prev = doc.createElement("button"), next = doc.createElement("button"), status = doc.createElement("p");
@@ -40,12 +40,13 @@
     function draw() {
       var l = labels(), pages = Math.max(1, Math.ceil(total / size));
       lastPages = pages;
+      var shown = Math.min(page, pages);
       nav.hidden = total <= size;
       nav.setAttribute("aria-label", l.nav);
       prev.textContent = l.prev; next.textContent = l.next;
-      prev.setAttribute("aria-disabled", String(page <= 1)); next.setAttribute("aria-disabled", String(page >= pages));
-      var from = total === 0 ? 0 : (page - 1) * size + 1, to = Math.min(total, page * size);
-      status.textContent = l.page(page, pages) + " · " + l.range(from, to, total);
+      prev.setAttribute("aria-disabled", String(shown <= 1)); next.setAttribute("aria-disabled", String(shown >= pages));
+      var from = total === 0 ? 0 : (shown - 1) * size + 1, to = Math.min(total, shown * size);
+      status.textContent = l.page(shown, pages) + " · " + l.range(from, to, total);
     }
     function go(target, push) {
       var pages = Math.max(1, Math.ceil(total / size));
@@ -68,14 +69,18 @@
       /** The caller's list now has `count` items (after search and filters). Returns the slice to show. */
       update: function (count) {
         total = count; var pages = Math.max(1, Math.ceil(total / size));
-        if (page > pages) { page = pages; writePage(page, false); }
+        // An empty list means the data has not arrived yet (or nothing matches): keep the requested page so a refresh on ?page=2 survives the first draw.
+        if (total > 0 && page > pages) { page = pages; writePage(page, false); }
         draw();
-        return { page: page, start: (page - 1) * size, end: Math.min(total, page * size), size: size, total: total, pages: pages };
+        var shown = Math.min(page, pages);
+        return { page: shown, start: (shown - 1) * size, end: Math.min(total, shown * size), size: size, total: total, pages: pages };
       },
       /** The list cannot be shown right now (error, loading, nothing to show): hide the pager but keep the page number. */
       hide: function () { nav.hidden = true; },
       /** A search or filter changed: start again from page 1. */
-      reset: function () { if (page !== 1) { page = 1; writePage(1, false); } }
+      reset: function () { if (page !== 1) { page = 1; writePage(1, false); } },
+      /** Call before update() with a string that names the current search, filters and sort: a real change starts again from page 1, while the same key (a restore on back/forward, a refresh) keeps the page. */
+      sync: function (key) { if (lastKey !== null && key !== lastKey && page !== 1) { page = 1; writePage(1, false); } lastKey = key; }
     };
   }
   root.SafePermitPager = Object.freeze({ mount: mount, pageFromUrl: readPage });

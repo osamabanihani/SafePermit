@@ -417,21 +417,27 @@
     return card;
   }
 
-  function renderAudit(list) {
+  // One bounded page of events is shown at a time; the filters, the summary figures and Export CSV cover every matching event (client-pager.js).
+  const PAGE_SIZE = 50;
+  const pager = window.SafePermitPager ? window.SafePermitPager.mount({ host: auditEmpty.parentElement, after: auditEmpty, size: PAGE_SIZE, nounEn: "events", scrollTo: auditTableBody.closest("table") || auditTableBody, onPage: function () { renderAudit(getFilteredEvents()); } }) : null;
+  function renderAudit(all) {
     auditTableBody.innerHTML = "";
     auditMobileList.innerHTML = "";
+    if (pager) pager.sync([auditSearch.value, roleFilter.value, decisionFilter.value, statusFilter.value, sortFilter.value].join("|"));
+    const slice = pager ? pager.update(all.length) : { start: 0, end: all.length };
+    const list = all.slice(slice.start, slice.end);
 
     list.forEach(function (event) {
       auditTableBody.appendChild(buildAuditRow(event));
       auditMobileList.appendChild(buildMobileCard(event));
     });
 
-    auditEmpty.hidden = list.length !== 0;
+    auditEmpty.hidden = all.length !== 0;
 
     auditResultCount.textContent =
-      list.length === 1
+      all.length === 1
         ? "1 event"
-        : list.length + " events";
+        : all.length + " events";
   }
 
   function updateReports() {
