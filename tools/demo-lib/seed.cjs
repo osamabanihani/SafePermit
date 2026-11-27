@@ -108,7 +108,7 @@ async function seedCompany({ origin, admin, passwords, state, save, log, clock =
     if (!done('filled')) {
       await sessions.worker.call('PUT', `/api/permits/${rec.permitId}/details`, { plannedWorkerCount: 1 });
       await sessions.worker.call('PUT', `/api/permits/${rec.permitId}/risk`, { hazards: [] });
-      await sessions.worker.call('PUT', `/api/permits/${rec.permitId}/checklist`, { answers: CHECKLIST_CODES.map(item => ({ item, answer: item === 'loto' ? 'na' : 'yes', comment: null })) });
+      await sessions.worker.call('PUT', `/api/permits/${rec.permitId}/checklist`, { answers: CHECKLIST_CODES.map(item => ({ item, answer: item === 'loto' ? 'na' : 'yes', comment: item === 'loto' ? 'No stored energy on this task (test reason)' : null })) });
       mark('filled');
     }
     if (!done('submitted')) { await sessions.worker.call('POST', `/api/permits/${rec.permitId}/submit`); mark('submitted'); }

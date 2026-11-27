@@ -142,7 +142,7 @@ async function startHost({ port = 5301, env: extraEnv = {} } = {}) {
     if (stage === 'DRAFT') return { permit, task };
     await w.call('PUT', `/api/permits/${permit.id}/details`, { plannedWorkerCount: 1 });
     await w.call('PUT', `/api/permits/${permit.id}/risk`, { hazards: [] });
-    await w.call('PUT', `/api/permits/${permit.id}/checklist`, { answers: CODES.map(item => ({ item, answer: item === 'loto' ? 'na' : 'yes', comment: null })) });
+    await w.call('PUT', `/api/permits/${permit.id}/checklist`, { answers: CODES.map(item => ({ item, answer: item === 'loto' ? 'na' : 'yes', comment: item === 'loto' ? 'No stored energy on this task (test reason)' : null })) });
     await w.call('POST', `/api/permits/${permit.id}/submit`);
     const steps = [['PENDING_SAFETY_REVIEW', world.sessions.supervisor], ['PENDING_ADMIN_APPROVAL', world.sessions.safety], ['APPROVED', world.sessions.admin]];
     const target = stage === 'ACTIVE' ? 'APPROVED' : stage;

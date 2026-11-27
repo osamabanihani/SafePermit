@@ -137,11 +137,16 @@
     if (answer === "no") {
       if(item.dataset.required==='true')error.textContent=document.documentElement.lang==='ar'?'هذا ضبط إلزامي غير مستوفى. سجّل السبب واحفظ المسودة؛ يلزم استيفاء الضبط قبل المتابعة. التعليق ليس موافقة استثنائية.':'This mandatory control is unmet. Record the reason and save a draft; resolve the control before continuing. A comment is not a waiver.';
       note.hidden = false;
+    } else if (answer === "na" && item.dataset.required === "true") {
+      // G02: a mandatory item may be marked not applicable only with a written reason.
+      note.hidden = false;
+      error.textContent = document.documentElement.lang === 'ar' ? 'اكتب سبب عدم انطباق هذا البند الإلزامي (نص عربي غير مراجَع).' : 'Write why this mandatory item does not apply.';
     } else {
       note.hidden = true;
     }
 
-    if (answer && !(answer==='no'&&item.dataset.required==='true')) {
+    const naNeedsReason = answer === 'na' && item.dataset.required === 'true' && !item.querySelector('textarea')?.value.trim();
+    if (answer && !(answer==='no'&&item.dataset.required==='true') && !naNeedsReason) {
       error.textContent = "";
     }
 
@@ -181,7 +186,7 @@
 
       if (
         item.dataset.required === "true" &&
-        (answer === "yes" || answer === "na")
+        (answer === "yes" || (answer === "na" && item.querySelector("textarea")?.value.trim()))
       ) {
         mandatoryComplete += 1;
       }
@@ -290,6 +295,18 @@
         return;
       }
 
+      if (required && answer === "na" && (!note || note.value.trim() === "")) {
+        valid = false;
+        item.classList.add("has-error");
+        error.textContent = translateValue("Add a comment explaining this answer.");
+
+        if (!firstInvalid) {
+          firstInvalid = item;
+        }
+
+        return;
+      }
+
       if (answer === "no" && note && note.value.trim() === "") {
         valid = false;
         item.classList.add("has-error");
@@ -369,7 +386,9 @@
         updateProgress(false);
         const error = item.querySelector(".checklist-error");
 
-        if (textarea.value.trim() !== "" && !(getAnswer(item)==='no'&&item.dataset.required==='true')) {
+        if (textarea.value.trim() === "" && getAnswer(item) === 'na' && item.dataset.required === 'true') {
+          error.textContent = document.documentElement.lang === 'ar' ? 'اكتب سبب عدم انطباق هذا البند الإلزامي (نص عربي غير مراجَع).' : 'Write why this mandatory item does not apply.';
+        } else if (textarea.value.trim() !== "" && !(getAnswer(item)==='no'&&item.dataset.required==='true')) {
           error.textContent = "";
           item.classList.remove("has-error");
         }

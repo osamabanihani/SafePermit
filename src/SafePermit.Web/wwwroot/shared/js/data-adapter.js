@@ -255,7 +255,8 @@
     if(!checklist||checklist.confirmed!==true||!Array.isArray(answers)||!answers.length||new Set(answers.map(a=>a?.item)).size!==answers.length||
         answers.some(a=>!a||typeof a.item!=='string'||!a.item.trim()||typeof a.required!=='boolean'||
           !(a.required?['yes','na']:['yes','no','na']).includes(String(a.answer||'').toLowerCase())||
-          (String(a.answer).toLowerCase()==='no'&&!String(a.comment||'').trim())))
+          (String(a.answer).toLowerCase()==='no'&&!String(a.comment||'').trim())||
+          (a.required&&String(a.answer).toLowerCase()==='na'&&!String(a.comment||'').trim())))
       throw Error('Complete and confirm the Safety Checklist before submitting.');
     if(input.basicInfo.assignmentId) {
       const mandatory=['ppe','isolation','loto','barricade','tools','access','emergency','toolbox'];
@@ -314,7 +315,8 @@
         typeof item.required === 'boolean' &&
         ['yes','no','na'].includes(String(item.answer || '').trim().toLowerCase()) &&
         (!item.required || ['yes','na'].includes(String(item.answer).trim().toLowerCase())) &&
-        (String(item.answer).trim().toLowerCase()!=='no' || String(item.comment||'').trim())));
+        (String(item.answer).trim().toLowerCase()!=='no' || String(item.comment||'').trim()) &&
+        (!item.required || String(item.answer).trim().toLowerCase()!=='na' || String(item.comment||'').trim())));
   }
   // True only when a complete scheduled end exists and is already in the past. Unreadable schedules are
   // rejected separately by validateBasicInfo, so this never treats missing data as "not expired".

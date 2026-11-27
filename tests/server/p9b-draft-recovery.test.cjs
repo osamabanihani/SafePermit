@@ -147,7 +147,7 @@ test('P9-B authenticated task-bound draft and recovery coverage', { timeout: 900
     await t.test('D24: consumed bytes cannot resubmit; newer concurrent recovery and additional-risk data survive actual submission',async()=>{
       await b.goto('/worker/tasks/');await reset();await open();await saveBasic();await b.goto(RISK);
       await b.eval(()=>riskForm.requestSubmit());await b.until(()=>location.pathname.endsWith('/safety-checklist/'),'checklist');
-      await b.eval(()=>{for(const name of new Set([...document.querySelectorAll('input[type=radio]')].map(r=>r.name))){const r=document.querySelector('input[name="'+name+'"][value="'+(name==='loto'?'na':'yes')+'"]');r.click();}workerConfirmation.click();document.getElementById('checklistForm').requestSubmit();});
+      await b.eval(()=>{for(const name of new Set([...document.querySelectorAll('input[type=radio]')].map(r=>r.name))){const r=document.querySelector('input[name="'+name+'"][value="'+(name==='loto'?'na':'yes')+'"]');r.click();if(name==='loto'){const t=r.closest('.checklist-item')?.querySelector('textarea');if(t){t.value='No stored energy on this task (test reason)';t.dispatchEvent(new Event('input',{bubbles:true}));}}}workerConfirmation.click();document.getElementById('checklistForm').requestSubmit();});
       await b.until(()=>location.pathname.endsWith('/review-submit/'),'review');
       await b.eval(()=>{
         const original=window.fetch;window.p9bCalls=0;

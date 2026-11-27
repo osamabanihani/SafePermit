@@ -77,6 +77,8 @@ public sealed class PermitService(SafePermitDbContext db, PermitConfiguration co
             if (answer is not ("yes" or "no" or "na")) return (null, new ErrorResponse("CHECKLIST_INCOMPLETE", $"\"{item.Prompt}\": answer Yes, No or Not applicable."));
             if (item.Required && answer == "no") return (null, new ErrorResponse("CHECKLIST_REQUIRED_NOT_MET", $"\"{item.Prompt}\" is a mandatory safety requirement that must be met before the permit continues."));
             if (answer == "no" && string.IsNullOrWhiteSpace(given[0].Comment)) return (null, new ErrorResponse("CHECKLIST_COMMENT_REQUIRED", $"\"{item.Prompt}\": explain why the answer is No."));
+            // G02: a mandatory item may be marked not applicable only with a written reason; who may allow it is still an HSE decision.
+            if (item.Required && answer == "na" && string.IsNullOrWhiteSpace(given[0].Comment)) return (null, new ErrorResponse("CHECKLIST_COMMENT_REQUIRED", $"\"{item.Prompt}\": explain why this mandatory item is not applicable."));
         }
         return (raw, null);
     }
@@ -93,7 +95,7 @@ public sealed class PermitService(SafePermitDbContext db, PermitConfiguration co
         var answers = await db.PermitChecklistResponses.AsNoTracking().Where(r => r.PermitId == permitId && r.CompletedAt != null).ToListAsync(cancel);
         var items = await (from r in db.PermitChecklistResponses.AsNoTracking() join i in db.ChecklistTemplateItems on r.TemplateItemId equals i.Id where r.PermitId == permitId select new { i.Code, i.IsRequired, r.YesNoNa, r.Notes, r.CompletedAt }).ToListAsync(cancel);
         if (items.Count != PermitConfiguration.Checklist.Count || answers.Count != items.Count) return false;
-        return items.All(i => i.YesNoNa is "YES" or "NA" or "NO" && (!i.IsRequired || i.YesNoNa != "NO") && (i.YesNoNa != "NO" || !string.IsNullOrWhiteSpace(i.Notes)));
+        return items.All(i => i.YesNoNa is "YES" or "NA" or "NO" && (!i.IsRequired || i.YesNoNa != "NO") && (i.YesNoNa != "NO" || !string.IsNullOrWhiteSpace(i.Notes)) && (!i.IsRequired || i.YesNoNa != "NA" || !string.IsNullOrWhiteSpace(i.Notes)));
     }
 
     // ---------------------------------------------------------------- state changes

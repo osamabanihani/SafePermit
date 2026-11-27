@@ -76,9 +76,9 @@ internal static class PermitListReader
             var checklist = itemsByTemplate[p.ChecklistTemplateId ?? ""].SelectMany(i => byItem[i.Id].DefaultIfEmpty()
                 .Select(r => new ChecklistAnswer(i.Code, i.Prompt, i.IsRequired, r?.YesNoNa, r?.Notes))).ToList();
             var joined = answerRows.Where(r => itemsById.ContainsKey(r.TemplateItemId)).ToList();
-            // Exactly the existing ChecklistCompleteAsync predicate, including its LEGACY NA semantics.
+            // Exactly the existing ChecklistCompleteAsync predicate (G02: a mandatory NA needs a reason).
             var confirmed = joined.Count == PermitConfiguration.Checklist.Count && answerRows.Count(r => r.CompletedAt != null) == joined.Count
-                && joined.All(r => r.YesNoNa is "YES" or "NA" or "NO" && (!itemsById[r.TemplateItemId].IsRequired || r.YesNoNa != "NO") && (r.YesNoNa != "NO" || !string.IsNullOrWhiteSpace(r.Notes)));
+                && joined.All(r => r.YesNoNa is "YES" or "NA" or "NO" && (!itemsById[r.TemplateItemId].IsRequired || r.YesNoNa != "NO") && (r.YesNoNa != "NO" || !string.IsNullOrWhiteSpace(r.Notes)) && (!itemsById[r.TemplateItemId].IsRequired || r.YesNoNa != "NA" || !string.IsNullOrWhiteSpace(r.Notes)));
             var suspension = p.Status == PermitStatus.Stopped ? suspensions[p.Id].FirstOrDefault() : null;
             var latestResume = resumes[p.Id].FirstOrDefault();
             var resume = latestResume != null && (p.Status == PermitStatus.Stopped || latestResume.Status != SafetyStatus.ResumePending) ? latestResume : null;

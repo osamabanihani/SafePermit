@@ -454,7 +454,7 @@
       if (answer.required) {
         mandatoryTotal += 1;
 
-        if (answer.answer === "yes" || answer.answer === "na") {
+        if (answer.answer === "yes" || (answer.answer === "na" && String(answer.comment || "").trim())) {
           mandatoryComplete += 1;
         }
       }

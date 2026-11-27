@@ -35,7 +35,7 @@ public sealed partial class PermitsApiTests(AppFixture app)
 
     private static readonly string[] Codes = ["ppe", "isolation", "loto", "barricade", "tools", "access", "lighting", "emergency", "housekeeping", "toolbox"];
     // LOTO defaults to "not applicable": a "yes" needs a verified isolation record from the Safety Officer (see the safety tests).
-    private static object[] Answers(string answer = "yes", string loto = "na") => Codes.Select(c => (object)new { item = c, answer = c == "loto" ? loto : answer, comment = (string?)null }).ToArray();
+    private static object[] Answers(string answer = "yes", string loto = "na") => Codes.Select(c => { var given = c == "loto" ? loto : answer; return (object)new { item = c, answer = given, comment = given == "na" ? "No stored energy on this task; reason recorded by the worker" : (string?)null }; }).ToArray();
     private static object Details(int workers = 2, string ppe = "Gloves, helmet, glasses", string emergency = "Muster at gate B and call the control room", string work = "Replace the isolation valve on line 4") =>
         new { workDetails = work, plannedWorkerCount = workers, toolsAndEquipment = "Spanner set", requiredPpe = ppe, emergencyInstructions = emergency };
 
@@ -247,8 +247,11 @@ public sealed partial class PermitsApiTests(AppFixture app)
         Assert.Equal("CHECKLIST_INCOMPLETE", await Code(await PutAsync(f.Worker, $"/api/permits/{id}/checklist", new { answers = Answers("maybe") })));
         Assert.Equal("CHECKLIST_REQUIRED_NOT_MET", await Code(await PutAsync(f.Worker, $"/api/permits/{id}/checklist", new { answers = Codes.Select(c => (object)new { item = c, answer = c == "ppe" ? "no" : "yes", comment = "explained" }).ToArray() })));
         Assert.Equal("CHECKLIST_COMMENT_REQUIRED", await Code(await PutAsync(f.Worker, $"/api/permits/{id}/checklist", new { answers = Codes.Select(c => (object)new { item = c, answer = c == "lighting" ? "no" : "yes", comment = (string?)null }).ToArray() })));
-        // "No" on an optional item with a comment, and "not applicable" on mandatory items, are accepted.
-        var accepted = await PutAsync(f.Worker, $"/api/permits/{id}/checklist", new { answers = Codes.Select(c => (object)new { item = c, answer = c == "lighting" ? "no" : "na", comment = c == "lighting" ? "Daylight work only" : null }).ToArray() });
+        // G02: "not applicable" on a mandatory item needs a written reason (like "No"); a blank or whitespace reason is refused.
+        Assert.Equal("CHECKLIST_COMMENT_REQUIRED", await Code(await PutAsync(f.Worker, $"/api/permits/{id}/checklist", new { answers = Codes.Select(c => (object)new { item = c, answer = c == "lighting" ? "no" : "na", comment = c == "lighting" ? "Daylight work only" : (string?)null }).ToArray() })));
+        Assert.Equal("CHECKLIST_COMMENT_REQUIRED", await Code(await PutAsync(f.Worker, $"/api/permits/{id}/checklist", new { answers = Codes.Select(c => (object)new { item = c, answer = c == "lighting" ? "no" : "na", comment = c == "lighting" ? "Daylight work only" : "   " }).ToArray() })));
+        // "No" on an optional item with a comment, and "not applicable" on mandatory items with a reason, are accepted.
+        var accepted = await PutAsync(f.Worker, $"/api/permits/{id}/checklist", new { answers = Codes.Select(c => (object)new { item = c, answer = c == "lighting" ? "no" : "na", comment = c == "lighting" ? "Daylight work only" : "Not part of this task" }).ToArray() });
         Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
     }
 

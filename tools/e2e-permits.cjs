@@ -90,7 +90,7 @@ function session() {
       }, { radioName, commentId, wantConfirm });
     };
     const continueChecklist = () => b.eval(() => {
-      for (const n of new Set([...document.querySelectorAll('input[type=radio]')].map(r => r.name))) { const radios = [...document.querySelectorAll('input[type=radio][name=' + n + ']')]; if (!radios.some(x => x.checked)) radios.find(x => x.value === (n === 'loto' ? 'na' : 'yes')).click(); }
+      for (const n of new Set([...document.querySelectorAll('input[type=radio]')].map(r => r.name))) { const radios = [...document.querySelectorAll('input[type=radio][name=' + n + ']')]; if (!radios.some(x => x.checked)) { const pick = radios.find(x => x.value === (n === 'loto' ? 'na' : 'yes')); pick.click(); if (n === 'loto') { const t = pick.closest('.checklist-item')?.querySelector('textarea'); if (t) { t.value = 'No stored energy on this task (test reason)'; t.dispatchEvent(new Event('input', { bubbles: true })); } } } }
       const c = document.getElementById('workerConfirmation'); if (!c.checked) c.click();
       [...document.querySelectorAll('button')].find(x => /Continue to Review/.test(x.textContent)).click();
     });
@@ -342,7 +342,7 @@ function session() {
     const draft3 = await own.worker.call('POST', '/api/permits', { taskId: task3.id });
     await own.worker.call('PUT', `/api/permits/${draft3.id}/details`, { plannedWorkerCount: 1 });
     await own.worker.call('PUT', `/api/permits/${draft3.id}/risk`, { hazards: [] });
-    await own.worker.call('PUT', `/api/permits/${draft3.id}/checklist`, { answers: codes.map(item => ({ item, answer: item === 'loto' ? 'na' : 'yes', comment: null })) });
+    await own.worker.call('PUT', `/api/permits/${draft3.id}/checklist`, { answers: codes.map(item => ({ item, answer: item === 'loto' ? 'na' : 'yes', comment: item === 'loto' ? 'No stored energy on this task (test reason)' : null })) });
     await own.worker.call('POST', `/api/permits/${draft3.id}/submit`);
     for (const reviewer of [own.supervisor, own.safety, admin]) await reviewer.call('POST', `/api/permits/${draft3.id}/decision`, { decision: 'approve', comment: 'Approved.' });
     await admin.call('POST', `/api/permits/${draft3.id}/activate`, {});
