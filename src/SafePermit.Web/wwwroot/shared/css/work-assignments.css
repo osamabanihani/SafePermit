@@ -162,3 +162,16 @@ html[dir=rtl] .sp-task-group[data-group=review] .sp-task-group__title{box-shadow
 .sp-assignees__list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:8px}
 .sp-supervisor-task .sp-assignee{padding:10px 12px;border:1px solid var(--sp-border);border-radius:var(--radius-card);background:var(--sp-bg)}
 .sp-assignee__side{margin-inline-start:0;flex:1 1 100%;justify-content:space-between}
+/* Video meeting block under a task (server mode): a labelled grid that reads the same in LTR and RTL, with one clear primary action. */
+.sp-task-meeting{display:grid;gap:10px;justify-items:start;margin-top:14px;padding-top:14px;border-top:1px solid var(--sp-border)}
+.sp-task-meeting:empty{display:none}
+.sp-task-meeting h4{margin:0;font-size:.75rem;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--sp-text-soft)}
+.sp-task-meeting p{margin:0;overflow-wrap:anywhere}
+.sp-task-meeting [role=status][data-error=true]{color:var(--sp-danger)}
+.sp-task-meeting__form{display:grid;grid-template-columns:minmax(0,15rem) minmax(0,7rem) minmax(12rem,1fr);gap:12px 14px;align-items:end;width:100%}
+.sp-task-meeting__form label{display:grid;gap:6px;font-size:.8125rem;font-weight:650;color:var(--sp-text-soft)}
+.sp-task-meeting__form input{width:100%;min-width:0;min-height:44px;padding:10px 12px;border:1px solid var(--sp-border);border-radius:var(--radius-control);background:var(--sp-bg);color:var(--sp-text);font:inherit}
+.sp-task-meeting__form input:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}
+.sp-task-meeting__form label{grid-row:1}
+.sp-task-meeting__form .sp-btn{grid-column:1/-1;grid-row:2;justify-self:start;min-height:44px;padding-inline:20px}
+@media (max-width:760px){.sp-task-meeting__form{grid-template-columns:1fr}.sp-task-meeting__form label,.sp-task-meeting__form .sp-btn{grid-row:auto}.sp-task-meeting__form .sp-btn{justify-self:stretch}}
