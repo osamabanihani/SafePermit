@@ -656,7 +656,7 @@
           whyFallback: "Missing scores make it impossible to compare the risk before and after controls.",
           action: { kind: "link", href: "../risk-assessment/", labelKey: "worker.create_permit.review_submit.complete_scoring", labelFallback: "Complete Scoring" }
         });
-      } else if (residual >= initial) {
+      } else if (residual >= initial && !(initial === 1 && residual === 1)) {
         addAiFinding(findings, {
           key: "not-reduced-" + index,
           severity: "attention",

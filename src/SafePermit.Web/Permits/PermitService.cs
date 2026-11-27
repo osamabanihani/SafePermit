@@ -61,7 +61,7 @@ public sealed class PermitService(SafePermitDbContext db, PermitConfiguration co
             int[] ratings = [h.InitialLikelihood, h.InitialSeverity, h.ResidualLikelihood, h.ResidualSeverity];
             if (ratings.Any(r => r is < 1 or > 5)) return (null, new ErrorResponse("HAZARD_RATINGS", $"Hazard {n}: rate likelihood and severity before and after the controls (1 to 5)."));
             var initial = h.InitialLikelihood * h.InitialSeverity; var residual = h.ResidualLikelihood * h.ResidualSeverity;
-            if (residual >= 10 || residual >= initial) return (null, new ErrorResponse("HAZARD_RESIDUAL", $"Hazard {n}: the controls must bring the risk below 10 and below the starting score."));
+            if (residual >= 10 || (residual >= initial && !(initial == 1 && residual == 1))) return (null, new ErrorResponse("HAZARD_RESIDUAL", $"Hazard {n}: the controls must bring the risk below 10 and below the starting score (a starting score that is already 1 cannot be reduced and stays 1)."));
         }
         return (raw, null);
     }
@@ -87,7 +87,7 @@ public sealed class PermitService(SafePermitDbContext db, PermitConfiguration co
     public async Task<bool> RiskAcceptableAsync(string permitId, CancellationToken cancel)
     {
         var rows = await db.RiskAssessments.AsNoTracking().Where(r => r.PermitId == permitId).ToListAsync(cancel);
-        return rows.Count > 0 && rows.All(r => r.ResidualRiskScore is >= 1 and < 10 && r.ResidualRiskScore < r.RiskScore && r.RiskScore is >= 1 and <= 25);
+        return rows.Count > 0 && rows.All(r => r.ResidualRiskScore is >= 1 and < 10 && (r.ResidualRiskScore < r.RiskScore || (r.RiskScore == 1 && r.ResidualRiskScore == 1)) && r.RiskScore is >= 1 and <= 25);
     }
 
     public async Task<bool> ChecklistCompleteAsync(string permitId, CancellationToken cancel)

@@ -162,6 +162,7 @@
     value.dir='ltr';value.textContent=initialValue+' → '+residualValue;
     help.textContent=ar?(worse?'بعد الإجراءات أصبحت الدرجة أعلى. راجع الاحتمالية والشدة والإجراءات؛ لا تخفّض رقمًا فقط لاجتياز النموذج.':equal?'لم تتغير الدرجة. راجع التقييم والإجراءات مع المشرف؛ سياسة النموذج الحالية تتطلب انخفاض الدرجة.':residualValue>=10?'انخفضت الدرجة لكنها ما زالت لا تحقق حد القبول الحالي. راجع التقييم مع المشرف.':'انخفضت الدرجة وتحقق شرط الدرجات عدديًا. هذا لا يثبت تطبيق الإجراءات ولا يسمح ببدء العمل.'):
       (worse?'The after-controls score is higher. Review both ratings and the controls; do not lower a number just to pass.':equal?'The score did not change. Review the assessment and controls with your supervisor; the current model requires a lower score.':residualValue>=10?'The score decreased but remains above the current acceptance threshold. Review it with your supervisor.':'The score decreased and meets the numeric rule. This does not verify controls or authorize work.');
+    if(initialValue===1&&residualValue===1){impact.classList.remove('is-worse');title.textContent=ar?'الدرجة في حدها الأدنى (نص عربي غير مراجَع)':'Score already at the minimum';help.textContent=ar?'الدرجة الأولية هي الأدنى أصلًا (1) فلا يمكن خفضها. أبقِ إجراءات التحكم التي تحافظ عليها (نص عربي غير مراجَع).':'The starting score is already the lowest possible (1), so it cannot be reduced. Keep the controls that hold it there.';}
   }
 
   function calculateCard(card) {
@@ -501,7 +502,8 @@
           Number(card.querySelector(".residual-likelihood").value) *
           Number(residualSeverity.value);
 
-        if (residualValue < initialValue && residualValue < 10) {
+        // G03: a starting score already at the minimum (1) cannot be reduced, so a residual of 1 is accepted.
+        if ((residualValue < initialValue || (initialValue === 1 && residualValue === 1)) && residualValue < 10) {
           return;
         }
 

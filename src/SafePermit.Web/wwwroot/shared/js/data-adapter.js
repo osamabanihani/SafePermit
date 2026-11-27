@@ -333,7 +333,7 @@
       typeof h.controls==='string' && h.controls.trim() &&
       Number.isInteger(Number(h.initialScore)) && Number(h.initialScore)>=1 && Number(h.initialScore)<=25 &&
       Number.isInteger(Number(h.residualScore)) && Number(h.residualScore)>=1 &&
-      Number(h.residualScore)<10 && Number(h.residualScore)<Number(h.initialScore)));
+      Number(h.residualScore)<10 && (Number(h.residualScore)<Number(h.initialScore) || (Number(h.initialScore)===1 && Number(h.residualScore)===1))));
   }
   function applyDecision(record, role) {
     if (!record || record.permitId == null || !String(record.permitId).trim()) throw new TypeError("Decision permitId is required");

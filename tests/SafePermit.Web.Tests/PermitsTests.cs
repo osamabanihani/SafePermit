@@ -239,6 +239,10 @@ public sealed partial class PermitsApiTests(AppFixture app)
         Assert.Equal("WORKER_COUNT", await Code(await PutAsync(f.Worker, $"/api/permits/{id}/details", Details(workers: 51))));
 
         Assert.Equal("HAZARD_RESIDUAL", await Code(await PutAsync(f.Worker, $"/api/permits/{id}/risk", new { hazards = new[] { Hazard(il: 5, isv: 5, rl: 4, rs: 3) } })));
+        // G03: when the starting score is already the minimum (1x1) it cannot be reduced, so an equal residual of 1 is accepted. Any other equal or higher residual is still refused.
+        Assert.Equal(HttpStatusCode.OK, (await PutAsync(f.Worker, $"/api/permits/{id}/risk", new { hazards = new[] { Hazard(il: 1, isv: 1, rl: 1, rs: 1) } })).StatusCode);
+        Assert.Equal("HAZARD_RESIDUAL", await Code(await PutAsync(f.Worker, $"/api/permits/{id}/risk", new { hazards = new[] { Hazard(il: 1, isv: 2, rl: 1, rs: 2) } })));
+        Assert.Equal("HAZARD_RESIDUAL", await Code(await PutAsync(f.Worker, $"/api/permits/{id}/risk", new { hazards = new[] { Hazard(il: 1, isv: 1, rl: 1, rs: 2) } })));
         Assert.Equal("HAZARD_RATINGS", await Code(await PutAsync(f.Worker, $"/api/permits/{id}/risk", new { hazards = new[] { Hazard(il: 0) } })));
         Assert.Equal("HAZARD_NAME", await Code(await PutAsync(f.Worker, $"/api/permits/{id}/risk", new { hazards = new[] { Hazard("ab") } })));
         Assert.Equal("TOO_MANY_HAZARDS", await Code(await PutAsync(f.Worker, $"/api/permits/{id}/risk", new { hazards = Enumerable.Range(0, 21).Select(i => Hazard("Hazard " + i)).ToArray() })));
@@ -280,6 +284,17 @@ public sealed partial class PermitsApiTests(AppFixture app)
         // After submission the worker can no longer edit or submit again.
         Assert.Equal("PERMIT_LOCKED", await (await PutAsync(f.Worker, $"/api/permits/{id}/details", Details())).ErrorCodeAsync());
         Assert.Equal("PERMIT_LOCKED", await (await f.Worker.PostJsonAsync($"/api/permits/{id}/submit")).ErrorCodeAsync());
+    }
+
+    [Fact]
+    public async Task A_permit_whose_only_hazard_starts_at_the_minimum_score_can_be_submitted()
+    {
+        var f = await ReleasedTaskAsync();
+        var id = await DraftAsync(f);
+        await PutAsync(f.Worker, $"/api/permits/{id}/details", Details());
+        await PutAsync(f.Worker, $"/api/permits/{id}/checklist", new { answers = Answers() });
+        Assert.Equal(HttpStatusCode.OK, (await PutAsync(f.Worker, $"/api/permits/{id}/risk", new { hazards = new[] { Hazard(il: 1, isv: 1, rl: 1, rs: 1) } })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await f.Worker.PostJsonAsync($"/api/permits/{id}/submit")).StatusCode);
     }
 
     [Fact]
