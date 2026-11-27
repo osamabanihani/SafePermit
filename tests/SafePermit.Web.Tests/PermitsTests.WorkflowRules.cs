@@ -22,7 +22,7 @@ public sealed partial class PermitsApiTests
         return JsonSerializer.SerializeToElement(new
         {
             id = type.Id, name = type.Name, code = type.Code, status = type.IsActive ? "ACTIVE" : "INACTIVE", controlLevel = type.ControlLevel, validityHours = type.DefaultValidityHours,
-            description = type.Description ?? "", requiresIsolation = type.RequiresIsolation,
+            description = type.Description ?? "", requiresIsolation = type.RequiresIsolation, requiresGasTest = type.RequiresGasTest,
         });
     }
 
@@ -71,6 +71,51 @@ public sealed partial class PermitsApiTests
         Assert.Equal(HttpStatusCode.OK, (await f.Safety.PostJsonAsync($"/api/permits/{id}/decision", new { decision = "approve" })).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await f.Admin.PostJsonAsync($"/api/permits/{id}/decision", new { decision = "approve" })).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await f.Admin.PostJsonAsync($"/api/permits/{id}/activate")).StatusCode);
+    }
+
+    // G04 (interim, owner-chosen): a work type flagged "requires gas test" cannot pass the Safety stage until a safety gate is verified with written evidence.
+    // No limits, instruments or intervals are decided here; structured readings would need new columns (a migration) and an HSE-authored pack.
+    [Fact]
+    public async Task A_work_type_that_requires_a_gas_test_blocks_safety_approval_until_a_gate_is_verified_and_other_types_are_unchanged()
+    {
+        var f = await ReleasedTaskAsync();
+        var other = await ReleasedTaskAsync();
+        var type = await PermitTypeAsync(f.Admin, f.Scope.TypeId);
+        Assert.False(type.GetProperty("requiresGasTest").GetBoolean());                          // off by default
+        object Update(bool? gas) => new
+        {
+            name = type.GetProperty("name").GetString(), code = type.GetProperty("code").GetString(), status = type.GetProperty("status").GetString(), controlLevel = type.GetProperty("controlLevel").GetString(),
+            validityHours = type.GetProperty("validityHours").GetInt32(), description = type.GetProperty("description").GetString() is { Length: >= 10 } d ? d : "A permit type used by the test suite.", requiresGasTest = gas,
+        };
+        Assert.Equal(HttpStatusCode.Forbidden, (await PutAsync(f.Worker, $"/api/permit-types/{f.Scope.TypeId}", Update(true))).StatusCode);
+        Assert.False((await PermitTypeAsync(f.Admin, f.Scope.TypeId)).GetProperty("requiresGasTest").GetBoolean());
+        Assert.True((await Json(await PutAsync(f.Admin, $"/api/permit-types/{f.Scope.TypeId}", Update(true)))).GetProperty("requiresGasTest").GetBoolean());
+        Assert.Equal(HttpStatusCode.OK, (await PutAsync(f.Admin, $"/api/permit-types/{f.Scope.TypeId}", Update(null))).StatusCode);   // omitted = unchanged
+        Assert.True((await PermitTypeAsync(f.Admin, f.Scope.TypeId)).GetProperty("requiresGasTest").GetBoolean());
+        using (var scope = app.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<SafePermitDbContext>();
+            Assert.Contains(await db.AuditLogs.Where(a => a.EntityId == f.Scope.TypeId && a.Action == "PERMIT_TYPE_UPDATED").Select(a => a.NewValues).ToListAsync(), v => v != null && v.Contains("requiresGasTest"));
+        }
+
+        var id = await ReadyWithLotoAsync(f, loto: "na");
+        var otherId = await ReadyWithLotoAsync(other, loto: "na");
+        Assert.Equal(HttpStatusCode.OK, (await f.Supervisor.PostJsonAsync($"/api/permits/{id}/decision", new { decision = "approve" })).StatusCode);   // the supervisor stage stays exempt
+        Assert.Equal(HttpStatusCode.OK, (await other.Supervisor.PostJsonAsync($"/api/permits/{otherId}/decision", new { decision = "approve" })).StatusCode);
+        var review = await Json(await f.Safety.GetAsync($"/api/safety/review/{id}"));
+        Assert.False(review.GetProperty("eligible").GetBoolean());
+        Assert.Contains("Gas test record required", review.GetProperty("blockers").EnumerateArray().Select(x => x.GetString()));
+        var blocked = await f.Safety.PostJsonAsync($"/api/permits/{id}/decision", new { decision = "approve" });
+        Assert.Equal(HttpStatusCode.Conflict, blocked.StatusCode);
+        Assert.Equal("SAFETY_BLOCKED", await blocked.ErrorCodeAsync());
+        Assert.Equal(HttpStatusCode.OK, (await other.Safety.PostJsonAsync($"/api/permits/{otherId}/decision", new { decision = "approve" })).StatusCode);   // an unflagged type is unchanged
+
+        // A recorded but unverified gate still blocks; a verified one clears the gas blocker.
+        var gate = await SafetyOk(await f.Safety.PostJsonAsync("/api/safety/gates", new { permit = id, title = "Gas test", requiredEvidence = "Reading, instrument, location and time" }));
+        Assert.Equal(HttpStatusCode.Conflict, (await f.Safety.PostJsonAsync($"/api/permits/{id}/decision", new { decision = "approve" })).StatusCode);
+        await SafetyOk(await f.Safety.PostJsonAsync($"/api/safety/gates/{gate.GetProperty("id").GetString()}/verify", new { evidence = "Tested at the manhole, instrument QA-1, 10:30, reading recorded" }));
+        Assert.DoesNotContain("Gas test record required", (await Json(await f.Safety.GetAsync($"/api/safety/review/{id}"))).GetProperty("blockers").EnumerateArray().Select(x => x.GetString()));
+        Assert.Equal(HttpStatusCode.OK, (await f.Safety.PostJsonAsync($"/api/permits/{id}/decision", new { decision = "approve" })).StatusCode);
     }
 
     [Fact]

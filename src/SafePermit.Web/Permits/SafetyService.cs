@@ -56,6 +56,9 @@ public sealed class SafetyService(SafePermitDbContext db)
         var typeRequiresIsolation = await db.PermitTypes.AsNoTracking().AnyAsync(t => t.Id == permit.PermitTypeId && t.RequiresIsolation, cancel);
         var lotoRequired = (lotoAnswered || typeRequiresIsolation) && permit.Status is not (PermitStatus.PendingSupervisor or PermitStatus.Returned);
         var unverifiedGates = gates.Count(s => s != SafetyStatus.Verified);
+        // G04 (interim): a work type that requires a gas test needs at least one verified safety gate (the written gas-test record) once past the supervisor stage. No limits are decided here.
+        var typeRequiresGas = await db.PermitTypes.AsNoTracking().AnyAsync(t => t.Id == permit.PermitTypeId && t.RequiresGasTest, cancel);
+        var gasMissing = typeRequiresGas && !gates.Contains(SafetyStatus.Verified) && permit.Status is not (PermitStatus.PendingSupervisor or PermitStatus.Returned);
         var toVerify = isolations.Count(s => s is not (SafetyStatus.Verified or SafetyStatus.Released));
         var missing = lotoRequired && isolations.Count == 0;
         // High residual risk recorded against the permit, safety-passport competency, and SIMOPS conflicts (recorded or just detected).
@@ -75,6 +78,7 @@ public sealed class SafetyService(SafePermitDbContext db)
         if (permit.Status == PermitStatus.Stopped) blockers.Add(Stopped);
         if (openCases > 0) blockers.Add("Active stop-work case");
         if (unverifiedGates > 0) blockers.Add("Unverified safety gates");
+        if (gasMissing) blockers.Add("Gas test record required");
         if (toVerify > 0 || missing) blockers.Add("LOTO isolation verification required");
         if (competency) blockers.Add("Safety Passport competency verification required");
         if (highRisk) blockers.Add("High residual risk requires HSE review");
