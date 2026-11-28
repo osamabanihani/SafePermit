@@ -381,7 +381,7 @@
   function renderCompletion(permit) {
     const completion = window.SafePermitCompletion;
     let host = document.getElementById("workerCompletionReport");
-    if (!completion || !completion.REPORTABLE.includes(permit.status)) { if (host) host.hidden = true; return; }
+    if (!completion || (!completion.REPORTABLE.includes(permit.status) && !permit.completionReport)) { if (host) host.hidden = true; return; }
     if (!host) {
       host = document.createElement("section"); host.id = "workerCompletionReport"; host.className = "sp-worker-next-step sp-cr";
       (document.getElementById("workerNextStep") || document.querySelector(".details-hero")).after(host);

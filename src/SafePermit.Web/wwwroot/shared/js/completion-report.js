@@ -188,6 +188,22 @@
       box.append(verdict);
       if (report.review.comment) box.append(node('blockquote', report.review.comment));
     }
+    const earlier = Array.isArray(report.history) ? report.history.filter(Boolean) : [];
+    if (earlier.length) {
+      // Earlier revisions of the same report (each resubmission keeps the one it replaced), newest first, read only.
+      const wrap = node('div', undefined, 'sp-cr__history'); wrap.setAttribute('data-report-history', '');
+      wrap.append(node('h3', pick('Earlier versions', 'النسخ السابقة')));
+      const items = node('ul');
+      earlier.slice().reverse().forEach(old => {
+        const li = node('li');
+        const stamp = Number.isFinite(Date.parse(old.submittedAt)) ? new Date(old.submittedAt).toLocaleString(document.documentElement.lang === 'ar' ? 'ar-JO-u-nu-latn' : 'en-GB') : '';
+        li.append(node('strong', pick('Version ', 'النسخة ') + (old.revision || '')), document.createTextNode(' — ' + [stamp, old.submittedBy].filter(Boolean).join(' · ')));
+        if (old.notes) li.append(node('p', old.notes));
+        if (old.review) li.append(node('p', (old.review.decision === 'acknowledge' ? pick('Acknowledged', 'تم تأكيد الاستلام') : pick('Returned for clarification', 'أُعيد للتوضيح')) + (old.review.comment ? ' — ' + old.review.comment : ''), 'sp-cr__hint'));
+        items.append(li);
+      });
+      wrap.append(items); box.append(wrap);
+    }
     return box;
   }
 
