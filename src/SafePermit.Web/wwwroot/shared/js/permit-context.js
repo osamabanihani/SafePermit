@@ -198,7 +198,7 @@
         };
         if (role === "safety") {
           add("safety/risk-command-center/?id="+encodeURIComponent(id)+"#gates","Open linked safety controls","فتح ضوابط السلامة المرتبطة");
-          if (permit.status === "Stopped") add("safety/controlled-resume/?id="+encodeURIComponent(id),"Open controlled resume","فتح الاستئناف المضبوط");
+          if (permit.status === "Stopped") add("safety/controlled-resume/?id="+encodeURIComponent(id),"Open controlled resume","فتح الاستئناف المنضبط");
         }
         if (role === "admin" && permit.status === "Approved") add("admin/active-permits/?status=approved&q="+encodeURIComponent(id),"Open activation checks","فتح فحوص التفعيل");
         if (group.children.length) heading.parentElement.append(group);

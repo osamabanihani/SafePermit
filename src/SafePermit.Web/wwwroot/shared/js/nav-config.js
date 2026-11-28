@@ -67,7 +67,7 @@
       { id: "isolations", group: "control", en: "Digital LOTO", ar: "LOTO الرقمي", route: CC + "#isolations", icon: "loto" },
       { id: "passports", group: "control", en: "Safety passports", ar: "جوازات السلامة", route: CC + "#passports", icon: "users" },
       { id: "stopworks", group: "control", en: "Stop-Work center", ar: "مركز إيقاف العمل", route: CC + "#stopworks", icon: "lock" },
-      { id: "resume", group: "control", en: "Controlled resume", ar: "الاستئناف المضبوط", route: "safety/controlled-resume/", icon: "play" },
+      { id: "resume", group: "control", en: "Controlled resume", ar: "الاستئناف المنضبط", route: "safety/controlled-resume/", icon: "play" },
       { id: "incidents", group: "incidents", en: "Incidents & near misses", ar: "الحوادث وشبه الحوادث", route: CC + "#incidents", icon: "info" },
       { id: "actions", group: "incidents", en: "Compliance & actions", ar: "الامتثال والإجراءات", route: CC + "#actions", icon: "approval" },
       { id: "indicators", group: "insights", en: "Risk intelligence", ar: "تحليلات المخاطر", route: CC + "#indicators", icon: "reports" },
