@@ -137,3 +137,7 @@ No page uses `GET /api/permits/page`. Every permit list, history, queue, dashboa
 ### G05 audit (2026-12-01)
 - **Done:** read-only code audit and nine decision questions for HSE in `66-g05-isolation-semantics-audit.md`. No code changed.
 - **Open:** G05 stays waiting for the isolation engineer / HSE policy; Plan 62 M3 depends on it.
+
+### G06 audit (2026-12-01)
+- **Done:** read-only audit and nine decision questions in `67-g06-d3-issuance-audit.md`; no code changed.
+- **Open:** G06 stays waiting for HSE manager / site operations authority decisions (issuer identity doc 05, extension, handover, cutover).
