@@ -54,17 +54,15 @@ test('SIMOPS advisory evaluation panel against the real server', { timeout: 9000
       assert.deepEqual(b.errors, []);
     });
 
-    await t.test('the existing scan still works, marks the earlier result outdated, and the next evaluation shows the human-reviewable record as context', async () => {
+    await t.test('the existing scan still works and the shown result then re-evaluates itself, so the human-reviewable record appears as context (M2)', async () => {
       const before = await conflicts();
       await b.eval(() => document.getElementById('workflow-scan').click());
       await until(() => /Detected \d+ potential conflict/.test(document.getElementById('workflow-result').textContent), 'scan finished');
       assert.equal(await conflicts(), before + 1, 'the scan recorded exactly one OPEN record');
-      await until(() => !!document.querySelector('#simops-advisory .sp-advisory__stale'), 'result marked outdated');
-      assert.match((await panel()).text, /Safety records changed after this result/);
-      await run();
+      await until(() => /Existing review record: Open \(detected by the scan\)/.test(document.getElementById('simops-advisory').innerText) && document.getElementById('simops-advisory').getAttribute('aria-busy') === 'false', 'the panel re-evaluated by itself');
       const after = await panel();
       assert.equal(after.stale, false);
-      assert.match(after.text, /Existing review record: Open \(detected by the scan\)/);
+      assert.equal(await conflicts(), before + 1, 'the automatic re-evaluation created no further record');
     });
 
     await t.test('errors never leave an old result looking current: 503, 403, network failure, then recovery', async () => {

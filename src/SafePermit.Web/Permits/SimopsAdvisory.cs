@@ -19,7 +19,10 @@ public sealed record AdvisoryOverlap(DateTime Start, DateTime End, int Minutes);
 public sealed record AdvisoryReason(string Code, string WorkArea, string Text);
 /// <summary>The human decision that already exists for the pair, shown as context only (never changed or reinterpreted).</summary>
 public sealed record AdvisoryExistingRecord(string Id, string Status, int Version, string DetectionBasis);
-public sealed record AdvisoryPair(AdvisoryPermitView PermitA, AdvisoryPermitView PermitB, AdvisoryOverlap Overlap, AdvisoryReason Reason, AdvisoryExistingRecord? ExistingRecord, bool HumanReviewRequired);
+/// <summary>PairKey names the two permits; PairFingerprint also changes when either permit's version, status, area, task or schedule changes, so a changed pair never inherits an earlier notice or interpretation.</summary>
+public sealed record AdvisoryPair(AdvisoryPermitView PermitA, AdvisoryPermitView PermitB, AdvisoryOverlap Overlap, AdvisoryReason Reason, AdvisoryExistingRecord? ExistingRecord, bool HumanReviewRequired, string PairKey, string PairFingerprint);
+/// <summary>The cheap freshness check: the fingerprint the evaluation would carry now, without building pairs. Outdated is true only when the caller sent a fingerprint and it differs.</summary>
+public sealed record AdvisoryFreshness(string RuleVersion, DateTime CheckedAt, string CurrentFingerprint, bool Outdated);
 public sealed record AdvisoryIncompletePermit(string PermitNumber, IReadOnlyList<string> Reasons);
 public sealed record AdvisoryCoverage(string Scope, int LivePermitsInScope, int EvaluatedPermits, int MaxPermits, bool Limited, int PairsFound, int PairsReturned, int MaxPairs,
     IReadOnlyList<string> LiveStatuses, IReadOnlyList<AdvisoryIncompletePermit> IncompletePermits);
@@ -52,6 +55,12 @@ public static class SimopsAdvisoryRules
             .Select(p => (p.A, p.B, Start: p.A.PlannedStartAt > p.B.PlannedStartAt ? p.A.PlannedStartAt : p.B.PlannedStartAt, End: p.A.PlannedEndAt < p.B.PlannedEndAt ? p.A.PlannedEndAt : p.B.PlannedEndAt))
             .OrderBy(p => p.Start).ThenBy(p => p.A.Id, StringComparer.Ordinal).ThenBy(p => p.B.Id, StringComparer.Ordinal).ToList();
 
+    private static string Digest(string text) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)))[..24].ToLowerInvariant();
+    private static void Append(StringBuilder text, Permit p) => text.Append('|').Append(p.Id).Append(':').Append(p.Version).Append(':').Append(p.Status).Append(':').Append(p.WorkAreaId).Append(':').Append(p.TaskId).Append(':').Append(p.PlannedStartAt.Ticks).Append(':').Append(p.PlannedEndAt.Ticks);
+    public static string PairKey(Permit a, Permit b) => a.Id + "+" + b.Id;
+    /// <summary>Identity of one pair as it is now: the rule and both permits' versions and schedule facts. It changes when either side changes.</summary>
+    public static string PairFingerprint(Permit a, Permit b) { var t = new StringBuilder(RuleVersion); Append(t, a); Append(t, b); return Digest(t.ToString()); }
+
     /// <summary>A digest of everything the result depends on, so a client can tell when its result no longer matches the data.</summary>
     public static string Fingerprint(IEnumerable<Permit> permits, IEnumerable<SimopsConflict> records)
     {
@@ -74,6 +83,20 @@ public sealed class SimopsAdvisoryService(SafePermitDbContext db, AccessContext 
         var officer = await access.SiteScopeAsync(userId, RoleKeys.SafetyOfficer, cancel);
         if (admin || officer is null) return new AdvisoryScope(true, new HashSet<string>());
         return officer.Count > 0 ? new AdvisoryScope(false, officer) : null;
+    }
+
+    /// <summary>The fingerprint an evaluation made now would carry, from the same scoped and bounded query, without building pairs or reading names. Read-only.</summary>
+    public async Task<AdvisoryFreshness> FreshnessAsync(AdvisoryScope scope, string? known, int maxPermits, CancellationToken cancel)
+    {
+        var checkedAt = DateTime.UtcNow;
+        var organization = await organizations.FindAsync(cancel);
+        var orgId = organization?.Id ?? ""; var statuses = SafetyService.LiveStatuses; var company = scope.Company; var sites = scope.Sites.ToList();
+        var query = db.Permits.AsNoTracking().Where(p => p.OrganizationId == orgId && statuses.Contains(p.Status) && (company || sites.Contains(p.SiteId)));
+        var live = organization is null ? [] : await query.OrderBy(p => p.PlannedStartAt).ThenBy(p => p.Id).Take(maxPermits).ToListAsync(cancel);
+        var liveIds = live.Select(p => p.Id).ToList();
+        var records = live.Count == 0 ? [] : await db.SimopsConflicts.AsNoTracking().Where(c => liveIds.Contains(c.PermitAId) && liveIds.Contains(c.PermitBId)).ToListAsync(cancel);
+        var current = SimopsAdvisoryRules.Fingerprint(live, records);
+        return new AdvisoryFreshness(SimopsAdvisoryRules.RuleVersion, checkedAt, current, !string.IsNullOrEmpty(known) && !string.Equals(known, current, StringComparison.Ordinal));
     }
 
     public async Task<AdvisoryResult> EvaluateAsync(AdvisoryScope scope, int maxPermits, int maxPairs, CancellationToken cancel)
@@ -100,7 +123,8 @@ public sealed class SimopsAdvisoryService(SafePermitDbContext db, AccessContext 
             var record = records.FirstOrDefault(c => c.PermitAId == p.A.Id && c.PermitBId == p.B.Id);
             return new AdvisoryPair(View(p.A), View(p.B), new AdvisoryOverlap(p.Start, p.End, (int)Math.Max(0, (p.End - p.Start).TotalMinutes)),
                 new AdvisoryReason("SAME_WORK_AREA_OVERLAPPING_SCHEDULE", area, "Both permits are live in the same work area and their planned schedules overlap."),
-                record is null ? null : new AdvisoryExistingRecord(record.Id, record.Status, record.Version, record.DetectionBasis), true);
+                record is null ? null : new AdvisoryExistingRecord(record.Id, record.Status, record.Version, record.DetectionBasis), true,
+                SimopsAdvisoryRules.PairKey(p.A, p.B), SimopsAdvisoryRules.PairFingerprint(p.A, p.B));
         }).ToList();
         var incomplete = live.Select(p => (p, reasons: SimopsAdvisoryRules.IncompleteReasons(p))).Where(x => x.reasons.Count > 0).Select(x => new AdvisoryIncompletePermit(x.p.PermitNumber, x.reasons)).ToList();
         var allRecords = live.Count == 0 ? [] : await db.SimopsConflicts.AsNoTracking().Where(c => liveIds.Contains(c.PermitAId) && liveIds.Contains(c.PermitBId)).ToListAsync(cancel);
@@ -136,6 +160,28 @@ public sealed class SimopsAdvisoryController(SimopsAdvisoryService service, ICon
         {
             log.LogError(ex, "SIMOPS advisory evaluation failed");
             return StatusCode(StatusCodes.Status503ServiceUnavailable, new ErrorResponse("SIMOPS_ADVISORY_UNAVAILABLE", "The evaluation could not be completed. Try again; nothing was changed."));
+        }
+    }
+    /// <summary>Has the data behind a result changed? Read-only and cheaper than a full evaluation; the caller sends the fingerprint of the result it holds.</summary>
+    [HttpGet("advisory/freshness")]
+    public async Task<IActionResult> Freshness([FromQuery] string? fingerprint, CancellationToken cancel)
+    {
+        var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        if (userId is null) return Unauthorized();
+        if (configuration.GetValue("SimopsAdvisory:Enabled", true) is false)
+            return StatusCode(StatusCodes.Status503ServiceUnavailable, new ErrorResponse("SIMOPS_ADVISORY_DISABLED", "The SIMOPS advisory evaluation is switched off."));
+        try
+        {
+            var scope = await service.ScopeAsync(userId, cancel);
+            if (scope is null) return StatusCode(StatusCodes.Status403Forbidden, new ErrorResponse("FORBIDDEN", "Only a Safety Officer or an Admin can read the SIMOPS evaluation."));
+            Response.Headers.CacheControl = "no-store";
+            return Ok(await service.FreshnessAsync(scope, fingerprint is { Length: <= 64 } ? fingerprint : null, SimopsAdvisoryRules.DefaultMaxPermits, cancel));
+        }
+        catch (OperationCanceledException) { throw; }
+        catch (Exception ex)
+        {
+            log.LogError(ex, "SIMOPS advisory freshness check failed");
+            return StatusCode(StatusCodes.Status503ServiceUnavailable, new ErrorResponse("SIMOPS_ADVISORY_UNAVAILABLE", "The check could not be completed. Try again; nothing was changed."));
         }
     }
 }

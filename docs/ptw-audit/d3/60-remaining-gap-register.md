@@ -141,3 +141,7 @@ No page uses `GET /api/permits/page`. Every permit list, history, queue, dashboa
 ### G06 audit (2026-12-01)
 - **Done:** read-only audit and nine decision questions in `67-g06-d3-issuance-audit.md`; no code changed.
 - **Open:** G06 stays waiting for HSE manager / site operations authority decisions (issuer identity doc 05, extension, handover, cutover).
+
+### Plan 62 M2 — advisory re-evaluation and notices (2026-12-01)
+- **Done:** pair identity (`pairFingerprint`), read-only freshness endpoint, automatic coalesced re-evaluation in the panel, on-demand notices on the Safety notifications page; regression chain green (748 / 570 / 302 / 40). Details in `68-simops-advisory-m2.md`.
+- **Open / blocked:** durable background evaluator and server-stored notifications need two new tables (proposal only, no migration created); needs owner approval. "Seen" marks are browser-local; Arabic wording unreviewed; no full acceptance run on this code.

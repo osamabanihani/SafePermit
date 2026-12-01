@@ -1,5 +1,6 @@
-/* SIMOPS advisory evaluation panel (Plan 62, M1) for the Safety Risk Command Center.
- * Read-only: it only calls GET /api/safety/simops/advisory. It never creates a conflict record, never changes a permit and never decides anything.
+/* SIMOPS advisory evaluation panel (Plan 62, M1 + M2) for the Safety Risk Command Center.
+ * Read-only: it only calls GET /api/safety/simops/advisory and GET /api/safety/simops/advisory/freshness.
+ * M2: while a result is on screen the panel checks, cheaply and read-only, whether the data behind it changed; when it did, the old result is shown marked outdated and one coalesced re-evaluation replaces it. It never creates a conflict record, never changes a permit and never decides anything.
  * A result is shown as "potential overlap found / none found in the evaluated data / incomplete data" and is never called safe, approved or authorized.
  * The Arabic wording below is NOT independently reviewed. */
 (function () {
@@ -10,6 +11,8 @@
   if (!serverMode || !host || !root.SafePermitServerApi) return;
 
   const STALE_AFTER_MS = 5 * 60 * 1000;
+  const FRESHNESS_EVERY_MS = 30 * 1000;      // how often a shown result is checked against the data
+  const REFRESH_DEBOUNCE_MS = 800;           // a burst of changes causes one re-evaluation
   const TEXT = {
     en: {
       title: 'SIMOPS advisory evaluation',
@@ -21,7 +24,8 @@
       incomplete: 'Some permit data is incomplete — the check may be unreliable',
       incompleteList: 'Permits with incomplete data', reasons: { NO_WORK_AREA: 'no work area recorded', SCHEDULE_NOT_A_POSITIVE_INTERVAL: 'planned end is not after planned start' },
       evaluatedAt: 'Evaluated', ago: m => m < 1 ? 'less than a minute ago' : m === 1 ? '1 minute ago' : m + ' minutes ago', rule: 'Rule',
-      stale: 'This result may be outdated. Evaluate again before relying on it.',
+      pending: 'The data changed. Re-evaluating — the result below is outdated until this finishes.',
+      verified: 'Data checked and unchanged', stale: 'This result may be outdated. Evaluate again before relying on it.',
       staleChanged: 'Safety records changed after this result was produced. Evaluate again.',
       coverage: (a, b, scope) => 'Checked ' + a + ' of ' + b + ' live permit' + (b === 1 ? '' : 's') + ' (' + scope + ').',
       scopeCompany: 'whole company', scopeSites: 'your sites',
@@ -48,7 +52,8 @@
       incomplete: 'بعض بيانات التصاريح غير مكتملة — قد يكون الفحص غير موثوق',
       incompleteList: 'تصاريح ببيانات غير مكتملة', reasons: { NO_WORK_AREA: 'لا توجد منطقة عمل مسجلة', SCHEDULE_NOT_A_POSITIVE_INTERVAL: 'نهاية العمل المخططة ليست بعد بدايته' },
       evaluatedAt: 'وقت التقييم', ago: m => m < 1 ? 'منذ أقل من دقيقة' : m === 1 ? 'منذ دقيقة' : 'منذ ' + m + ' دقيقة', rule: 'القاعدة',
-      stale: 'قد تكون هذه النتيجة قديمة. أعد التقييم قبل الاعتماد عليها.',
+      pending: 'تغيّرت البيانات. تجري إعادة التقييم — النتيجة أدناه قديمة إلى أن تنتهي.',
+      verified: 'فُحصت البيانات ولم تتغير', stale: 'قد تكون هذه النتيجة قديمة. أعد التقييم قبل الاعتماد عليها.',
       staleChanged: 'تغيّرت سجلات السلامة بعد إنتاج هذه النتيجة. أعد التقييم.',
       coverage: (a, b, scope) => 'فُحص ' + a + ' من ' + b + ' تصريحًا حيًا (' + scope + ').',
       scopeCompany: 'الشركة كلها', scopeSites: 'مواقعك',
@@ -71,7 +76,7 @@
 
   let state = { phase: 'idle' };           // idle | loading | ok | error
   let seq = 0;                             // only the newest request may change the panel
-  let timer = 0;
+  let timer = 0, refreshTimer = 0, freshSeq = 0, checking = false;
 
   function el(tag, cls, text) { const n = doc.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
   function fmt(iso) {
@@ -79,7 +84,7 @@
     catch (_) { return iso; }
   }
   const ageMinutes = () => Math.floor((Date.now() - state.receivedAt) / 60000);
-  function isStale() { return state.phase === 'ok' && (state.changed || Date.now() - state.receivedAt > STALE_AFTER_MS); }
+  function isStale() { return state.phase === 'ok' && (state.changed || state.pending || Date.now() - Math.max(state.receivedAt, state.verifiedAt || 0) > STALE_AFTER_MS); }
 
   function permitBlock(p) {
     const t = T();
@@ -117,7 +122,8 @@
     head.tabIndex = -1;
     wrap.append(head);
     if (!found && !incomplete) wrap.append(el('p', 'sp-advisory__meta', t.noneNote));
-    if (stale) wrap.append(el('p', 'sp-advisory__stale', state.changed ? t.staleChanged : t.stale));
+    if (stale) wrap.append(el('p', 'sp-advisory__stale', state.pending ? t.pending : state.changed ? t.staleChanged : t.stale));
+    else if (state.verifiedAt) wrap.append(el('p', 'sp-advisory__meta', t.verified + ': ' + fmt(new Date(state.verifiedAt).toISOString())));
     const c = r.coverage;
     wrap.append(el('p', 'sp-advisory__meta', t.coverage(c.evaluatedPermits, c.livePermitsInScope, c.scope === 'COMPANY' ? t.scopeCompany : t.scopeSites) + ' ' + t.liveStatuses + c.liveStatuses.map(x => t.liveNames[x] || x).join(lang() === 'ar' ? '، ' : ', ') + '.'));
     if (c.limited) wrap.append(el('p', 'sp-advisory__warn', t.limited + (c.pairsFound > c.pairsReturned ? ' ' + t.pairsShown(c.pairsReturned, c.pairsFound) : '')));
@@ -151,11 +157,11 @@
   function render() {
     const t = T();
     host.replaceChildren();
-    host.setAttribute('aria-busy', state.phase === 'loading' ? 'true' : 'false');
+    host.setAttribute('aria-busy', state.phase === 'loading' || state.pending ? 'true' : 'false');
     host.append(el('h2', '', t.title), el('p', 'sp-advisory__help', t.help));
     const bar = el('div', 'sp-advisory__bar');
     const btn = el('button', 'sp-button', state.phase === 'ok' ? t.rerun : state.phase === 'error' ? t.retry : t.run);
-    btn.type = 'button'; btn.id = 'simops-advisory-run'; btn.disabled = state.phase === 'loading';
+    btn.type = 'button'; btn.id = 'simops-advisory-run'; btn.disabled = state.phase === 'loading' || !!state.pending;
     btn.addEventListener('click', run);
     bar.append(btn);
     host.append(bar);
@@ -167,9 +173,11 @@
     host.append(status);
   }
 
-  async function run() {
+  async function run(options) {
+    const auto = !!(options && options.auto) && state.phase === 'ok';
     const mine = ++seq;
-    state = { phase: 'loading' };          // an older result never stays on screen as if it were current
+    // A manual run blanks the panel. An automatic one keeps the previous result, but only visibly marked outdated, until the new one arrives.
+    if (auto) state = Object.assign({}, state, { changed: true, pending: true }); else state = { phase: 'loading' };
     render();
     try {
       const result = await root.SafePermitServerApi.call('GET', 'safety/simops/advisory');
@@ -177,28 +185,48 @@
       state = { phase: 'ok', result, receivedAt: Date.now(), changed: false };
     } catch (error) {
       if (mine !== seq) return;
-      state = { phase: 'error', error };
+      state = { phase: 'error', error };   // never a quiet old result after a failure
     }
     render();
     const done = host.querySelector('.sp-advisory__state, .sp-advisory__error, #simops-advisory-run');
-    if (done && done.focus && state.phase === 'ok') done.focus({ preventScroll: true });
+    if (done && done.focus && state.phase === 'ok' && !auto) done.focus({ preventScroll: true });
+  }
+
+  // One coalesced re-evaluation, whatever number of change signals arrive close together.
+  function scheduleRefresh() {
+    if (state.phase !== 'ok') return;
+    state.changed = true; render();
+    root.clearTimeout(refreshTimer);
+    refreshTimer = root.setTimeout(() => { if (state.phase === 'ok' && !state.pending) run({ auto: true }); }, REFRESH_DEBOUNCE_MS);
+  }
+
+  // Cheap, read-only: does the data behind the shown result still match? Only the newest answer, for the result still on screen, is used.
+  async function checkFreshness() {
+    if (state.phase !== 'ok' || state.pending || checking || doc.hidden || host.hidden) return;
+    const held = state.result.inputFingerprint, mine = ++freshSeq; checking = true;
+    try {
+      const f = await root.SafePermitServerApi.call('GET', 'safety/simops/advisory/freshness?fingerprint=' + encodeURIComponent(held));
+      if (mine !== freshSeq || state.phase !== 'ok' || state.result.inputFingerprint !== held) return;
+      if (f.outdated) scheduleRefresh(); else { state.verifiedAt = Date.now(); render(); }
+    } catch (_) { /* a failed check changes nothing: the result simply ages and is marked outdated after the stale period */ }
+    finally { checking = false; }
   }
 
   function sync() { host.hidden = location.hash !== '#conflicts'; }
-  function tick() { if (state.phase === 'ok' && !host.hidden) render(); }
+  function tick() { if (state.phase === 'ok' && !host.hidden) { render(); checkFreshness(); } }
 
   root.addEventListener('hashchange', sync);
-  root.addEventListener('safepermit:safety-updated', () => { if (state.phase === 'ok') { state.changed = true; render(); } });
+  root.addEventListener('safepermit:safety-updated', scheduleRefresh);
   // The operational scan (unchanged, in safety-suite-ui.js) does not announce itself, so a scan that finishes marks the shown result as outdated: it records review records this result predates.
   let scanClicked = false;
   doc.addEventListener('click', e => { if (e.target && e.target.closest && e.target.closest('#workflow-scan')) scanClicked = true; }, true);
   const workflowResult = doc.getElementById('workflow-result');
-  if (workflowResult && root.MutationObserver) new MutationObserver(() => { if (scanClicked) { scanClicked = false; if (state.phase === 'ok') { state.changed = true; render(); } } }).observe(workflowResult, { childList: true, subtree: true });
+  if (workflowResult && root.MutationObserver) new MutationObserver(() => { if (scanClicked) { scanClicked = false; scheduleRefresh(); } }).observe(workflowResult, { childList: true, subtree: true });
   doc.addEventListener('safepermit:languagechange', render);
   doc.addEventListener('visibilitychange', () => { if (!doc.hidden) tick(); });
-  timer = root.setInterval(tick, 30000);
-  root.addEventListener('pagehide', () => root.clearInterval(timer));
+  timer = root.setInterval(tick, FRESHNESS_EVERY_MS);
+  root.addEventListener('pagehide', () => { root.clearInterval(timer); root.clearTimeout(refreshTimer); });
   sync();
   render();
-  root.SafePermitSimopsAdvisory = Object.freeze({ run, state: () => state.phase });
+  root.SafePermitSimopsAdvisory = Object.freeze({ run, checkNow: checkFreshness, state: () => state.phase });
 })();
