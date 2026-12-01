@@ -5,7 +5,12 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Data.SqlClient;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging.Abstractions;
 using SafePermit.Data;
+using SafePermit.Web.Cli;
+using SafePermit.Web.PolicyRecords;
 using SafePermit.Data.ReferenceData;
 using SafePermit.Web.Permits;
 
@@ -49,6 +54,124 @@ public sealed class SimopsDurableInstallationTests
             using var installed = fresh.Services.CreateScope();
             Assert.True((await installed.ServiceProvider.GetRequiredService<SimopsAdvisoryInfrastructure>().ReadAsync(default)).Available);
             Assert.Equal("NOT_ACTIVATED", (await installed.ServiceProvider.GetRequiredService<SimopsAdvisoryProcessor>().StatusAsync(default)).Code);
+        }
+        finally { await ((IAsyncLifetime)fresh).DisposeAsync(); }
+    }
+
+    private const string EmailOutbox = "20261106203634_AddEmailOutbox";
+    private const string S4 = "20261108181636_AddInertPtwPolicies";
+    private const string S5 = "20261108192251_AddPtwReadinessFoundation";
+
+    private static async Task RunScriptAsync(SafePermitDbContext db, string file)
+    {
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (root != null && !File.Exists(Path.Combine(root.FullName, "SafePermit.slnx"))) root = root.Parent;
+        Assert.NotNull(root);
+        var sql = await File.ReadAllTextAsync(Path.Combine(root.FullName, "docs/ptw-audit/d3", file));
+        await using var connection = new SqlConnection(db.Database.GetConnectionString());
+        await connection.OpenAsync();
+        foreach (var batch in System.Text.RegularExpressions.Regex.Split(sql, @"(?m)^\s*GO\s*$"))
+        {
+            if (string.IsNullOrWhiteSpace(batch)) continue;
+            await using var command = new SqlCommand(batch, connection);
+            await command.ExecuteNonQueryAsync();
+        }
+    }
+
+    [Fact]
+    public async Task Durable_defaults_are_on_and_a_switched_off_worker_never_touches_the_database()
+    {
+        var defaults = SimopsDurableOptions.From(new ConfigurationBuilder().Build());
+        Assert.True(defaults.Enabled);                       // the capability is ON by default: the first start after installation activates it
+        Assert.Equal(15, defaults.IntervalSeconds);
+        var off = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:SafePermit"] = "Server=x;Database=y", ["SimopsAdvisory:Durable:Enabled"] = "false" }).Build();
+        var worker = new SimopsAdvisoryWorker(new ThrowingScopes(), off, NullLogger<SimopsAdvisoryWorker>.Instance);
+        await worker.StartAsync(CancellationToken.None); await Task.Delay(300); await worker.StopAsync(CancellationToken.None);   // a scope would have thrown
+        var zero = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:SafePermit"] = "Server=x;Database=y", ["SimopsAdvisory:Durable:IntervalSeconds"] = "0" }).Build();
+        var stopped = new SimopsAdvisoryWorker(new ThrowingScopes(), zero, NullLogger<SimopsAdvisoryWorker>.Instance);
+        await stopped.StartAsync(CancellationToken.None); await Task.Delay(300); await stopped.StopAsync(CancellationToken.None);
+    }
+
+    private sealed class ThrowingScopes : IServiceScopeFactory
+    {
+        public IServiceScope CreateScope() => throw new InvalidOperationException("a switched-off worker must not open a scope");
+    }
+
+    [Fact]
+    public async Task Standalone_script_on_a_release_A_history_is_recorded_leaves_S4_and_S5_pending_and_a_later_update_applies_only_those_without_disturbing_it()
+    {
+        await using var fresh = new AppFixture(); await fresh.InitializeAsync();
+        try
+        {
+            var officer = await fresh.CreateUserAsync("standalone@durable.test", RoleKeys.SafetyOfficer);
+            using var scope = fresh.Services.CreateScope(); var db = scope.ServiceProvider.GetRequiredService<SafePermitDbContext>();
+            var migrator = db.GetService<IMigrator>();
+            await migrator.MigrateAsync(EmailOutbox);                                                        // a Release A history: six LEGACY migrations
+            Assert.Equal(6, (await db.Database.GetAppliedMigrationsAsync()).Count());
+
+            await RunScriptAsync(db, "68-simops-advisory-m2-durable.sql");                                  // the reviewed script on its own, skipping S4/S5
+            var applied = (await db.Database.GetAppliedMigrationsAsync()).ToList();
+            Assert.Equal(7, applied.Count); Assert.EndsWith("AddSimopsAdvisoryNotices", applied[^1]);
+            var durable = applied[^1];
+            Assert.DoesNotContain(S4, applied); Assert.DoesNotContain(S5, applied);                          // EF history holds the new migration without its predecessors
+            Assert.Equal([S4, S5], (await db.Database.GetPendingMigrationsAsync()).ToArray());              // S4 and S5 stay pending, in order; the new one is not pending
+
+            using (var s = fresh.Services.CreateScope())
+            {
+                Assert.True((await s.ServiceProvider.GetRequiredService<SimopsAdvisoryInfrastructure>().ReadAsync(default)).Available);   // the probe is satisfied by the tables, the unique index and the history row
+                var infra = await s.ServiceProvider.GetRequiredService<PtwInfrastructure>().ReadAsync(default);
+                Assert.Equal(2, infra.MissingMigrations.Length); Assert.False(infra.PoliciesAvailable);        // readiness keeps reporting S4/S5 as missing, as for any Release A database
+                Assert.Equal("NOT_ACTIVATED", (await s.ServiceProvider.GetRequiredService<SimopsAdvisoryProcessor>().StatusAsync(default)).Code);
+            }
+            var output = new StringWriter();
+            await DeploymentChecks.RunAsync(fresh.Services, fresh.Services.GetRequiredService<IConfiguration>(), "Development", ["--verify-deployment"], output);
+            var text = output.ToString();
+            Assert.Contains("2 migration(s) not applied", text); Assert.Contains("AddInertPtwPolicies", text); Assert.Contains("AddPtwReadinessFoundation", text);   // the deployment check still fails for S4/S5, exactly as it does for any Release A database
+            Assert.DoesNotContain("AddSimopsAdvisoryNotices", text[text.IndexOf("migration(s) not applied", StringComparison.Ordinal)..]);
+
+            var company = new SafePermit.Data.Entities.Organization { Slug = "standalone", DisplayName = "Synthetic", LegalName = "Synthetic" };
+            db.Add(company); await db.SaveChangesAsync();
+            // Activate it, store a notice, then run the normal update to head: only S4 and S5 are applied and the stored rows survive.
+            using (var s = fresh.Services.CreateScope()) Assert.NotEqual(SimopsRunOutcome.SchemaMissing, (await s.ServiceProvider.GetRequiredService<SimopsAdvisoryProcessor>().RunOnceAsync("w", default)).Outcome);
+            db.SimopsAdvisoryNotices.Add(new SafePermit.Data.Entities.SimopsAdvisoryNotice { OrganizationId = company.Id, RecipientId = officer.Id, PairKey = "a+b", PairFingerprint = "survives-update", RuleVersion = "simops-overlap/1", PermitAId = "a", PermitBId = "b", SiteId = "s", OverlapStart = DateTime.UtcNow, OverlapEnd = DateTime.UtcNow.AddHours(1) });
+            await db.SaveChangesAsync();
+            await migrator.MigrateAsync();
+            var all = (await db.Database.GetAppliedMigrationsAsync()).ToList();
+            Assert.Equal(9, all.Count); Assert.Contains(S4, all); Assert.Contains(S5, all); Assert.Empty(await db.Database.GetPendingMigrationsAsync());
+            Assert.Equal(1, await db.SimopsAdvisoryNotices.CountAsync(n => n.PairFingerprint == "survives-update"));
+            Assert.Equal(1, await db.SimopsAdvisoryScopeStates.CountAsync());
+
+            // Rolling back only the new migration once S4/S5 exist: target S5. (Targeting AddEmailOutbox would also run S5's own down, which refuses while lifecycle configuration exists.)
+            await migrator.MigrateAsync(S5);
+            Assert.DoesNotContain(durable, await db.Database.GetAppliedMigrationsAsync());
+            using var after = fresh.Services.CreateScope();
+            Assert.False((await after.ServiceProvider.GetRequiredService<SimopsAdvisoryInfrastructure>().ReadAsync(default)).Available);
+        }
+        finally { await ((IAsyncLifetime)fresh).DisposeAsync(); }
+    }
+
+    [Fact]
+    public async Task Standalone_installation_can_be_rolled_back_by_the_reviewed_SQL_or_by_EF_to_the_Release_A_target_and_installed_again()
+    {
+        await using var fresh = new AppFixture(); await fresh.InitializeAsync();
+        try
+        {
+            using var scope = fresh.Services.CreateScope(); var db = scope.ServiceProvider.GetRequiredService<SafePermitDbContext>();
+            var migrator = db.GetService<IMigrator>();
+            await migrator.MigrateAsync(EmailOutbox);
+            await RunScriptAsync(db, "68-simops-advisory-m2-durable.sql");
+            Assert.Equal(7, (await db.Database.GetAppliedMigrationsAsync()).Count());
+
+            await RunScriptAsync(db, "68-simops-advisory-m2-durable-rollback.sql");                         // the reviewed rollback SQL
+            Assert.Equal(6, (await db.Database.GetAppliedMigrationsAsync()).Count());
+            using (var s = fresh.Services.CreateScope()) Assert.False((await s.ServiceProvider.GetRequiredService<SimopsAdvisoryInfrastructure>().ReadAsync(default)).Available);
+            Assert.Equal(3, (await db.Database.GetPendingMigrationsAsync()).Count());
+
+            await RunScriptAsync(db, "68-simops-advisory-m2-durable.sql");                                  // installed again
+            Assert.Equal(7, (await db.Database.GetAppliedMigrationsAsync()).Count());
+            await migrator.MigrateAsync(EmailOutbox);                                                        // EF can also roll it back to the Release A target
+            Assert.Equal(6, (await db.Database.GetAppliedMigrationsAsync()).Count());
+            using (var s = fresh.Services.CreateScope()) Assert.False((await s.ServiceProvider.GetRequiredService<SimopsAdvisoryInfrastructure>().ReadAsync(default)).Available);
         }
         finally { await ((IAsyncLifetime)fresh).DisposeAsync(); }
     }
