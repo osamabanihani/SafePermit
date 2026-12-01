@@ -133,3 +133,7 @@ No page uses `GET /api/permits/page`. Every permit list, history, queue, dashboa
 - **Done (local commit, not pushed):** read-only `GET api/safety/simops/advisory` + panel in Safety Risk Command Center, reusing `SafetyService.OverlappingPairs`; states found / none-in-evaluated-data / incomplete / unavailable (503); no writes, scan and blockers unchanged. Details: doc 65.
 - **Verified (Release):** backend 744/744, frontend 570/570, server UI 291/291, e2e-permits 40/40, advisory browser test 8/8.
 - **Not done / limits:** no full two-round acceptance on this code; Arabic text unreviewed; Admin and Safety Officer only; M2 (background re-evaluation, notifications) and M3 (LOTO) not started.
+
+### G05 audit (2026-12-01)
+- **Done:** read-only code audit and nine decision questions for HSE in `66-g05-isolation-semantics-audit.md`. No code changed.
+- **Open:** G05 stays waiting for the isolation engineer / HSE policy; Plan 62 M3 depends on it.
