@@ -4789,6 +4789,178 @@ namespace SafePermit.Data.Migrations
                     b.ToTable("sessions", (string)null);
                 });
 
+            modelBuilder.Entity("SafePermit.Data.Entities.SimopsAdvisoryNotice", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasColumnType("char(36)")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2(3)")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("OrganizationId")
+                        .IsRequired()
+                        .HasColumnType("char(36)")
+                        .HasColumnName("organization_id");
+
+                    b.Property<string>("Origin")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(10)")
+                        .HasColumnName("origin");
+
+                    b.Property<DateTime>("OverlapEnd")
+                        .HasColumnType("datetime2(3)")
+                        .HasColumnName("overlap_end");
+
+                    b.Property<DateTime>("OverlapStart")
+                        .HasColumnType("datetime2(3)")
+                        .HasColumnName("overlap_start");
+
+                    b.Property<string>("PairFingerprint")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(40)")
+                        .HasColumnName("pair_fingerprint");
+
+                    b.Property<string>("PairKey")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(80)")
+                        .HasColumnName("pair_key");
+
+                    b.Property<string>("PermitAId")
+                        .IsRequired()
+                        .HasColumnType("char(36)")
+                        .HasColumnName("permit_a_id");
+
+                    b.Property<string>("PermitBId")
+                        .IsRequired()
+                        .HasColumnType("char(36)")
+                        .HasColumnName("permit_b_id");
+
+                    b.Property<DateTime?>("ReadAt")
+                        .HasColumnType("datetime2(3)")
+                        .HasColumnName("read_at");
+
+                    b.Property<string>("RecipientId")
+                        .IsRequired()
+                        .HasColumnType("char(36)")
+                        .HasColumnName("recipient_id");
+
+                    b.Property<string>("RuleVersion")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(40)")
+                        .HasColumnName("rule_version");
+
+                    b.Property<string>("SiteId")
+                        .IsRequired()
+                        .HasColumnType("char(36)")
+                        .HasColumnName("site_id");
+
+                    b.Property<DateTime?>("SupersededAt")
+                        .HasColumnType("datetime2(3)")
+                        .HasColumnName("superseded_at");
+
+                    b.Property<string>("SupersededReason")
+                        .HasColumnType("nvarchar(10)")
+                        .HasColumnName("superseded_reason");
+
+                    b.HasKey("Id")
+                        .HasName("PK_simops_advisory_notices");
+
+                    b.HasIndex("OrganizationId")
+                        .HasDatabaseName("IX_simops_advisory_notices_organization_id");
+
+                    b.HasIndex("RecipientId", "PairFingerprint")
+                        .IsUnique()
+                        .HasDatabaseName("UX_simops_advisory_notices_recipient_pair");
+
+                    b.HasIndex("RecipientId", "SupersededAt", "ReadAt")
+                        .HasDatabaseName("IX_simops_advisory_notices_recipient_state");
+
+                    b.ToTable("simops_advisory_notices", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_simops_advisory_notices_origin", "[origin] IN (N'NEW', N'BASELINE')");
+
+                            t.HasCheckConstraint("CK_simops_advisory_notices_reason", "[superseded_reason] IS NULL OR [superseded_reason] IN (N'CHANGED', N'ENDED')");
+                        });
+
+                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+                });
+
+            modelBuilder.Entity("SafePermit.Data.Entities.SimopsAdvisoryScopeState", b =>
+                {
+                    b.Property<string>("OrganizationId")
+                        .HasColumnType("char(36)")
+                        .HasColumnName("organization_id");
+
+                    b.Property<DateTime>("ActivatedAt")
+                        .HasColumnType("datetime2(3)")
+                        .HasColumnName("activated_at");
+
+                    b.Property<DateTime?>("CheckedAt")
+                        .HasColumnType("datetime2(3)")
+                        .HasColumnName("checked_at");
+
+                    b.Property<int>("ConsecutiveFailures")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0)
+                        .HasColumnName("consecutive_failures");
+
+                    b.Property<DateTime?>("EvaluatedAt")
+                        .HasColumnType("datetime2(3)")
+                        .HasColumnName("evaluated_at");
+
+                    b.Property<string>("LastError")
+                        .HasColumnType("nvarchar(60)")
+                        .HasColumnName("last_error");
+
+                    b.Property<DateTime?>("LastFailureAt")
+                        .HasColumnType("datetime2(3)")
+                        .HasColumnName("last_failure_at");
+
+                    b.Property<string>("LastFingerprint")
+                        .HasColumnType("nvarchar(64)")
+                        .HasColumnName("last_fingerprint");
+
+                    b.Property<string>("LeaseOwner")
+                        .HasColumnType("nvarchar(64)")
+                        .HasColumnName("lease_owner");
+
+                    b.Property<DateTime?>("LeaseUntil")
+                        .HasColumnType("datetime2(3)")
+                        .HasColumnName("lease_until");
+
+                    b.Property<bool>("Limited")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false)
+                        .HasColumnName("limited");
+
+                    b.Property<string>("RecipientsDigest")
+                        .HasColumnType("nvarchar(64)")
+                        .HasColumnName("recipients_digest");
+
+                    b.Property<string>("RuleVersion")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(40)")
+                        .HasColumnName("rule_version");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0)
+                        .HasColumnName("version");
+
+                    b.HasKey("OrganizationId")
+                        .HasName("PK_simops_advisory_scope_state");
+
+                    b.ToTable("simops_advisory_scope_state", (string)null);
+
+                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+                });
+
             modelBuilder.Entity("SafePermit.Data.Entities.SimopsConflict", b =>
                 {
                     b.Property<string>("Id")
@@ -7481,6 +7653,39 @@ namespace SafePermit.Data.Migrations
                         .HasConstraintName("FK_sessions_user_id_users");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("SafePermit.Data.Entities.SimopsAdvisoryNotice", b =>
+                {
+                    b.HasOne("SafePermit.Data.Entities.Organization", "Organization")
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_simops_advisory_notices_organizations_organization_id");
+
+                    b.HasOne("SafePermit.Data.Entities.User", "Recipient")
+                        .WithMany()
+                        .HasForeignKey("RecipientId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_simops_advisory_notices_users_recipient_id");
+
+                    b.Navigation("Organization");
+
+                    b.Navigation("Recipient");
+                });
+
+            modelBuilder.Entity("SafePermit.Data.Entities.SimopsAdvisoryScopeState", b =>
+                {
+                    b.HasOne("SafePermit.Data.Entities.Organization", "Organization")
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_simops_advisory_scope_state_organizations_organization_id");
+
+                    b.Navigation("Organization");
                 });
 
             modelBuilder.Entity("SafePermit.Data.Entities.SimopsConflict", b =>

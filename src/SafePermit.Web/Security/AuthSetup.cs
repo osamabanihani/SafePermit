@@ -87,6 +87,8 @@ public static class AuthSetup
         services.AddScoped<SafePermit.Web.Permits.PermitService>();
         services.AddScoped<SafePermit.Web.Permits.SafetyService>();
         services.AddScoped<SafePermit.Web.Permits.SimopsAdvisoryService>();
+        services.AddScoped<SafePermit.Web.Permits.SimopsAdvisoryInfrastructure>();
+        services.AddScoped<SafePermit.Web.Permits.SimopsAdvisoryProcessor>();
         services.AddSingleton<SafePermit.Web.Permits.PermitQrService>();
         services.AddSingleton<SafePermit.Web.Email.IEmailSender, SafePermit.Web.Email.SmtpEmailSender>();
         services.AddScoped<SafePermit.Web.Email.EmailQueue>();
@@ -105,6 +107,7 @@ public static class AuthSetup
         services.AddHttpClient<SafePermit.Web.Commercial.IPaymentGateway, SafePermit.Web.Commercial.StripeGateway>(c => c.Timeout = TimeSpan.FromSeconds(configuration.GetValue("Payments:Stripe:TimeoutSeconds", 20)));
         services.AddHostedService<SafePermit.Web.Commercial.PaymentReconciliationService>();
         services.AddHostedService<SafePermit.Web.Permits.PermitExpiryService>();
+        services.AddHostedService<SafePermit.Web.Permits.SimopsAdvisoryWorker>();
         services.AddScoped<OrganizationProvider>();
         services.AddScoped<SafePermit.Web.PolicyRecords.PtwInfrastructure>();
         services.AddScoped<SafePermit.Web.PolicyRecords.PtwPolicyAvailabilityFilter>();

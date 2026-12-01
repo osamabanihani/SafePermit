@@ -1,6 +1,6 @@
-/* Plan 62, M2 (Safety Risk Command Center + Safety notifications): advisory re-evaluation and in-application notices against the real server and a real browser.
+/* Plan 62, M2 (Safety Risk Command Center): advisory re-evaluation against the real server and a real browser. The stored notices are covered by ui-simops-advisory-durable.test.cjs.
    A shown result whose data changed stays visible only marked outdated and is replaced by one coalesced re-evaluation; a failure never leaves an old result looking current; an older response never
-   replaces a newer one; notices are identified by the pair, are not repeated when nothing changed, create no record, never say "safe", and work in Arabic RTL, dark theme and on a phone.
+   replaces a newer one.
    Evidence screenshots go to the git-ignored docs/qa/simops-m2 folder.
    Run: Configuration=Release node --test tests/server/ui-simops-advisory-m2.test.cjs */
 const test = require('node:test');
@@ -115,86 +115,6 @@ test('SIMOPS advisory re-evaluation and notices against the real server', { time
       const afterLate = await panel();
       assert.equal(afterLate.pairs, afterNew.pairs); assert.equal(afterLate.stale, ''); assert.equal(afterLate.error, '');
       assert.equal(afterLate.busy, 'false');
-    });
-
-    await t.test('notices on the Safety notifications page: explained, new then seen, not repeated for an unchanged pair, and nothing is written or called safe', async () => {
-      const before = await conflicts();
-      await b.eval(() => localStorage.removeItem('safepermit:simops-notices-seen'));
-      await b.goto('/safety/notifications/');
-      await until(() => { const h = document.getElementById('simops-notices'); return h && !h.hidden && h.getAttribute('aria-busy') === 'false' && h.querySelectorAll('.sp-notice').length > 0; }, 'notices shown');
-      const read = () => b.eval(() => { const h = document.getElementById('simops-notices'); return { text: h.innerText, items: [...h.querySelectorAll('.sp-notice')].map(n => ({ id: n.dataset.pair, isNew: n.classList.contains('is-new') })), links: [...h.querySelectorAll('a')].map(x => x.getAttribute('href')), overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1 }; });
-      const first = await read();
-      assert.match(first.text, /potential overlaps? need human coordination/);
-      assert.ok(first.text.includes(a.permitNumber) && first.text.includes(second.permitNumber), 'the permits are named');
-      assert.match(first.text, /Why: both permits are live in the same work area/);
-      assert.doesNotMatch(first.text, /\b(safe to work|approved to work|authorized to work|cleared)\b/i);
-      assert.ok(first.items.every(i => i.isNew) && first.items.length >= 3, 'every pair is new the first time');
-      assert.ok(first.links.every(h => h === '../risk-command-center/#conflicts'));
-      assert.equal(new Set(first.items.map(i => i.id)).size, first.items.length, 'no pair is listed twice');
-      await shot('en-light-desktop-notices');
-      await b.eval(() => document.querySelector('#simops-notices .sp-notice__button').click());
-      await until(n => document.querySelectorAll('#simops-notices .sp-notice.is-new').length === n - 1, 'one notice marked as seen', first.items.length);
-      const markedId = (await read()).items.find(i => !i.isNew).id;
-      await b.goto('/safety/notifications/');
-      await until(() => document.querySelectorAll('#simops-notices .sp-notice').length > 0 && document.getElementById('simops-notices').getAttribute('aria-busy') === 'false', 'notices after reload');
-      const again = await read();
-      assert.deepEqual(again.items.map(i => i.id).sort(), first.items.map(i => i.id).sort(), 'the same pairs, not duplicated');
-      assert.equal(again.items.find(i => i.id === markedId).isNew, false, 'the seen pair stays seen');
-      assert.equal(again.items.filter(i => i.isNew).length, first.items.length - 1);
-      // A new live permit creates new pairs that are announced as new; the pair already seen is not announced again.
-      await ui.permit('PENDING_SUPERVISOR_REVIEW', { title: 'M2 D', area: world.areas[0] });
-      await b.eval(() => window.SafePermitSimopsNotices.checkNow());
-      await until(n => document.querySelectorAll('#simops-notices .sp-notice').length > n, 'more notices after a new permit', first.items.length);
-      const grown = await read();
-      assert.equal(grown.items.find(i => i.id === markedId).isNew, false);
-      assert.ok(grown.items.filter(i => i.isNew).length > again.items.filter(i => i.isNew).length, 'the new pairs are new');
-      assert.equal(await conflicts(), before, 'showing notices created no conflict record');
-      assert.deepEqual(b.errors, []);
-    });
-
-    await t.test('notice errors: a role without access sees nothing, a failure shows no notice and retry recovers', async () => {
-      await instrument();
-      await b.eval(() => { window.__mode = '403'; return window.SafePermitSimopsNotices.refresh(); });
-      await until(() => document.getElementById('simops-notices').hidden === true, 'hidden for a refused role');
-      await b.eval(() => { window.__mode = '503'; return window.SafePermitSimopsNotices.refresh(); });
-      await until(() => !!document.getElementById('simops-notices-retry'), 'error with retry');
-      const err = await b.eval(() => ({ items: document.querySelectorAll('#simops-notices .sp-notice').length, text: document.getElementById('simops-notices').innerText }));
-      assert.equal(err.items, 0); assert.match(err.text, /could not be read\. No notice is shown/);
-      await b.eval(() => { window.__mode = ''; document.getElementById('simops-notices-retry').click(); });
-      await until(() => document.querySelectorAll('#simops-notices .sp-notice').length > 0, 'recovered');
-    });
-
-    await t.test('Arabic RTL, dark theme and phone: translated notices, mirrored, no horizontal overflow', async () => {
-      await ui.language('ar'); await ui.theme('dark');
-      await until(() => /إشعارات/.test(document.getElementById('simops-notices').innerText), 'Arabic notices');
-      const read = () => b.eval(() => ({ text: document.getElementById('simops-notices').innerText, dir: document.documentElement.dir, overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1 }));
-      let s = await read();
-      assert.equal(s.dir, 'rtl'); assert.match(s.text, /تداخل/); assert.equal(s.overflow, false);
-      assert.doesNotMatch(s.text, /Mark as seen|Review the current advisory|Why:/, 'no English left in the notices');
-      await b.eval(() => document.getElementById('simops-notices').scrollIntoView());
-      await shot('ar-dark-desktop-notices');
-      await ui.phone(); await ui.delay(300);
-      s = await read(); assert.equal(s.overflow, false, 'no horizontal scroll at 390px in Arabic');
-      await b.eval(() => document.getElementById('simops-notices').scrollIntoView());
-      await shot('ar-dark-phone-notices');
-      await b.goto('/safety/risk-command-center/#conflicts');
-      await until(() => !!document.getElementById('simops-advisory-run'), 'panel in Arabic');
-      await b.eval(() => document.getElementById('simops-advisory-run').click());
-      await settled();
-      const p = await b.eval(() => ({ text: document.getElementById('simops-advisory').innerText, overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1 }));
-      assert.equal(p.overflow, false); assert.match(p.text, /تداخل/);
-      await b.eval(() => document.getElementById('simops-advisory').scrollIntoView());
-      await shot('ar-dark-phone-panel');
-      await ui.language('en'); await ui.theme('light'); await ui.desktop();
-    });
-
-    await t.test('keyboard: the notice controls are reachable and show a focus ring', async () => {
-      await b.goto('/safety/notifications/');
-      await until(() => document.querySelectorAll('#simops-notices .sp-notice').length > 0, 'notices');
-      await b.eval(() => document.querySelector('#simops-notices .sp-notice__link').focus());
-      const ring = await b.eval(() => { const c = getComputedStyle(document.activeElement); return { outline: c.outlineStyle, shadow: c.boxShadow, tag: document.activeElement.tagName }; });
-      assert.equal(ring.tag, 'A'); assert.ok(ring.outline !== 'none' || ring.shadow !== 'none', 'visible focus indicator');
-      assert.deepEqual(b.errors, []);
     });
 
     await t.test('the other roles never receive advisory data: freshness and evaluation are refused for worker and supervisor', async () => {

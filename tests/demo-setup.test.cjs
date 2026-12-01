@@ -37,7 +37,7 @@ test('A4: the migration target is the six LEGACY migrations and the repository a
   const ids = fs.readdirSync(dir).filter(n => /^\d{14}_.+\.cs$/.test(n) && !n.endsWith('.Designer.cs')).map(n => n.replace(/\.cs$/, '')).sort();
   assert.deepEqual(ids.slice(0, 6), [...target.RELEASE_A_MIGRATIONS]);
   assert.equal(target.MIGRATION_TARGET, target.RELEASE_A_MIGRATIONS[5].replace(/^\d+_/, ''));
-  assert.deepEqual(ids.slice(6).map(n => n.replace(/^\d+_/, '')), [...target.EXCLUDED_MIGRATIONS], 'the migrations after the target are exactly S4 and S5');
+  assert.deepEqual(ids.slice(6).map(n => n.replace(/^\d+_/, '')), [...target.EXCLUDED_MIGRATIONS], 'the migrations after the target are exactly S4, S5 and the durable SIMOPS advisory tables');
   assert.equal(target.isReleaseAHistory([...target.RELEASE_A_MIGRATIONS]), true);
   assert.equal(target.isReleaseAHistory(ids), false, 'a history that includes S4/S5 is not a Release A history');
   assert.equal(target.isReleaseAHistory(target.RELEASE_A_MIGRATIONS.slice(0, 5)), false);

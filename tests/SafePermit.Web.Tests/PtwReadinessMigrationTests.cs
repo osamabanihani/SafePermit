@@ -10,6 +10,7 @@ using SafePermit.Web.PolicyRecords;
 
 namespace SafePermit.Web.Tests;
 
+[Collection("disposable-database")]
 public sealed class PtwReadinessMigrationTests
 {
     [Fact]
@@ -21,7 +22,9 @@ public sealed class PtwReadinessMigrationTests
             using var scope = app.Services.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<SafePermitDbContext>();
             var migrator = db.GetService<IMigrator>();
-            var last = (await db.Database.GetAppliedMigrationsAsync()).Last();
+            var appliedAtStart = (await db.Database.GetAppliedMigrationsAsync()).ToList();
+            Assert.EndsWith("AddSimopsAdvisoryNotices", appliedAtStart[^1]);       // the durable SIMOPS advisory migration is newer than S5 and independent of it
+            var last = appliedAtStart[^2];
             Assert.EndsWith("AddPtwReadinessFoundation", last);
             var permissions = await db.Permissions.ToDictionaryAsync(row => row.Key, row => row.Id);
             var links = await db.RolePermissions.Select(row => row.RoleId + ":" + row.PermissionId).ToListAsync();

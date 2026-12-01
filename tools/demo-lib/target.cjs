@@ -2,7 +2,7 @@
    Pure functions, no I/O, no database access: they can be tested without any database and are used before anything is created. */
 'use strict';
 
-/** The six LEGACY migrations Release A uses. S4/S5 (AddInertPtwPolicies, AddPtwReadinessFoundation) are deliberately absent. */
+/** The six LEGACY migrations Release A uses. S4/S5 (AddInertPtwPolicies, AddPtwReadinessFoundation) and the durable SIMOPS advisory tables (AddSimopsAdvisoryNotices) are deliberately absent. */
 const MIGRATION_TARGET = 'AddEmailOutbox';
 const RELEASE_A_MIGRATIONS = Object.freeze([
   '20261106094614_InitialCreate',
@@ -12,7 +12,7 @@ const RELEASE_A_MIGRATIONS = Object.freeze([
   '20261106185442_AddTaskMeetings',
   '20261106203634_AddEmailOutbox',
 ]);
-const EXCLUDED_MIGRATIONS = Object.freeze(['AddInertPtwPolicies', 'AddPtwReadinessFoundation']);
+const EXCLUDED_MIGRATIONS = Object.freeze(['AddInertPtwPolicies', 'AddPtwReadinessFoundation', 'AddSimopsAdvisoryNotices']);
 
 const DATABASE_PREFIX = 'SafePermit_Demo_';
 const DATABASE_PATTERN = /^SafePermit_Demo_[A-Za-z0-9]{1,24}$/;

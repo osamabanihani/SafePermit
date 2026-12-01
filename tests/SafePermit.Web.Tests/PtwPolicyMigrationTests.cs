@@ -8,6 +8,7 @@ using SafePermit.Data.Entities;
 using SafePermit.Data.ReferenceData;
 namespace SafePermit.Web.Tests;
 
+[Collection("disposable-database")]
 public sealed class PtwPolicyMigrationTests
 {
     [Fact]

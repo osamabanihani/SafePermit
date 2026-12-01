@@ -54,6 +54,7 @@ public class AppFixture : WebApplicationFactory<Program>, IAsyncLifetime
             foreach (var d in services.Where(d => d.ServiceType == typeof(SafePermit.Web.Controllers.IMeetingGateway)).ToList()) services.Remove(d);
             services.AddSingleton<SafePermit.Web.Controllers.IMeetingGateway, FakeMeetingGateway>();
         });
+        builder.UseSetting("SimopsAdvisory:Durable:IntervalSeconds", "0"); // tests drive the durable SIMOPS advisory pass themselves
         builder.UseSetting("Payments:ReconcileIntervalSeconds", "0"); // tests call reconciliation directly
         builder.UseSetting("Permits:ExpiryCheckSeconds", "1"); // the background expiry job runs within a second so its effect can be observed
     }
@@ -195,6 +196,10 @@ public static class ClientExtensions
     public static async Task<string> ErrorCodeAsync(this HttpResponseMessage response) =>
         (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetString()!;
 }
+
+/// <summary>Tests that each create, migrate and drop a whole database run one after another, so several CREATE DATABASE statements never compete (and time out) on the same SQL Server.</summary>
+[CollectionDefinition("disposable-database")]
+public sealed class DisposableDatabaseCollection;
 
 [CollectionDefinition("app")]
 public sealed class AppCollection : ICollectionFixture<AppFixture>;

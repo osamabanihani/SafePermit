@@ -237,6 +237,7 @@ Out of Release A, off, or only ever exercised against fakes:
 | **Attachments / file uploads** | Not implemented. |
 | **D2 work-type controls; D3 issuer identity, issue, verified pre-start, briefing, separate start authorization, extension, handover (S6)** | Not implemented. Activation performs issue and start in one act. |
 | **PTW policy records and readiness (S4/S5)** | Inert and not part of the Release A database. |
+| **Durable SIMOPS advisory notices (`AddSimopsAdvisoryNotices`)** | Code-complete and tested on disposable databases only; not part of the Release A database and not applied anywhere without separate approval. Without it the application works and the page reports the capability as not installed. See `docs/ptw-audit/d3/68-simops-advisory-m2.md` and `69-simops-durable-m2-deployment-review.md`. |
 | **Hosted demo reachable over a network** | No-go: no approved isolated host, TLS, key custody or restore rehearsal exists. |
 | **Backup and restore** | Tooling exists (`tools/SafePermit.Recovery`, [BACKUP-RESTORE.md](docs/deployment/BACKUP-RESTORE.md)) but recovery acceptance has not been completed or signed off. |
 | **IoT / sensor feeds, live GIS** | None. |

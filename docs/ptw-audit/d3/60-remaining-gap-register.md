@@ -144,4 +144,8 @@ No page uses `GET /api/permits/page`. Every permit list, history, queue, dashboa
 
 ### Plan 62 M2 — advisory re-evaluation and notices (2026-12-01)
 - **Done:** pair identity (`pairFingerprint`), read-only freshness endpoint, automatic coalesced re-evaluation in the panel, on-demand notices on the Safety notifications page; regression chain green (748 / 570 / 302 / 40). Details in `68-simops-advisory-m2.md`.
-- **Open / blocked:** durable background evaluator and server-stored notifications need two new tables (proposal only, no migration created); needs owner approval. "Seen" marks are browser-local; Arabic wording unreviewed; no full acceptance run on this code.
+- **Superseded by the durable part below.** The pull-based notices kept "seen" marks in the browser; those marks are no longer used.
+
+### Plan 62 durable M2 — background evaluator and stored notices (2026-12-01)
+- **Code-complete and tested locally (not installed anywhere):** additive migration `AddSimopsAdvisoryNotices` (two tables), background worker with lease and optimistic concurrency, per-recipient stored notices with server-side read state, baseline at first activation, honest status (`CURRENT`/`PENDING`/`FAILING`/`UNAVAILABLE`/`NOT_ACTIVATED`/`SCHEMA_MISSING`/`DISABLED`), Safety Officer notices page backed by the server. Regression chain: backend 758/758, frontend 570/570, e2e-permits 40/40, server 303/310 with the two failures explained and rechecked alone (details in doc 68 section 9). Details in `68-simops-advisory-m2.md`; deployment review and rollback in `69-simops-durable-m2-deployment-review.md`.
+- **Not done / needs approval:** applying the migration to any existing database (nothing was applied except throwaway test databases); Admin is not a recipient (no Admin destination); Arabic wording unreviewed; no full acceptance run on this code.

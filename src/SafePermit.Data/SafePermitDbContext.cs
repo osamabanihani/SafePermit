@@ -92,10 +92,13 @@ public class SafePermitDbContext(DbContextOptions<SafePermitDbContext> options) 
     public DbSet<PtwPolicyAttestation> PtwPolicyAttestations => Set<PtwPolicyAttestation>();
     public DbSet<PtwPolicyEvent> PtwPolicyEvents => Set<PtwPolicyEvent>();
     public DbSet<OrganizationLifecycleSetting> OrganizationLifecycleSettings => Set<OrganizationLifecycleSetting>();
+    public DbSet<SimopsAdvisoryNotice> SimopsAdvisoryNotices => Set<SimopsAdvisoryNotice>();
+    public DbSet<SimopsAdvisoryScopeState> SimopsAdvisoryScopeStates => Set<SimopsAdvisoryScopeState>();
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ModelConfiguration.Apply(modelBuilder);
         PtwPolicyConfiguration.Apply(modelBuilder);
         OrganizationLifecycleSettingConfiguration.Apply(modelBuilder);
+        SimopsAdvisoryConfiguration.Apply(modelBuilder);
     }
 }
