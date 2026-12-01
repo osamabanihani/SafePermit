@@ -31,3 +31,7 @@
   .sp-evidence__facts, .sp-evidence__checks { grid-template-columns: minmax(0, 1fr); gap: 18px; }
   .sp-evidence__state { display: block; padding-inline-start: 0; padding-block-start: 6px; }
 }
+
+/* M3-a: LOTO record facts. Long stored text must wrap, never widen the page. */
+.sp-evidence__loto dd, .sp-evidence__hint { overflow-wrap: anywhere; }
+.sp-evidence__hint { margin: 8px 0 0; font-size: .9em; opacity: .9; }

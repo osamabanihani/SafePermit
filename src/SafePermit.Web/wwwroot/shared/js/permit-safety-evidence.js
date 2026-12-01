@@ -30,6 +30,13 @@
       roles: { WORKER: 'Worker', SITE_SUPERVISOR: 'Assigned Supervisor', SAFETY_MANAGER: 'Safety Officer', ORG_ADMIN: 'Company Admin', SYSTEM_ADMIN: 'System Admin' },
       sections: { hazards: 'Permit hazards & risk assessment', register: 'Linked risk-register entries', checklist: 'Safety checklist', gates: 'Safety gates', isolations: 'LOTO isolations', passports: 'Competency / passports', conflicts: 'SIMOPS conflicts', stopworks: 'Stop Work cases', suspensions: 'Suspension history', resumes: 'Controlled resume requests' },
       raw: { YES: 'Yes', NO: 'No', NA: 'Not applicable', UNANSWERED: 'Not answered', VERIFIED: 'Verified', PENDING: 'Pending', CLOSED: 'Closed', OPEN: 'Open', APPROVED: 'Approved', REJECTED: 'Rejected', LOW: 'Low', MEDIUM: 'Medium', HIGH: 'High', CRITICAL: 'Critical', RESOLVED: 'Resolved', CONTROLLED: 'Controlled', CANCELLED: 'Cancelled' },
+      loto: {
+        plan: 'Recorded isolation details (free text — not an approved isolation plan)', execution: 'Physical isolation / lock application', notRecorded: 'Not separately recorded',
+        verification: 'Verification', verPending: 'none recorded yet', verDone: 'recorded as VERIFIED', verOther: 'status', evidenceStored: 'Evidence text stored on the record', verifiedAt: 'Verification recorded at', closedAt: 'Last verification time stored on the record',
+        verifier: 'Verifier identity', notShown: 'not shown in this view', release: 'Release', relNone: 'not recorded', relDone: 'recorded as CLOSED', relDetail: 'Release time and actor are not shown in this view.',
+        next: 'Next', nextPending: 'the Safety Officer records verification evidence (existing action).', nextVerified: 'remains applied until the Safety Officer releases it; the permit cannot close while it is still applied (existing rule).',
+        stale: 'Whether earlier evidence is still current after later changes is not tracked on this record.'
+      },
       windows: { NOT_STARTED: 'Scheduled start has not been reached', PAST_END: 'Planned end has passed', IN_WINDOW: 'Within the planned window; authorization is separate' },
       reasons: { 'Pending resumption authorization': 'Pending resumption authorization', 'Permit stopped — authorized resume required': 'Permit stopped — authorized resume required', 'Active stop-work case': 'Active stop-work case', 'Unverified safety gates': 'Unverified safety gates', 'LOTO isolation verification required': 'LOTO isolation verification required', 'Safety Passport competency verification required': 'Safety Passport competency verification required', 'High residual risk requires HSE review': 'High residual risk requires HSE review', 'SIMOPS conflict review required': 'SIMOPS conflict review required' }
     },
@@ -54,6 +61,13 @@
       roles: { WORKER: 'العامل', SITE_SUPERVISOR: 'المشرف المعيّن', SAFETY_MANAGER: 'مسؤول السلامة', ORG_ADMIN: 'أدمن الشركة', SYSTEM_ADMIN: 'أدمن النظام' },
       sections: { hazards: 'أخطار التصريح وتقييم المخاطر', register: 'عناصر سجل المخاطر المرتبطة', checklist: 'قائمة التحقق من السلامة', gates: 'بوابات السلامة', isolations: 'العزل وLOTO', passports: 'الكفاءة وجوازات السلامة', conflicts: 'تعارضات SIMOPS', stopworks: 'حالات إيقاف العمل', suspensions: 'سجل تعليق التصريح', resumes: 'طلبات الاستئناف المنضبط' },
       raw: { YES: 'نعم', NO: 'لا', NA: 'لا ينطبق', UNANSWERED: 'دون إجابة', VERIFIED: 'متحقق منه', PENDING: 'قيد الانتظار', CLOSED: 'مغلق', OPEN: 'مفتوح', APPROVED: 'معتمد', REJECTED: 'مرفوض', LOW: 'منخفض', MEDIUM: 'متوسط', HIGH: 'مرتفع', CRITICAL: 'حرج', RESOLVED: 'تمت المعالجة', CONTROLLED: 'تحت السيطرة', CANCELLED: 'ملغى' },
+      loto: {
+        plan: 'التفاصيل المسجلة للعزل (نص حر — ليست خطة عزل معتمدة)', execution: 'تطبيق العزل والأقفال فعليًا', notRecorded: 'غير مسجّل بشكل منفصل',
+        verification: 'التحقق', verPending: 'لا يوجد تحقق مسجل بعد', verDone: 'مسجّل بحالة VERIFIED', verOther: 'الحالة', evidenceStored: 'نص الدليل المخزّن في السجل', verifiedAt: 'وقت تسجيل التحقق', closedAt: 'آخر وقت تحقق مخزّن في السجل',
+        verifier: 'هوية المتحقِّق', notShown: 'غير معروضة في هذه الشاشة', release: 'الإطلاق', relNone: 'غير مسجّل', relDone: 'مسجّل بحالة CLOSED', relDetail: 'وقت الإطلاق والجهة التي نفّذته غير معروضين في هذه الشاشة.',
+        next: 'الخطوة التالية', nextPending: 'يسجّل مسؤول السلامة دليل التحقق (إجراء قائم).', nextVerified: 'يبقى العزل مطبَّقًا حتى يطلقه مسؤول السلامة؛ ولا يُغلق التصريح ما دام مطبَّقًا (قاعدة قائمة).',
+        stale: 'لا يُتتبَّع في هذا السجل ما إذا كان الدليل السابق ما زال سارياً بعد تغييرات لاحقة.'
+      },
       windows: { NOT_STARTED: 'لم يحِن موعد البدء المخطط', PAST_END: 'انتهى الوقت المخطط', IN_WINDOW: 'ضمن الوقت المخطط؛ السماح بالعمل قرار منفصل' },
       reasons: { 'Pending resumption authorization': 'بانتظار اعتماد الاستئناف', 'Permit stopped — authorized resume required': 'التصريح موقوف؛ يلزم استئناف معتمد', 'Active stop-work case': 'توجد حالة إيقاف عمل مفتوحة', 'Unverified safety gates': 'بوابات سلامة لم يُتحقق منها', 'LOTO isolation verification required': 'يلزم التحقق من العزل وLOTO', 'Safety Passport competency verification required': 'يلزم التحقق من الكفاءة وجواز السلامة', 'High residual risk requires HSE review': 'المخاطر المتبقية المرتفعة تتطلب مراجعة السلامة', 'SIMOPS conflict review required': 'يلزم مراجعة تعارض الأعمال المتزامنة' }
     }
@@ -128,8 +142,27 @@
       if (section.key === 'isolations') content.append(element('p', c.configured + ': ' + (data.requirements.typeRequiresIsolation ? c.yes : c.no)));
       if (section.key === 'passports') content.append(element('p', c.competency + ': ' + (data.requirements.competencyCheckRequired ? c.yes : c.unconfigured)));
       const list = element('ul', undefined, 'sp-evidence__items');
+      if (section.key === 'isolations' && section.items.length) content.append(element('p', c.loto.stale, 'sp-evidence__hint'));
       section.items.forEach(item => {
         const li = element('li'); li.append(element('h4', item.title));
+        if (section.key === 'isolations') {
+          // Only what the isolation record stores. Execution, the verifier, and the release actor/time are not shown or inferred.
+          const l = c.loto, closed = item.status === 'CLOSED', verified = item.status === 'VERIFIED', pending = item.status === 'PENDING';
+          li.append(element('p', c.states[item.state] + ' · ' + (c.raw[item.status] || window.SafePermitStatusDisplay.label(item.status, lang()))));
+          const facts = element('dl', undefined, 'sp-evidence__loto');
+          if (item.details) field(facts, l.plan, item.details);
+          field(facts, l.execution, l.notRecorded);
+          field(facts, l.verification, pending ? l.verPending : verified ? l.verDone : closed ? l.notRecorded : l.verOther + ': ' + item.status);
+          if (item.evidence) field(facts, l.evidenceStored, item.evidence);
+          if (item.at) field(facts, closed ? l.closedAt : l.verifiedAt, new Intl.DateTimeFormat(lang(), { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(item.at.endsWith('Z') ? item.at : item.at + 'Z')));
+          field(facts, l.verifier, l.notShown);
+          field(facts, l.release, closed ? l.relDone : l.relNone);
+          li.append(facts);
+          if (closed) { li.append(element('p', l.relDetail)); li.append(element('p', c.released)); }
+          else if (pending) li.append(element('p', l.next + ': ' + l.nextPending));
+          else if (verified) li.append(element('p', l.next + ': ' + l.nextVerified));
+          list.append(li); return;
+        }
         li.append(element('p', c.states[item.state] + ' · ' + (c.raw[item.status] || window.SafePermitStatusDisplay.label(item.status, lang()))));
         const fields = element('dl');
         if (item.details) field(fields, c.detail, item.details);

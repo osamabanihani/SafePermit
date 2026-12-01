@@ -124,7 +124,7 @@ const server=Object.freeze({...adapter,serverMode:true,
   }else{
    const existing=await server.get(type,payload.id);
    if(!existing)throw Error("Record not found");
-   if(wanted===existing.status)return existing;
+   if(wanted===existing.status)return Object.defineProperty({...existing},"alreadyInState",{value:true});
    if(type==="stopworks"&&wanted==="Closed")result=await call("POST","safety/stop-work/"+existing.id+"/close",{evidence,resumptionConditions:payload.controls||null});
    else if(type!=="stopworks"&&wanted==="Verified"&&existing.status==="Pending")result=await call("POST","safety/"+KINDS[type]+"/"+existing.id+"/verify",{evidence});
    else if(type==="isolations"&&wanted==="Closed"&&existing.status==="Verified")result=await call("POST","safety/isolations/"+existing.id+"/release",{evidence});
