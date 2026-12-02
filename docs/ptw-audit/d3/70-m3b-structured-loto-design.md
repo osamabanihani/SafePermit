@@ -40,8 +40,8 @@ There is no isolation point, equipment, lock/tag, plan-revision, execution, assi
 ### 2.2 Behavior [V unless marked]
 
 * **Create** `POST api/safety/isolations`: Safety Officer for the permit's site holding `safety.manage` (`OfficerPermitAsync`); permit must not be in a finished status (409 `PERMIT_FINISHED`). Audit `ISOLATION_CREATED` with `{permit}` only.
-* **Verify / release** `POST api/safety/isolations/{id}/verify|release` with `{evidence}` (≥10 chars): same authority; wrong state → 409 `WRONG_STATE`; the update is guarded by the version the server **just read** (`ExecuteUpdateAsync … Version == expected`), failure → 409 `CONCURRENT_UPDATE`. **The client does not send an expected version**, so a stale page is detected only through `WRONG_STATE` (what M3-a handles in the page). Audit actions `ISOLATION_VERIFIED` / `ISOLATION_RELEASED` store the acting user, time, entity id and `{permit}`.
-* **Audit/transaction finding:** the status update (`ExecuteUpdateAsync`) commits immediately and the audit row is saved by a **separate** `SaveChangesAsync` afterwards, so they are not one transaction [V]. A crash between the two would leave a status change without an audit row. Not changed here; see section 10 (hardening candidate, needs its own authorization because it touches existing behavior).
+* **Verify / release** `POST api/safety/isolations/{id}/verify|release` with `{evidence, expectedVersion}` (evidence 10 chars or more): same authority. **Corrected after this design was first written (commit `4ebde2c`, see section 2.4):** the version the user saw is now required and enforced, and the status update and its audit row commit together. Wrong state is still 409 `WRONG_STATE`; a version that differs from the stored one is 409 `CONCURRENT_UPDATE`. Audit actions `ISOLATION_VERIFIED` / `ISOLATION_RELEASED` store the acting user, time, entity id and `{permit}`.
+* **Previously (design baseline, now fixed):** the client sent no expected version, the guard used the version the server had just read, and the update and audit row were saved separately.
 * **Release facts**: release actor and time exist **only** as the `ISOLATION_RELEASED` audit row; the entity keeps no release actor/time column [V]. `ReportService.Audit` (`ReportService.cs` 310–318) projects audit rows (time, action, actor name, entity type and id) for reporting [V]; which roles may call it was **not** traced [C].
 * **Gates** (`SafetyService.ReviewAsync`, doc 66): the only effect of isolations is the blocker "LOTO isolation verification required" (when required, none recorded or any still `PENDING`) and the closure blocker while one is `VERIFIED` (applied). Nothing reads `location_reference`, the details text or evidence content [V].
 * **Read APIs**:
@@ -61,8 +61,17 @@ There is no isolation point, equipment, lock/tag, plan-revision, execution, assi
 | Evidence API does not expose all entity fields | Confirmed for the evidence API; **qualified**: the safety list API exposes location, verifier name, version. |
 | Evidence freshness not linked to a plan revision | Confirmed: nothing links an isolation to any revision; `PermitRevision` is permit-level and unrelated to isolations. |
 | (new) `verifier_id` is the creator | Corrects doc 66 wording and avoids misuse in any new design. |
-| (new) Client sends no expected version on verify/release | New finding; new endpoints must require one. |
-| (new) Status update and audit row are not one transaction | New finding. |
+| (new) Client sends no expected version on verify/release | Found in this design; fixed in `4ebde2c` for existing verify/release (section 2.4). New endpoints must also require one. |
+| (new) Status update and audit row are not one transaction | Found in this design; fixed in `4ebde2c` (section 2.4). |
+
+### 2.4 Verify/release correction (verified locally; full acceptance not achieved)
+
+* **Change (commit `4ebde2c`):** `expectedVersion` is required (missing or not positive: 400 `EXPECTED_VERSION_REQUIRED`); a different version is 409 `CONCURRENT_UPDATE` even when the state alone would permit the action. The guarded update and the audit row are one execution-strategy transaction; audit failure rolls the status change back; an internal retry writes one audit row. The page captures the version at form open, sends it, and for a stale form sends nothing, keeps the notes, refreshes and never resubmits; review means reloading and reopening the record. No schema, migration, permission or policy change.
+* **Callers audited:** the manual page, create-then-verify path, backend tests, server tests and `e2e-permits` (all updated; no bypass). Gate routes were not changed.
+* **Focused results:** backend 17/17 (red first: 12 failed), server/browser 13/13, frontend focused 283/283; disposable databases, Release.
+* **Full acceptance on `4ebde2c`: NOT achieved.** Run 1: frontend 570/570, server-browser 318/318, backend, recovery, e2e-tasks exit 0, then `e2e-permits` exit 1 (timeout at the controlled-resume step); runner stopped. Run 2 (new folder): `page-loader-browser` 2 failures (loader maximum timeout on the login page); runner stopped. Source unchanged. Each failing item passed once when run alone as a diagnostic. Cause not established; no timeout or assertion was changed. Evidence: `docs/qa/lotov/` (git-ignored).
+* **Ambiguous commit:** a 409 after a lost commit acknowledgement does not prove the original operation failed. The UI must not encourage automatic resubmission or a different isolation action; the user must inspect the authoritative state. Not mitigated here.
+* **Gates:** a separate candidate that needs investigation; no evidence yet that the defect is identical.
 
 ## 3. Minimum structured model (proposal)
 
@@ -326,7 +335,7 @@ Slice S1 (backend `PermitsTests.StructuredIsolation*.cs`, server-browser `tests/
 5. Docs updated (plan 62, doc 60, API docs, README test counts) in a separate commit; Arabic text recorded as unreviewed; limits stated: "recorded, not approved", no certification claim.
 6. Switch default off; soft rollback demonstrated.
 
-**Separate, not part of S1 (own authorization each):** hardening the legacy verify/release transaction and sending an expected version from the page (section 2.2); the events table and endpoints (M3-b2); attachments for isolations; anything gating (M4).
+**Separate, not part of S1 (own authorization each):** the legacy verify/release hardening is done and committed (section 2.4) but its full acceptance is not achieved; gate verification is a separate candidate to investigate; the events table and endpoints (M3-b2); attachments for isolations; anything gating (M4).
 
 ## 11. Authorization needed to proceed
 Implementation of M3-b1 needs, in writing: (1) owner approval to write application code and tests for S1; (2) DBA/owner approval of the Delta A form and scripts for **disposable** databases only; (3) confirmation of the open choices D-NAMES and D-DRAFTVIS (everything else defaults to the conservative option stated above). Applying the schema to any existing database, installing durable M2 or S4/S5, push and deployment each remain separate approvals.
