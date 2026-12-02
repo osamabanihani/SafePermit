@@ -120,14 +120,19 @@ const server=Object.freeze({...adapter,serverMode:true,
     :type==="isolations"?{permit:payload.permitId,title:payload.title,location:payload.area||null,energyAndControlDetails:payload.controls}
     :{permit:payload.permitId,title:payload.title,unsafeCondition:payload.controls,location:payload.area||null};
    result=await call("POST","safety/"+KINDS[type],body);
-   if(type!=="stopworks"&&wanted==="Verified")result=await call("POST","safety/"+KINDS[type]+"/"+result.id+"/verify",{evidence});
+   if(type!=="stopworks"&&wanted==="Verified")result=await call("POST","safety/"+KINDS[type]+"/"+result.id+"/verify",type==="isolations"?{evidence,expectedVersion:result.version}:{evidence});
   }else{
    const existing=await server.get(type,payload.id);
    if(!existing)throw Error("Record not found");
+   if(type==="isolations"){
+    // The decision belongs to the record version the user was shown when the form opened. A newer version is never decided with the older notes.
+    if(!Number.isInteger(payload.version)||payload.version<1){const missing=Error("Reload the record before deciding: the version you were looking at is not known.");missing.code="STALE_RECORD";throw missing;}
+    if(existing.version!==payload.version){const stale=Error("This record changed while this form was open (now "+existing.status+"). Your notes were not applied. Review the current record, then decide whether anything still needs to be recorded.");stale.code="STALE_RECORD";throw stale;}
+   }
    if(wanted===existing.status)return Object.defineProperty({...existing},"alreadyInState",{value:true});
    if(type==="stopworks"&&wanted==="Closed")result=await call("POST","safety/stop-work/"+existing.id+"/close",{evidence,resumptionConditions:payload.controls||null});
-   else if(type!=="stopworks"&&wanted==="Verified"&&existing.status==="Pending")result=await call("POST","safety/"+KINDS[type]+"/"+existing.id+"/verify",{evidence});
-   else if(type==="isolations"&&wanted==="Closed"&&existing.status==="Verified")result=await call("POST","safety/isolations/"+existing.id+"/release",{evidence});
+   else if(type!=="stopworks"&&wanted==="Verified"&&existing.status==="Pending")result=await call("POST","safety/"+KINDS[type]+"/"+existing.id+"/verify",type==="isolations"?{evidence,expectedVersion:payload.version}:{evidence});
+   else if(type==="isolations"&&wanted==="Closed"&&existing.status==="Verified")result=await call("POST","safety/isolations/"+existing.id+"/release",{evidence,expectedVersion:payload.version});
    else throw Error("This change is not allowed. A record moves Pending → Verified"+(type==="isolations"?" → Closed (released)":"")+"; a stop-work case is closed here and resumed from Controlled Resume.");
   }
   announce(type);return fromServer(result);

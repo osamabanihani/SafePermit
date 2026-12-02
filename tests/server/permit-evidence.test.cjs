@@ -61,9 +61,9 @@ test('P2-A authoritative read-only evidence integrates all workspaces without au
       const iso = await sessions.safety.call('POST', '/api/safety/isolations', { permit: id, title: 'P2 isolation record', energyAndControlDetails: 'Equipment energy and locks documented for the test' });
       await refresh();
       value = await sessions.safety.get(endpoint); assert.equal(value.sections.find(s => s.key === 'isolations').items[0].state, 'PENDING');
-      await sessions.safety.call('POST', '/api/safety/isolations/' + iso.id + '/verify', { evidence: 'Verified using the existing authorized API' });
+      await sessions.safety.call('POST', '/api/safety/isolations/' + iso.id + '/verify', { evidence: 'Verified using the existing authorized API', expectedVersion: iso.version });
       await refresh(); value = await sessions.safety.get(endpoint); assert.equal(value.sections.find(s => s.key === 'isolations').items[0].state, 'VERIFIED');
-      await sessions.safety.call('POST', '/api/safety/isolations/' + iso.id + '/release', { evidence: 'Released using the current authorized API' });
+      await sessions.safety.call('POST', '/api/safety/isolations/' + iso.id + '/release', { evidence: 'Released using the current authorized API', expectedVersion: iso.version + 1 });
       await refresh(); await b.eval(() => document.querySelector('[data-evidence-kind="isolations"]').open = true);
       assert.match(await text(), /CLOSED means released/);
       value = await sessions.safety.get(endpoint); assert.equal(value.sections.find(s => s.key === 'isolations').items[0].state, 'RECORDED');

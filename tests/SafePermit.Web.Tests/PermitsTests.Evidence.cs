@@ -67,8 +67,8 @@ public sealed partial class PermitsApiTests
         {
             var made = await SafetyOk(await f.Safety.PostJsonAsync("/api/safety/isolations", new { permit = id, title = "Named isolation", energyAndControlDetails = "Sources and locks listed for this test" }));
             var iso = made.GetProperty("id").GetString();
-            if (state != "PENDING") await SafetyOk(await f.Safety.PostJsonAsync($"/api/safety/isolations/{iso}/verify", new { evidence = "Isolation checked by the existing verifier" }));
-            if (state == "CLOSED") await SafetyOk(await f.Safety.PostJsonAsync($"/api/safety/isolations/{iso}/release", new { evidence = "Isolation released under existing rules" }));
+            if (state != "PENDING") await SafetyOk(await f.Safety.PostJsonAsync($"/api/safety/isolations/{iso}/verify", new { evidence = "Isolation checked by the existing verifier", expectedVersion = 1 }));
+            if (state == "CLOSED") await SafetyOk(await f.Safety.PostJsonAsync($"/api/safety/isolations/{iso}/release", new { evidence = "Isolation released under existing rules", expectedVersion = 2 }));
         }
         var before = await Json(await f.Safety.GetAsync($"/api/safety/review/{id}"));
         var projected = await Evidence(f.Worker, id);

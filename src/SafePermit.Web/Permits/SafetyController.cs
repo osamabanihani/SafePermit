@@ -15,7 +15,8 @@ public sealed record SafetyRecordView(string Id, string PermitId, string PermitN
     string? ReportedByName, string? ResumptionConditions, int Version, DateTime CreatedAt, DateTime UpdatedAt);
 public sealed record GateRequest([Required] string Permit, [Required, StringLength(160)] string Title, [Required, StringLength(2000)] string RequiredEvidence);
 public sealed record IsolationRequest([Required] string Permit, [Required, StringLength(160)] string Title, [StringLength(300)] string? Location, [Required, StringLength(4000)] string EnergyAndControlDetails);
-public sealed record EvidenceRequest([StringLength(4000)] string? Evidence);
+/// <summary>`ExpectedVersion` is required by the isolation verify/release routes (the version of the record the user was shown); the gate routes ignore it.</summary>
+public sealed record EvidenceRequest([StringLength(4000)] string? Evidence, int? ExpectedVersion = null);
 public sealed record StopWorkRequest([Required] string Permit, [Required, StringLength(160)] string Title, [Required, StringLength(4000)] string UnsafeCondition, [StringLength(300)] string? Location);
 public sealed record CloseCaseRequest([StringLength(4000)] string? Evidence, [StringLength(4000)] string? ResumptionConditions);
 public sealed record ResumeRequestBody([Required] string Permit, [StringLength(1000)] string? Reason);
@@ -112,17 +113,27 @@ public sealed class SafetyController(SafePermitDbContext db, AccessContext acces
         if (row is null) return NotFound(new ErrorResponse("RECORD_NOT_FOUND", "No such record."));
         var (p, error) = await OfficerPermitAsync(row.PermitId, cancel);
         if (error is not null) return error;
+        // The decision is bound to the version the user was looking at. Omitting it would let a stale page decide on a newer record, so it is required, not optional.
+        if (request.ExpectedVersion is not > 0) return Bad("EXPECTED_VERSION_REQUIRED", "Reload the record and decide again: this request did not say which version of the record it was made for.");
         var evidence = (request.Evidence ?? "").Trim();
         if (evidence.Length < 10) return Bad("EVIDENCE_REQUIRED", "Write the evidence (10 characters or more).");
+        var expected = request.ExpectedVersion.Value;
+        if (row.Version != expected) return Stale();
         if (row.Status != from) return Conflict(new ErrorResponse("WRONG_STATE", to == SafetyStatus.Verified ? "Only a pending isolation can be verified." : "Only a verified isolation can be released."));
-        var now = DateTime.UtcNow; var expected = row.Version; var by = UserId;
-        var rows = await db.PermitIsolations.Where(i => i.Id == id && i.Version == expected).ExecuteUpdateAsync(s => s.SetProperty(i => i.Status, to)
-            .SetProperty(i => i.VerificationEvidence, to == SafetyStatus.Verified ? evidence : (row.VerificationEvidence + "\nRelease: " + evidence)).SetProperty(i => i.VerifiedAt, to == SafetyStatus.Verified ? now : row.VerifiedAt)
-            .SetProperty(i => i.VerifiedById, to == SafetyStatus.Verified ? by : row.VerifiedById).SetProperty(i => i.Version, expected + 1).SetProperty(i => i.UpdatedAt, now), cancel);
-        if (rows == 0) return Stale();
-        audit.Add(action, by, "permit_isolation", id, JsonSerializer.Serialize(new { permit = p!.PermitNumber }, Json));
-        await db.SaveChangesAsync(cancel);
-        return Ok((await ListAsync(p.PermitNumber, "isolation", cancel)).Single(r => r.Id == id));
+        var now = DateTime.UtcNow; var by = UserId; var releasedEvidence = row.VerificationEvidence + "\nRelease: " + evidence; var verifiedAt = row.VerifiedAt; var verifiedBy = row.VerifiedById;
+        // State change and audit row commit together or not at all (execution-strategy aware: a transient failure re-runs the whole unit once). The version guard makes a lost race write nothing.
+        var refused = await PermitTransactions.ExecuteAsync<IActionResult?>(db, async () =>
+        {
+            var rows = await db.PermitIsolations.Where(i => i.Id == id && i.Version == expected).ExecuteUpdateAsync(s => s.SetProperty(i => i.Status, to)
+                .SetProperty(i => i.VerificationEvidence, to == SafetyStatus.Verified ? evidence : releasedEvidence).SetProperty(i => i.VerifiedAt, to == SafetyStatus.Verified ? now : verifiedAt)
+                .SetProperty(i => i.VerifiedById, to == SafetyStatus.Verified ? by : verifiedBy).SetProperty(i => i.Version, expected + 1).SetProperty(i => i.UpdatedAt, now), cancel);
+            if (rows == 0) return Stale();
+            audit.Add(action, by, "permit_isolation", id, JsonSerializer.Serialize(new { permit = p!.PermitNumber }, Json));
+            await db.SaveChangesAsync(cancel);
+            return null;
+        }, outcome => outcome is null, cancel);
+        if (refused is not null) return refused;
+        return Ok((await ListAsync(p!.PermitNumber, "isolation", cancel)).Single(r => r.Id == id));
     }
 
     // ---------------------------------------------------------------- stop-work and controlled resume

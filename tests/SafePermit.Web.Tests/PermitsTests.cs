@@ -563,8 +563,8 @@ public sealed partial class PermitsApiTests(AppFixture app)
         Assert.Equal("VERIFIED", (await SafetyOk(await f.Safety.PostJsonAsync($"/api/safety/gates/{gate.GetProperty("id").GetString()}/verify", new { evidence = "Certificate checked on site" }))).GetProperty("status").GetString());
         Assert.Equal(HttpStatusCode.Conflict, (await f.Safety.PostJsonAsync($"/api/safety/gates/{gate.GetProperty("id").GetString()}/verify", new { evidence = "Certificate checked again" })).StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await f.Safety.PostJsonAsync($"/api/permits/{id}/decision", new { decision = "approve" })).StatusCode); // isolation still pending
-        Assert.Equal(HttpStatusCode.Conflict, (await f.Safety.PostJsonAsync($"/api/safety/isolations/{isolation.GetProperty("id").GetString()}/release", new { evidence = "Releasing before verifying" })).StatusCode);
-        Assert.Equal("VERIFIED", (await SafetyOk(await f.Safety.PostJsonAsync($"/api/safety/isolations/{isolation.GetProperty("id").GetString()}/verify", new { evidence = "Zero energy verified with tester" }))).GetProperty("status").GetString());
+        Assert.Equal(HttpStatusCode.Conflict, (await f.Safety.PostJsonAsync($"/api/safety/isolations/{isolation.GetProperty("id").GetString()}/release", new { evidence = "Releasing before verifying", expectedVersion = 1 })).StatusCode);
+        Assert.Equal("VERIFIED", (await SafetyOk(await f.Safety.PostJsonAsync($"/api/safety/isolations/{isolation.GetProperty("id").GetString()}/verify", new { evidence = "Zero energy verified with tester", expectedVersion = 1 }))).GetProperty("status").GetString());
 
         Assert.Equal(HttpStatusCode.OK, (await f.Safety.PostJsonAsync($"/api/permits/{id}/decision", new { decision = "approve" })).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await f.Admin.PostJsonAsync($"/api/permits/{id}/decision", new { decision = "approve" })).StatusCode);
@@ -574,7 +574,7 @@ public sealed partial class PermitsApiTests(AppFixture app)
         var closing = await f.Admin.PostJsonAsync($"/api/permits/{id}/close", new { note = "Work finished and handed back.", withoutReport = true });
         Assert.Equal(HttpStatusCode.Conflict, closing.StatusCode);
         Assert.Equal("CLOSURE_BLOCKED", await closing.ErrorCodeAsync());
-        Assert.Equal("CLOSED", (await SafetyOk(await f.Safety.PostJsonAsync($"/api/safety/isolations/{isolation.GetProperty("id").GetString()}/release", new { evidence = "Locks removed and area restored" }))).GetProperty("status").GetString());
+        Assert.Equal("CLOSED", (await SafetyOk(await f.Safety.PostJsonAsync($"/api/safety/isolations/{isolation.GetProperty("id").GetString()}/release", new { evidence = "Locks removed and area restored", expectedVersion = 2 }))).GetProperty("status").GetString());
         Assert.Equal("CLOSED", (await Json(await f.Admin.PostJsonAsync($"/api/permits/{id}/close", new { note = "Work finished and handed back.", withoutReport = true }))).GetProperty("status").GetString());
     }
 

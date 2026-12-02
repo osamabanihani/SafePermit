@@ -30,7 +30,7 @@ test('M3-a LOTO evidence panel: honest facts for pending, verified and released 
     });
 
     await t.test('verified: evidence and time are shown as stored; verifier identity is not shown; execution still not claimed', async () => {
-      await sessions.safety.call('POST', '/api/safety/isolations/' + iso.id + '/verify', { evidence: 'Zero-energy test recorded at panel 4' });
+      await sessions.safety.call('POST', '/api/safety/isolations/' + iso.id + '/verify', { evidence: 'Zero-energy test recorded at panel 4', expectedVersion: iso.version });
       await show('safety', number); await ui.language('en');
       const text = await lotoText();
       assert.match(text, /Verification\s+recorded as VERIFIED/);
@@ -44,7 +44,7 @@ test('M3-a LOTO evidence panel: honest facts for pending, verified and released 
     });
 
     await t.test('released: release is only the CLOSED status; its time and actor are not claimed', async () => {
-      await sessions.safety.call('POST', '/api/safety/isolations/' + iso.id + '/release', { evidence: 'Locks removed and area handed back' });
+      await sessions.safety.call('POST', '/api/safety/isolations/' + iso.id + '/release', { evidence: 'Locks removed and area handed back', expectedVersion: iso.version + 1 });
       const before = await sessions.safety.get('/api/safety/review/' + id), permitBefore = (await sessions.safety.get('/api/permits/' + id)).status;
       await show('safety', number); await ui.language('en');
       const text = await lotoText();
@@ -95,7 +95,7 @@ test('M3-a manual isolation action: a stale page is refused after a refresh, kee
     await b.eval(() => { const row = [...document.querySelectorAll('article, li, tr, .record-row')].find(x => /M3a conflict isolation/.test(x.textContent) && x.querySelector('button')); [...row.querySelectorAll('button')].find(x => /edit/i.test(x.textContent)).click(); });
     await b.until(() => !!document.querySelector('#suite-form [name=evidence]'), 'edit form with evidence field');
     // Another session verifies the isolation first, so this page is now stale.
-    await sessions.safety.call('POST', '/api/safety/isolations/' + iso.id + '/verify', { evidence: 'Verified by another officer meanwhile' });
+    await sessions.safety.call('POST', '/api/safety/isolations/' + iso.id + '/verify', { evidence: 'Verified by another officer meanwhile', expectedVersion: iso.version });
     await b.eval(() => { const f = document.getElementById('suite-form'); f.elements.status.value = 'Verified'; f.elements.evidence.value = 'My own entered verification notes, kept after the refusal'; f.requestSubmit(); });
     await b.until(() => /changed while this form was open/.test(document.querySelector('.sp-editor-error')?.textContent || ''), 'review message shown after the page re-read the current state');
     const state = await b.eval(() => ({ notes: document.getElementById('suite-form').elements.evidence.value, calls: window.__verifyCalls, formOpen: document.querySelector('#suite-form').offsetParent !== null }));
@@ -104,7 +104,7 @@ test('M3-a manual isolation action: a stale page is refused after a refresh, kee
     assert.equal(state.formOpen, true, 'the form stays open for the user to review');
     assert.equal(await b.eval(() => window.__verifyCalls), 0, 'the page sent no verify request on its own after re-reading a state that no longer allows it');
     // The server itself refuses a second verify with 409 and does not overwrite the first officer's evidence.
-    const again = await sessions.safety.raw('POST', '/api/safety/isolations/' + iso.id + '/verify', { evidence: 'A second verification attempt' });
+    const again = await sessions.safety.raw('POST', '/api/safety/isolations/' + iso.id + '/verify', { evidence: 'A second verification attempt', expectedVersion: iso.version });
     assert.equal(again.status, 409);
     const current = (await sessions.safety.get('/api/permits/' + id + '/safety-evidence')).sections.find(x => x.key === 'isolations').items[0];
     assert.equal(current.status, 'VERIFIED'); assert.match(current.evidence, /another officer meanwhile/); assert.doesNotMatch(current.evidence, /second verification attempt|My own entered/);
