@@ -8,7 +8,14 @@ Source: local commit `89f8f02a290b9b04d16aee7264e415879164d901` (branch main, lo
 Exact counts, both rounds identical (from the group logs, exit 0, no signal): frontend 570/570; server-browser 318/318; backend 777/777; recovery 126/126; e2e-tasks 13/13 checks; e2e-permits 40/40 checks; e2e-server-mode 42/42 checks. Source frozen: HEAD `89f8f02`, no difference under `src`, `tests` or `tools` since that commit.
 
 ## Scope of this handover
-This is an academic hand-over of the current local build. It is **not** the completion of Plan 62, **not** HSE approval, and it does **not** install durable M2 (no migration was applied, M2 is not activated, and the on-demand advisory is unchanged). It makes no production, certification or DBA claim.
+This is an academic hand-over of the current local build. It is **not** the completion of Plan 62, **not** HSE approval, and it **does not claim that durable M2 is installed or operating anywhere**. It makes no production, certification or DBA claim. See "Durable M2: what is and is not established" below.
+
+## Durable M2: what is and is not established
+* **Included in the accepted source:** the durable M2 code (entities, configuration, migration `AddSimopsAdvisoryNotices`, `SimopsAdvisoryWorker` registered as a hosted service) is part of `89f8f02`, introduced by `c4681c8` and `99ddb8f`, so `acceptance-05` ran with it.
+* **Tests:** they ran on disposable databases (`SafePermit_Test_*`) only.
+* **Not verified:** whether the migration is installed on `SafePermit_Dev` or any other non-disposable database. No database was inspected for this hand-over, so nothing here states that such a database is unmigrated or inactive.
+* **Default setting:** `SimopsAdvisory:Durable:Enabled` defaults to **true** (interval 15 s). Once the durable tables exist, the first application start can begin processing (first activation, baseline, stored notices) unless the setting is explicitly turned off first. Without the tables the page reports the capability as not installed.
+* **Deployment instruction (explicit):** (1) set `SimopsAdvisory:Durable:Enabled` to `false` **before** any installation; (2) install only under its own approval, following docs 68 and 69; (3) verify the infrastructure; (4) activate only under separate written authorization. This hand-over does not authorize any of these steps.
 
 ## Run it
 Prerequisites: Windows, .NET 10 SDK, Node.js 22+, a local SQL Server instance, Windows PowerShell 5.1.
