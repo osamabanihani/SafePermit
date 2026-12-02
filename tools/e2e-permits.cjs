@@ -282,8 +282,12 @@ function session() {
 
     await go('/safety/controlled-resume/?id=' + number2);
     await until(() => /evidence loaded/i.test(document.getElementById('result').innerText), 'resume page loaded the permit');
+    // Optional stress mode (off by default): SP_E2E_SLOW_RESUME_REFRESH_MS slows the page's own evidence refresh, as on a loaded machine, to prove the steps below wait for the page's real readiness.
+    if (Number(process.env.SP_E2E_SLOW_RESUME_REFRESH_MS) > 0) await b.eval(ms => { const f = window.fetch; window.fetch = function (u, o) { const url = String(u && u.url || u), p = f.apply(this, arguments); return /\/api\/safety\/(review|stop-work)/.test(url) ? new Promise(res => setTimeout(() => res(p), ms)) : p; }; }, Number(process.env.SP_E2E_SLOW_RESUME_REFRESH_MS));
+    await until(() => !document.getElementById('request').disabled && document.getElementById('result').getAttribute('aria-busy') !== 'true', 'resume page ready for the request (its own refresh finished)');
     await b.eval(() => { const r = document.getElementById('reason'); r.value = 'Leak repaired and gas test clear'; r.dispatchEvent(new Event('input', { bubbles: true })); document.getElementById('request').click(); });
     await until(async n => (await (await fetch('/api/permits')).json()).find(p => p.permitNumber === n).safety.resumeRequest?.status === 'PENDING', 'resume request stored', number2);
+    await until(() => !document.getElementById('submit').disabled && document.getElementById('result').getAttribute('aria-busy') !== 'true', 'resume page ready for the HSE decision (its own refresh after the request finished)');
     await b.eval(() => {
       const set = (id, v) => { const e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); };
       set('reviewer', 'Sara Safety'); set('notes', 'Ventilation and gas test verified'); set('decision', 'approve'); document.getElementById('submit').click();
