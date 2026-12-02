@@ -23,8 +23,9 @@ public sealed class PtwReadinessMigrationTests
             var db = scope.ServiceProvider.GetRequiredService<SafePermitDbContext>();
             var migrator = db.GetService<IMigrator>();
             var appliedAtStart = (await db.Database.GetAppliedMigrationsAsync()).ToList();
-            Assert.EndsWith("AddSimopsAdvisoryNotices", appliedAtStart[^1]);       // the durable SIMOPS advisory migration is newer than S5 and independent of it
-            var last = appliedAtStart[^2];
+            Assert.EndsWith("AddIsolationPlanRevisions", appliedAtStart[^1]);       // the structured isolation plan migration (M3-b1) is the newest and independent of S4, S5 and durable M2
+            Assert.EndsWith("AddSimopsAdvisoryNotices", appliedAtStart[^2]);        // the durable SIMOPS advisory migration is newer than S5 and independent of it
+            var last = appliedAtStart[^3];
             Assert.EndsWith("AddPtwReadinessFoundation", last);
             var permissions = await db.Permissions.ToDictionaryAsync(row => row.Key, row => row.Id);
             var links = await db.RolePermissions.Select(row => row.RoleId + ":" + row.PermissionId).ToListAsync();

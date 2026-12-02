@@ -1,0 +1,219 @@
+/* Structured isolation plan (Plan 62 / M3-b1). Everything shown or typed here is a statement recorded by a person: "recorded" is never "approved", and nothing here
+   changes an isolation's status, a permit gate or any permit. All authority is decided by the server; this file never infers it and never falls back to browser records. */
+(function (root) {
+  'use strict';
+  const doc = root.document, base = new URL('../../api/', doc.currentScript.src).href;
+  const COPY = {
+    en: {
+      heading: 'Structured plan', loading: 'Reading the structured plan…', failed: 'The structured plan could not be read. Retry; nothing has changed.', retry: 'Retry',
+      unavailable: 'Structured plans are not available on this installation.', none: 'No structured plan recorded',
+      recorded: (n, d) => 'Revision ' + n + ', recorded ' + d + ' — recorded, not approved', byRole: 'Recorded by', notApproved: 'This plan has not been approved by anyone in SafePermit.',
+      decoupled: 'Recording a plan does not change the isolation status or any permit gate.', legacyUnlinked: 'Earlier verification is not linked to a plan revision.',
+      note: 'Record note', statedBy: 'Stated by the recorder', notStated: 'Not stated', revisions: 'Revisions', asWritten: 'Entered as written; not checked against any equipment or lock/tag inventory.',
+      point: 'Point', label: 'Point name', equipment: 'Equipment reference', location: 'Location', energyType: 'Energy type', energyDescription: 'Energy or hazard', method: 'Isolation method', requiredState: 'Required state', lockTag: 'Planned lock/tag reference',
+      edit: 'Edit structured plan', start: 'Start structured plan', draftOpen: 'An open draft exists. Only the Safety Officer can see it.',
+      dialog: 'Structured isolation plan', startDraft: 'Start a new draft', copyFrom: 'Start from revision', emptyDraft: 'Start empty', save: 'Save draft', record: 'Record revision', discard: 'Discard draft', close: 'Close',
+      addPoint: 'Add point', remove: 'Remove', up: 'Move up', down: 'Move down', recordNote: 'Record note (optional)', saved: 'Draft saved.', busy: 'Working…',
+      confirmRecord: 'This records the plan as written. It does not approve it, apply any lock or change the isolation status.', confirmYes: 'Record', confirmNo: 'Keep editing',
+      unsaved: 'You have unsaved changes.', keep: 'Keep editing', throwAway: 'Discard changes', recordedAs: n => 'Recorded as revision ' + n + '. Not approved.',
+      stale: 'This draft changed while you were editing. Your entries are kept. Review the current version before deciding.', showCurrent: 'Show current version', alreadyRecorded: 'This draft was already recorded; no second revision was made.',
+      invalid: 'Check the highlighted fields.', forbidden: 'Only the Safety Officer for this site can change the plan.', closed: 'This isolation is released or the permit is finished; the plan can no longer change.',
+      unavailableWrite: 'Structured plans are not available on this installation. Nothing was changed.', failedWrite: 'The request failed. Your entries are kept; nothing was recorded.', needPoint: 'Add at least one isolation point before recording.',
+      none2: 'There is no open draft.', discarded: 'Draft discarded.'
+    },
+    ar: {
+      heading: 'الخطة المنظّمة', loading: 'جارٍ قراءة الخطة المنظّمة…', failed: 'تعذّرت قراءة الخطة المنظّمة. أعد المحاولة؛ لم يتغيّر شيء.', retry: 'إعادة المحاولة',
+      unavailable: 'الخطط المنظّمة غير متاحة في هذا التثبيت.', none: 'لا توجد خطة منظّمة مسجّلة',
+      recorded: (n, d) => 'النسخة ' + n + '، سُجّلت في ' + d + ' — مسجّلة وليست معتمدة', byRole: 'سجّلها', notApproved: 'لم يعتمد أحد هذه الخطة داخل SafePermit.',
+      decoupled: 'تسجيل الخطة لا يغيّر حالة العزل ولا أي بوابة للتصريح.', legacyUnlinked: 'التحقق السابق غير مرتبط بنسخة من الخطة.',
+      note: 'ملاحظة التسجيل', statedBy: 'بحسب إفادة المسجِّل', notStated: 'غير مذكور', revisions: 'النسخ', asWritten: 'تُدخَل كما كُتبت؛ لا تُطابَق مع أي سجل معدات أو أقفال/بطاقات.',
+      point: 'النقطة', label: 'اسم النقطة', equipment: 'مرجع المعدّة', location: 'الموقع', energyType: 'نوع الطاقة', energyDescription: 'الطاقة أو الخطر', method: 'طريقة العزل', requiredState: 'الحالة المطلوبة', lockTag: 'مرجع القفل/البطاقة المخطَّط',
+      edit: 'تعديل الخطة المنظّمة', start: 'بدء خطة منظّمة', draftOpen: 'توجد مسودة مفتوحة. يراها مسؤول السلامة فقط.',
+      dialog: 'خطة العزل المنظّمة', startDraft: 'بدء مسودة جديدة', copyFrom: 'ابدأ من النسخة', emptyDraft: 'ابدأ فارغة', save: 'حفظ المسودة', record: 'تسجيل نسخة', discard: 'إلغاء المسودة', close: 'إغلاق',
+      addPoint: 'إضافة نقطة', remove: 'حذف', up: 'نقل للأعلى', down: 'نقل للأسفل', recordNote: 'ملاحظة التسجيل (اختيارية)', saved: 'حُفظت المسودة.', busy: 'جارٍ التنفيذ…',
+      confirmRecord: 'هذا يسجّل الخطة كما كُتبت. لا يعتمدها ولا يطبّق أي قفل ولا يغيّر حالة العزل.', confirmYes: 'تسجيل', confirmNo: 'متابعة التحرير',
+      unsaved: 'لديك تغييرات غير محفوظة.', keep: 'متابعة التحرير', throwAway: 'تجاهل التغييرات', recordedAs: n => 'سُجّلت كالنسخة ' + n + '. غير معتمدة.',
+      stale: 'تغيّرت هذه المسودة أثناء التحرير. أُبقيت مدخلاتك. راجع النسخة الحالية قبل أي قرار.', showCurrent: 'عرض النسخة الحالية', alreadyRecorded: 'سُجّلت هذه المسودة من قبل؛ لم تُنشأ نسخة ثانية.',
+      invalid: 'راجع الحقول المظلّلة.', forbidden: 'يستطيع مسؤول السلامة لهذا الموقع فقط تغيير الخطة.', closed: 'أُطلق هذا العزل أو انتهى التصريح؛ لم يعد بالإمكان تغيير الخطة.',
+      unavailableWrite: 'الخطط المنظّمة غير متاحة في هذا التثبيت. لم يتغيّر شيء.', failedWrite: 'فشل الطلب. أُبقيت مدخلاتك؛ لم يُسجَّل شيء.', needPoint: 'أضف نقطة عزل واحدة على الأقل قبل التسجيل.',
+      none2: 'لا توجد مسودة مفتوحة.', discarded: 'أُلغيت المسودة.'
+    }
+  };
+  const lang = () => doc.documentElement.lang === 'ar' ? 'ar' : 'en';
+  const T = () => COPY[lang()];
+  const el = (tag, text, cls) => { const n = doc.createElement(tag); if (text !== undefined) n.textContent = text; if (cls) n.className = cls; return n; };
+  const when = v => v ? new Intl.DateTimeFormat(lang(), { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(v) ? v : v + 'Z')) : '';
+  async function call(method, path, body) {
+    let headers = { Accept: 'application/json' }, options = { method, credentials: 'same-origin', cache: 'no-store' };
+    if (method !== 'GET') {
+      const csrf = (await (await fetch(base + 'auth/csrf', { credentials: 'same-origin' })).json()).token;
+      headers = Object.assign(headers, { 'X-CSRF-TOKEN': csrf }, body === undefined ? {} : { 'Content-Type': 'application/json' });
+      if (body !== undefined) options.body = JSON.stringify(body);
+    }
+    options.headers = headers;
+    const response = await fetch(base + path, options); let data = null;
+    try { data = await response.json(); } catch (_) { /* no body */ }
+    return { ok: response.ok, status: response.status, data: data || {} };
+  }
+  const FIELDS = [['label', 'label', 'input'], ['equipmentReference', 'equipment', 'input'], ['locationText', 'location', 'input'], ['energyType', 'energyType', 'input'], ['energyDescription', 'energyDescription', 'textarea'], ['isolationMethod', 'method', 'input'], ['requiredState', 'requiredState', 'input'], ['lockTagReference', 'lockTag', 'input']];
+
+  function pointList(points, c) {
+    const list = el('ol', undefined, 'sp-plan__points');
+    points.forEach(p => {
+      const li = el('li'); const dl = el('dl');
+      FIELDS.forEach(([key, copyKey]) => { const row = el('div'); row.append(el('dt', c[copyKey]), el('dd', p[key] || c.notStated)); dl.append(row); });
+      li.append(dl); list.append(li);
+    });
+    return list;
+  }
+
+  /** Renders the plan block for one isolation item into `host` (read-only for everyone; the Safety Officer also gets the editing button the server allows). */
+  function mount(host, item) {
+    let alive = true;
+    const draw = async () => {
+      const c = T(); host.replaceChildren(); host.append(el('h5', c.heading, 'sp-plan__heading'), el('p', c.loading, 'sp-plan__status'));
+      host.setAttribute('aria-busy', 'true');
+      let result;
+      try { result = await call('GET', 'safety/isolations/' + encodeURIComponent(item.id) + '/structured'); } catch (_) { result = { ok: false, data: {} }; }
+      if (!alive || !host.isConnected) return;
+      host.removeAttribute('aria-busy'); const c2 = T(); host.replaceChildren(el('h5', c2.heading, 'sp-plan__heading'));
+      if (!result.ok) { const p = el('p', c2.failed, 'sp-plan__status'); p.setAttribute('role', 'alert'); const b = el('button', c2.retry, 'sp-btn sp-btn--secondary'); b.type = 'button'; b.addEventListener('click', draw); host.append(p, b); return; }
+      const data = result.data;
+      if (!data.available) { host.append(el('p', c2.unavailable, 'sp-plan__status')); return; }
+      const cur = data.currentRevision;
+      if (!cur) host.append(el('p', c2.none, 'sp-plan__status'));
+      else {
+        host.append(el('p', c2.recorded(cur.revisionNumber, when(cur.recordedAt)), 'sp-plan__status'));
+        host.append(el('p', c2.byRole + ': ' + cur.recordedByRole + (cur.recordedByName ? ' (' + cur.recordedByName + ')' : '')));
+        if (cur.recordNote) host.append(el('p', c2.note + ': ' + cur.recordNote));
+        host.append(el('p', c2.asWritten, 'sp-plan__hint'), pointList(cur.points || [], c2));
+        if ((data.revisions || []).length > 1) host.append(el('p', c2.revisions + ': ' + data.revisions.map(r => r.revisionNumber + (r.supersededBy ? '→' + r.supersededBy : '')).join(', ')));
+      }
+      host.append(el('p', c2.notApproved), el('p', c2.decoupled), el('p', c2.legacyUnlinked));
+      if (data.canRecord) {
+        if (data.draft) host.append(el('p', c2.draftOpen));
+        const open = el('button', data.draft || cur ? c2.edit : c2.start, 'sp-btn sp-btn--secondary'); open.type = 'button';
+        open.addEventListener('click', () => openDialog(item, open, draw)); host.append(open);
+      }
+    };
+    doc.addEventListener('safepermit:languagechange', onLang); function onLang() { if (alive && host.isConnected) draw(); else doc.removeEventListener('safepermit:languagechange', onLang); }
+    draw();
+    return () => { alive = false; };
+  }
+
+  function openDialog(item, opener, done) {
+    const overlay = el('div', undefined, 'sp-plan__overlay'); const dialog = el('div', undefined, 'sp-plan__dialog');
+    dialog.setAttribute('role', 'dialog'); dialog.setAttribute('aria-modal', 'true');
+    const title = el('h2', undefined, 'sp-plan__title'); title.id = 'spPlanTitle'; title.tabIndex = -1; dialog.setAttribute('aria-labelledby', title.id);
+    const banner = el('p', '', 'sp-plan__banner'); banner.setAttribute('role', 'alert'); banner.hidden = true;
+    const body = el('div'); const actions = el('div', undefined, 'sp-plan__actions');
+    dialog.append(title, banner, body, actions); overlay.append(dialog); doc.body.append(overlay);
+    const st = { draft: null, current: null, revision: null, busy: false, dirty: false, rows: [], staleCurrent: null };
+    const show = (text, ok) => { banner.textContent = text || ''; banner.hidden = !text; banner.dataset.kind = ok ? 'ok' : 'error'; };
+    const trap = e => {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); requestClose(); return; }
+      if (e.key !== 'Tab') return;
+      const f = Array.from(dialog.querySelectorAll('button:not([disabled]),input,textarea,select,[tabindex="0"]')).filter(n => n.offsetParent !== null);
+      if (!f.length) { e.preventDefault(); title.focus(); return; }
+      const first = f[0], last = f[f.length - 1];
+      if (e.shiftKey && (doc.activeElement === first || doc.activeElement === title)) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && doc.activeElement === last) { e.preventDefault(); first.focus(); }
+    };
+    const keep = e => { if (!dialog.contains(e.target)) title.focus({ preventScroll: true }); };
+    doc.addEventListener('keydown', trap, true); doc.addEventListener('focusin', keep);
+    function finish() { doc.removeEventListener('keydown', trap, true); doc.removeEventListener('focusin', keep); overlay.remove(); try { opener.focus({ preventScroll: true }); } catch (_) { /* opener gone */ } done(); }
+    function requestClose() {
+      if (st.busy) return;
+      if (!st.dirty) { finish(); return; }
+      const c = T(); show(c.unsaved, false); actions.replaceChildren();
+      const k = el('button', c.keep, 'sp-btn sp-btn--secondary'); k.type = 'button'; k.addEventListener('click', () => { const kept = st.note ? st.note.value : ''; const rows = readRows(); show(''); render(rows); if (st.note) st.note.value = kept; });
+      const d = el('button', c.throwAway, 'sp-btn sp-btn--secondary'); d.type = 'button'; d.addEventListener('click', finish);
+      actions.append(k, d); k.focus();
+    }
+    const button = (text, onClick, disabled) => { const b = el('button', text, 'sp-btn sp-btn--secondary'); b.type = 'button'; b.disabled = !!disabled || st.busy; b.addEventListener('click', onClick); return b; };
+    const readRows = () => st.rows.map(r => ({ label: r.label.value, equipmentReference: r.equipmentReference.value, locationText: r.locationText.value, energyType: r.energyType.value, energyDescription: r.energyDescription.value, isolationMethod: r.isolationMethod.value, requiredState: r.requiredState.value, lockTagReference: r.lockTagReference.value }));
+    async function load() {
+      show(''); body.replaceChildren(el('p', T().loading)); actions.replaceChildren();
+      let r; try { r = await call('GET', 'safety/isolations/' + encodeURIComponent(item.id) + '/structured'); } catch (_) { r = { ok: false, data: {} }; }
+      if (!r.ok || !r.data.available) { show(r.ok ? T().unavailableWrite : T().failedWrite, false); body.replaceChildren(); actions.replaceChildren(button(T().retry, load), button(T().close, finish)); return; }
+      st.revision = r.data.currentRevision; st.draft = r.data.draft;
+      st.current = st.draft ? { id: st.draft.id, version: st.draft.version, points: st.draft.points } : null; st.dirty = false; render(st.current ? st.current.points : null);
+    }
+    function render(points) {
+      const c = T(); title.textContent = c.dialog; actions.replaceChildren(); body.replaceChildren(); st.rows = [];
+      if (!st.current) {
+        body.append(el('p', c.none2));
+        const copyN = st.revision ? st.revision.revisionNumber : null;
+        if (copyN) actions.append(button(c.copyFrom + ' ' + copyN, () => startDraft(copyN)));
+        actions.append(button(copyN ? c.emptyDraft : c.startDraft, () => startDraft(null)), button(c.close, requestClose)); title.focus(); return;
+      }
+      body.append(el('p', c.asWritten, 'sp-plan__hint'));
+      const list = el('div', undefined, 'sp-plan__rows'); body.append(list);
+      const draw = () => {
+        list.replaceChildren(); st.rows.forEach((row, i) => {
+          const fs = el('fieldset', undefined, 'sp-plan__row'); fs.append(el('legend', c.point + ' ' + (i + 1)));
+          FIELDS.forEach(([key, copyKey]) => {
+            const id = 'spPlan' + i + key; const lab = el('label', c[copyKey]); lab.htmlFor = id; row[key].id = id; row[key].dataset.field = 'points[' + i + '].' + key;
+            row[key].addEventListener('input', () => { st.dirty = true; row[key].removeAttribute('aria-invalid'); }); fs.append(lab, row[key]);
+          });
+          const tools = el('div', undefined, 'sp-plan__tools');
+          tools.append(button(c.up, () => { move(i, -1); }, i === 0), button(c.down, () => { move(i, 1); }, i === st.rows.length - 1), button(c.remove, () => { st.rows.splice(i, 1); st.dirty = true; draw(); }));
+          fs.append(tools); list.append(fs);
+        });
+      };
+      const move = (i, d) => { if (i + d < 0 || i + d >= st.rows.length) return; const [r] = st.rows.splice(i, 1); st.rows.splice(i + d, 0, r); st.dirty = true; draw(); };
+      const make = p => { const row = {}; FIELDS.forEach(([key,, kind]) => { const n = el(kind); if (kind === 'textarea') n.rows = 2; n.value = (p && p[key]) || ''; row[key] = n; }); return row; };
+      (points && points.length ? points : []).forEach(p => st.rows.push(make(p))); draw();
+      const noteLab = el('label', c.recordNote); noteLab.htmlFor = 'spPlanNote'; const note = el('textarea'); note.id = 'spPlanNote'; note.rows = 2; note.dataset.field = 'recordNote'; note.addEventListener('input', () => { st.dirty = true; });
+      st.note = note; body.append(noteLab, note);
+      actions.append(button(c.addPoint, () => { st.rows.push(make()); st.dirty = true; draw(); st.rows[st.rows.length - 1].label.focus(); }),
+        button(c.save, () => save(false)), button(c.record, confirmRecord), button(c.discard, discard), button(c.close, requestClose));
+      title.focus();
+    }
+    function fail(r) {
+      const c = T(), code = r.data && r.data.code;
+      if (r.status === 400 && code === 'INVALID_REQUEST') {
+        show(c.invalid, false); let first = null;
+        (r.data.fields || []).forEach(f => { const n = dialog.querySelector('[data-field="' + f.field + '"]'); if (n) { n.setAttribute('aria-invalid', 'true'); first = first || n; } });
+        if (first) first.focus(); return;
+      }
+      if (code === 'NO_POINTS') return show(c.needPoint, false);
+      if (code === 'CONCURRENT_UPDATE') { st.staleCurrent = r.data.current || null; show(c.stale, false); if (st.staleCurrent) actions.append(button(c.showCurrent, () => { st.current = { id: st.staleCurrent.id, version: st.staleCurrent.version, points: st.staleCurrent.points }; st.dirty = false; render(st.current.points); })); return; }
+      if (code === 'DRAFT_ALREADY_RECORDED') { show(c.alreadyRecorded, false); st.current = null; st.dirty = false; setTimeout(load, 0); return; }
+      if (code === 'DRAFT_EXISTS') { show(c.stale, false); st.dirty = false; setTimeout(load, 0); return; }
+      if (code === 'ISOLATION_CLOSED' || code === 'PERMIT_FINISHED') return show(c.closed, false);
+      if (code === 'STRUCTURED_LOTO_UNAVAILABLE') return show(c.unavailableWrite, false);
+      if (r.status === 403) return show(c.forbidden, false);
+      show(c.failedWrite, false);
+    }
+    async function guarded(work) {
+      if (st.busy) return; st.busy = true; show(T().busy, true); dialog.querySelectorAll('button').forEach(b => { b.disabled = true; });
+      try { await work(); } catch (_) { show(T().failedWrite, false); } finally { st.busy = false; dialog.querySelectorAll('button').forEach(b => { b.disabled = false; }); }
+    }
+    const route = 'safety/isolations/' + encodeURIComponent(item.id) + '/plan/drafts';
+    async function startDraft(basedOn) { await guarded(async () => { const r = await call('POST', route, { basedOnRevision: basedOn }); if (!r.ok) { fail(r); return; } st.current = { id: r.data.id, version: r.data.version, points: r.data.points }; st.dirty = false; show(''); render(st.current.points); }); }
+    async function save(then) {
+      let saved = false;
+      await guarded(async () => {
+        const r = await call('PUT', route + '/' + encodeURIComponent(st.current.id), { expectedVersion: st.current.version, points: readRows() });
+        if (!r.ok) { fail(r); return; } st.current.version = r.data.version; st.dirty = false; saved = true; show(T().saved, true);
+      });
+      return saved;
+    }
+    function confirmRecord() {
+      const c = T(); show(c.confirmRecord, true); actions.replaceChildren();
+      actions.append(button(c.confirmYes, doRecord), button(c.confirmNo, () => { const kept = st.note ? st.note.value : ''; show(''); render(readRows()); if (st.note) st.note.value = kept; }));
+    }
+    async function doRecord() {
+      if (st.dirty && !(await save())) { return; }
+      await guarded(async () => {
+        const r = await call('POST', route + '/' + encodeURIComponent(st.current.id) + '/record', { expectedVersion: st.current.version, recordNote: st.note ? st.note.value : null });
+        if (!r.ok) { fail(r); return; } st.dirty = false; finish();
+      });
+    }
+    async function discard() { await guarded(async () => { const r = await call('DELETE', route + '/' + encodeURIComponent(st.current.id) + '?expectedVersion=' + st.current.version); if (!r.ok) { fail(r); return; } st.current = null; st.dirty = false; show(T().discarded, true); render(null); }); }
+    load();
+  }
+
+  root.SafePermitStructuredPlan = { mount };
+})(window);

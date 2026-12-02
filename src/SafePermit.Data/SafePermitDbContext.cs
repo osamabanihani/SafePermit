@@ -94,11 +94,14 @@ public class SafePermitDbContext(DbContextOptions<SafePermitDbContext> options) 
     public DbSet<OrganizationLifecycleSetting> OrganizationLifecycleSettings => Set<OrganizationLifecycleSetting>();
     public DbSet<SimopsAdvisoryNotice> SimopsAdvisoryNotices => Set<SimopsAdvisoryNotice>();
     public DbSet<SimopsAdvisoryScopeState> SimopsAdvisoryScopeStates => Set<SimopsAdvisoryScopeState>();
+    public DbSet<IsolationPlanRevision> IsolationPlanRevisions => Set<IsolationPlanRevision>();
+    public DbSet<IsolationPlanPoint> IsolationPlanPoints => Set<IsolationPlanPoint>();
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ModelConfiguration.Apply(modelBuilder);
         PtwPolicyConfiguration.Apply(modelBuilder);
         OrganizationLifecycleSettingConfiguration.Apply(modelBuilder);
         SimopsAdvisoryConfiguration.Apply(modelBuilder);
+        IsolationPlanConfiguration.Apply(modelBuilder);
     }
 }

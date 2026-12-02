@@ -314,8 +314,13 @@ public sealed class SafetyController(SafePermitDbContext db, AccessContext acces
             return (await (from g in db.PermitSafetyGates.AsNoTracking() join p in visible on g.PermitId equals p.Id join u in users on g.VerifiedById equals u.Id into v from u in v.DefaultIfEmpty() orderby g.CreatedAt descending
                            select new SafetyRecordView(g.Id, p.Id, p.PermitNumber, g.Title, g.RequiredEvidence, null, g.Status, g.VerificationEvidence, u == null ? null : u.FullName, g.VerifiedAt, null, null, g.Version, g.CreatedAt, g.UpdatedAt)).ToListAsync(cancel));
         if (kind == "isolation")
-            return (await (from i in db.PermitIsolations.AsNoTracking() join p in visible on i.PermitId equals p.Id join u in users on i.VerifiedById equals u.Id into v from u in v.DefaultIfEmpty() orderby i.CreatedAt descending
-                           select new SafetyRecordView(i.Id, p.Id, p.PermitNumber, i.Title, i.EnergyAndControlDetails, i.LocationReference, i.Status, i.VerificationEvidence, u == null ? null : u.FullName, i.VerifiedAt, null, null, i.Version, i.CreatedAt, i.UpdatedAt)).ToListAsync(cancel));
+        {
+            var rows = await (from i in db.PermitIsolations.AsNoTracking() join p in visible on i.PermitId equals p.Id join u in users on i.VerifiedById equals u.Id into v from u in v.DefaultIfEmpty() orderby i.CreatedAt descending
+                              select new { p.SiteId, View = new SafetyRecordView(i.Id, p.Id, p.PermitNumber, i.Title, i.EnergyAndControlDetails, i.LocationReference, i.Status, i.VerificationEvidence, u == null ? null : u.FullName, i.VerifiedAt, null, null, i.Version, i.CreatedAt, i.UpdatedAt) }).ToListAsync(cancel);
+            // Product decision (M3-b1): a verifier's name is shown to administrators and to Safety Officers (safety.manage, for the permit's site); workers and supervisors see the time and the record, not the name.
+            var officerHere = safetyOn && await access.HasPermissionAsync(me, PermissionKeys.SafetyManage, false, cancel);
+            return rows.Select(r => admin || (officerHere && (safetyAll || sites.Contains(r.SiteId))) ? r.View : r.View with { DecidedByName = null }).ToList();
+        }
         return await (from c in db.StopWorkCases.AsNoTracking() join p in visible on c.PermitId equals p.Id join r in users on c.ReportedById equals r.Id join u in users on c.ClosedById equals u.Id into v from u in v.DefaultIfEmpty() orderby c.CreatedAt descending
                       select new SafetyRecordView(c.Id, p.Id, p.PermitNumber, c.Title, c.UnsafeCondition, c.LocationReference, c.Status, c.ClosureEvidence, u == null ? null : u.FullName, c.ClosedAt, r.FullName, c.ResumptionConditions, c.Version, c.CreatedAt, c.UpdatedAt)).ToListAsync(cancel);
     }

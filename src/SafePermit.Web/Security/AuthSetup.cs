@@ -88,6 +88,7 @@ public static class AuthSetup
         services.AddScoped<SafePermit.Web.Permits.SafetyService>();
         services.AddScoped<SafePermit.Web.Permits.SimopsAdvisoryService>();
         services.AddScoped<SafePermit.Web.Permits.SimopsAdvisoryInfrastructure>();
+        services.AddScoped<SafePermit.Web.Permits.StructuredIsolationInfrastructure>();
         services.AddScoped<SafePermit.Web.Permits.SimopsAdvisoryProcessor>();
         services.AddSingleton<SafePermit.Web.Permits.PermitQrService>();
         services.AddSingleton<SafePermit.Web.Email.IEmailSender, SafePermit.Web.Email.SmtpEmailSender>();

@@ -1922,6 +1922,183 @@ namespace SafePermit.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SafePermit.Data.Entities.IsolationPlanPoint", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasColumnType("char(36)")
+                        .HasColumnName("id");
+
+                    b.Property<string>("EnergyDescription")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(1000)")
+                        .HasColumnName("energy_description");
+
+                    b.Property<string>("EnergyType")
+                        .HasColumnType("nvarchar(40)")
+                        .HasColumnName("energy_type");
+
+                    b.Property<string>("EquipmentReference")
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("equipment_reference");
+
+                    b.Property<string>("IsolationMethod")
+                        .HasColumnType("nvarchar(300)")
+                        .HasColumnName("isolation_method");
+
+                    b.Property<string>("Label")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(160)")
+                        .HasColumnName("label");
+
+                    b.Property<string>("LocationText")
+                        .HasColumnType("nvarchar(300)")
+                        .HasColumnName("location_text");
+
+                    b.Property<string>("LockTagReference")
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("lock_tag_reference");
+
+                    b.Property<string>("OrganizationId")
+                        .IsRequired()
+                        .HasColumnType("char(36)")
+                        .HasColumnName("organization_id");
+
+                    b.Property<string>("RequiredState")
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("required_state");
+
+                    b.Property<string>("RevisionId")
+                        .IsRequired()
+                        .HasColumnType("char(36)")
+                        .HasColumnName("revision_id");
+
+                    b.Property<int>("Sequence")
+                        .HasColumnType("int")
+                        .HasColumnName("sequence");
+
+                    b.HasKey("Id")
+                        .HasName("PK_isolation_plan_points");
+
+                    b.HasIndex("RevisionId", "Sequence")
+                        .IsUnique()
+                        .HasDatabaseName("UX_isolation_plan_points_sequence");
+
+                    b.ToTable("isolation_plan_points", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_isolation_plan_points_sequence", "[sequence] >= 1");
+                        });
+
+                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+                });
+
+            modelBuilder.Entity("SafePermit.Data.Entities.IsolationPlanRevision", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasColumnType("char(36)")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ContentHash")
+                        .HasColumnType("char(64)")
+                        .HasColumnName("content_hash");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2(3)")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedById")
+                        .IsRequired()
+                        .HasColumnType("char(36)")
+                        .HasColumnName("created_by_id");
+
+                    b.Property<string>("IsolationId")
+                        .IsRequired()
+                        .HasColumnType("char(36)")
+                        .HasColumnName("isolation_id");
+
+                    b.Property<string>("OrganizationId")
+                        .IsRequired()
+                        .HasColumnType("char(36)")
+                        .HasColumnName("organization_id");
+
+                    b.Property<string>("PermitId")
+                        .IsRequired()
+                        .HasColumnType("char(36)")
+                        .HasColumnName("permit_id");
+
+                    b.Property<string>("RecordNote")
+                        .HasColumnType("nvarchar(1000)")
+                        .HasColumnName("record_note");
+
+                    b.Property<DateTime?>("RecordedAt")
+                        .HasColumnType("datetime2(3)")
+                        .HasColumnName("recorded_at");
+
+                    b.Property<string>("RecordedById")
+                        .HasColumnType("char(36)")
+                        .HasColumnName("recorded_by_id");
+
+                    b.Property<int?>("RevisionNumber")
+                        .HasColumnType("int")
+                        .HasColumnName("revision_number");
+
+                    b.Property<string>("SiteId")
+                        .IsRequired()
+                        .HasColumnType("char(36)")
+                        .HasColumnName("site_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(20)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("SupersedesRevisionId")
+                        .HasColumnType("char(36)")
+                        .HasColumnName("supersedes_revision_id");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2(3)")
+                        .HasColumnName("updated_at");
+
+                    b.Property<int>("Version")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(1)
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("PK_isolation_plan_revisions");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("IsolationId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_isolation_plan_revisions_one_draft")
+                        .HasFilter("[status] = N'DRAFT'");
+
+                    b.HasIndex("PermitId");
+
+                    b.HasIndex("RecordedById");
+
+                    b.HasIndex("IsolationId", "RevisionNumber")
+                        .IsUnique()
+                        .HasDatabaseName("UX_isolation_plan_revisions_number")
+                        .HasFilter("[revision_number] IS NOT NULL");
+
+                    b.HasIndex("OrganizationId", "PermitId")
+                        .HasDatabaseName("IX_isolation_plan_revisions_permit");
+
+                    b.ToTable("isolation_plan_revisions", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_isolation_plan_revisions_number", "[revision_number] IS NULL OR [revision_number] >= 1");
+
+                            t.HasCheckConstraint("CK_isolation_plan_revisions_recorded", "[status] <> N'RECORDED' OR ([revision_number] IS NOT NULL AND [recorded_by_id] IS NOT NULL AND [recorded_at] IS NOT NULL AND [content_hash] IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_isolation_plan_revisions_status", "[status] IN (N'DRAFT', N'RECORDED', N'DISCARDED')");
+                        });
+
+                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+                });
+
             modelBuilder.Entity("SafePermit.Data.Entities.MembershipRole", b =>
                 {
                     b.Property<string>("Id")
@@ -6570,6 +6747,65 @@ namespace SafePermit.Data.Migrations
                     b.Navigation("Agreement");
                 });
 
+            modelBuilder.Entity("SafePermit.Data.Entities.IsolationPlanPoint", b =>
+                {
+                    b.HasOne("SafePermit.Data.Entities.IsolationPlanRevision", "Revision")
+                        .WithMany("Points")
+                        .HasForeignKey("RevisionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_isolation_plan_points_isolation_plan_revisions_revision_id");
+
+                    b.Navigation("Revision");
+                });
+
+            modelBuilder.Entity("SafePermit.Data.Entities.IsolationPlanRevision", b =>
+                {
+                    b.HasOne("SafePermit.Data.Entities.User", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_isolation_plan_revisions_users_created_by_id");
+
+                    b.HasOne("SafePermit.Data.Entities.PermitIsolation", "Isolation")
+                        .WithMany()
+                        .HasForeignKey("IsolationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_isolation_plan_revisions_permit_isolations_isolation_id");
+
+                    b.HasOne("SafePermit.Data.Entities.Organization", "Organization")
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_isolation_plan_revisions_organizations_organization_id");
+
+                    b.HasOne("SafePermit.Data.Entities.Permit", "Permit")
+                        .WithMany()
+                        .HasForeignKey("PermitId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_isolation_plan_revisions_permits_permit_id");
+
+                    b.HasOne("SafePermit.Data.Entities.User", "RecordedBy")
+                        .WithMany()
+                        .HasForeignKey("RecordedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("FK_isolation_plan_revisions_users_recorded_by_id");
+
+                    b.Navigation("CreatedBy");
+
+                    b.Navigation("Isolation");
+
+                    b.Navigation("Organization");
+
+                    b.Navigation("Permit");
+
+                    b.Navigation("RecordedBy");
+                });
+
             modelBuilder.Entity("SafePermit.Data.Entities.MembershipRole", b =>
                 {
                     b.HasOne("SafePermit.Data.Entities.User", "GrantedBy")
@@ -8055,6 +8291,11 @@ namespace SafePermit.Data.Migrations
                     b.Navigation("Site");
 
                     b.Navigation("Zone");
+                });
+
+            modelBuilder.Entity("SafePermit.Data.Entities.IsolationPlanRevision", b =>
+                {
+                    b.Navigation("Points");
                 });
 #pragma warning restore 612, 618
         }

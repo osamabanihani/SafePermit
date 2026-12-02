@@ -54,6 +54,7 @@ public class AppFixture : WebApplicationFactory<Program>, IAsyncLifetime
             foreach (var d in services.Where(d => d.ServiceType == typeof(SafePermit.Web.Controllers.IMeetingGateway)).ToList()) services.Remove(d);
             services.AddSingleton<SafePermit.Web.Controllers.IMeetingGateway, FakeMeetingGateway>();
         });
+        builder.UseSetting("Safety:StructuredIsolation:Enabled", "true"); // OFF by default in the application; switched on here so the feature is exercised (a test starts a host without it)
         builder.UseSetting("SimopsAdvisory:Durable:IntervalSeconds", "0"); // tests drive the durable SIMOPS advisory pass themselves
         builder.UseSetting("Payments:ReconcileIntervalSeconds", "0"); // tests call reconciliation directly
         builder.UseSetting("Permits:ExpiryCheckSeconds", "1"); // the background expiry job runs within a second so its effect can be observed

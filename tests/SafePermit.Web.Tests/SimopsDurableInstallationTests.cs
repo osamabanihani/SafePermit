@@ -30,8 +30,9 @@ public sealed class SimopsDurableInstallationTests
             using var client = fresh.NewClient(); await client.LoginAsync(officer.Email!);
             using var scope = fresh.Services.CreateScope(); var db = scope.ServiceProvider.GetRequiredService<SafePermitDbContext>();
             var migrator = db.GetService<IMigrator>();
-            var latest = (await db.Database.GetAppliedMigrationsAsync()).Last();
-            Assert.EndsWith(SimopsAdvisoryInfrastructure.MigrationSuffix, latest);
+            var applied = (await db.Database.GetAppliedMigrationsAsync()).ToList();
+            Assert.EndsWith(SimopsAdvisoryInfrastructure.MigrationSuffix, applied[^2]);                     // the structured isolation plan migration is newer and independent
+            Assert.EndsWith(StructuredIsolationInfrastructure.MigrationSuffix, applied[^1]);
             Assert.True((await scope.ServiceProvider.GetRequiredService<SimopsAdvisoryInfrastructure>().ReadAsync(default)).Available);
 
             await migrator.MigrateAsync("20261106203634_AddEmailOutbox");                                  // the six LEGACY migrations only (this disposable database)
@@ -59,6 +60,7 @@ public sealed class SimopsDurableInstallationTests
     }
 
     private const string EmailOutbox = "20261106203634_AddEmailOutbox";
+    private const string PlanMigration = "20261202214849_AddIsolationPlanRevisions";   // M3-b1; newer than every migration these tests install by script
     private const string S4 = "20261108181636_AddInertPtwPolicies";
     private const string S5 = "20261108192251_AddPtwReadinessFoundation";
 
@@ -114,19 +116,19 @@ public sealed class SimopsDurableInstallationTests
             Assert.Equal(7, applied.Count); Assert.EndsWith("AddSimopsAdvisoryNotices", applied[^1]);
             var durable = applied[^1];
             Assert.DoesNotContain(S4, applied); Assert.DoesNotContain(S5, applied);                          // EF history holds the new migration without its predecessors
-            Assert.Equal([S4, S5], (await db.Database.GetPendingMigrationsAsync()).ToArray());              // S4 and S5 stay pending, in order; the new one is not pending
+            Assert.Equal([S4, S5, PlanMigration], (await db.Database.GetPendingMigrationsAsync()).ToArray());   // S4, S5 and the structured plan migration stay pending, in order; the durable one is not pending
 
             using (var s = fresh.Services.CreateScope())
             {
                 Assert.True((await s.ServiceProvider.GetRequiredService<SimopsAdvisoryInfrastructure>().ReadAsync(default)).Available);   // the probe is satisfied by the tables, the unique index and the history row
                 var infra = await s.ServiceProvider.GetRequiredService<PtwInfrastructure>().ReadAsync(default);
-                Assert.Equal(2, infra.MissingMigrations.Length); Assert.False(infra.PoliciesAvailable);        // readiness keeps reporting S4/S5 as missing, as for any Release A database
+                Assert.Equal(3, infra.MissingMigrations.Length); Assert.False(infra.PoliciesAvailable);        // readiness keeps reporting S4/S5 (and the not-yet-applied structured plan migration) as missing, as for any Release A database
                 Assert.Equal("NOT_ACTIVATED", (await s.ServiceProvider.GetRequiredService<SimopsAdvisoryProcessor>().StatusAsync(default)).Code);
             }
             var output = new StringWriter();
             await DeploymentChecks.RunAsync(fresh.Services, fresh.Services.GetRequiredService<IConfiguration>(), "Development", ["--verify-deployment"], output);
             var text = output.ToString();
-            Assert.Contains("2 migration(s) not applied", text); Assert.Contains("AddInertPtwPolicies", text); Assert.Contains("AddPtwReadinessFoundation", text);   // the deployment check still fails for S4/S5, exactly as it does for any Release A database
+            Assert.Contains("3 migration(s) not applied", text); Assert.Contains("AddInertPtwPolicies", text); Assert.Contains("AddPtwReadinessFoundation", text); Assert.Contains("AddIsolationPlanRevisions", text);   // the deployment check still fails for S4/S5, exactly as it does for any Release A database
             Assert.DoesNotContain("AddSimopsAdvisoryNotices", text[text.IndexOf("migration(s) not applied", StringComparison.Ordinal)..]);
 
             var company = new SafePermit.Data.Entities.Organization { Slug = "standalone", DisplayName = "Synthetic", LegalName = "Synthetic" };
@@ -137,7 +139,7 @@ public sealed class SimopsDurableInstallationTests
             await db.SaveChangesAsync();
             await migrator.MigrateAsync();
             var all = (await db.Database.GetAppliedMigrationsAsync()).ToList();
-            Assert.Equal(9, all.Count); Assert.Contains(S4, all); Assert.Contains(S5, all); Assert.Empty(await db.Database.GetPendingMigrationsAsync());
+            Assert.Equal(10, all.Count); Assert.Contains(S4, all); Assert.Contains(S5, all); Assert.Empty(await db.Database.GetPendingMigrationsAsync());
             Assert.Equal(1, await db.SimopsAdvisoryNotices.CountAsync(n => n.PairFingerprint == "survives-update"));
             Assert.Equal(1, await db.SimopsAdvisoryScopeStates.CountAsync());
 
@@ -165,7 +167,7 @@ public sealed class SimopsDurableInstallationTests
             await RunScriptAsync(db, "68-simops-advisory-m2-durable-rollback.sql");                         // the reviewed rollback SQL
             Assert.Equal(6, (await db.Database.GetAppliedMigrationsAsync()).Count());
             using (var s = fresh.Services.CreateScope()) Assert.False((await s.ServiceProvider.GetRequiredService<SimopsAdvisoryInfrastructure>().ReadAsync(default)).Available);
-            Assert.Equal(3, (await db.Database.GetPendingMigrationsAsync()).Count());
+            Assert.Equal(4, (await db.Database.GetPendingMigrationsAsync()).Count());
 
             await RunScriptAsync(db, "68-simops-advisory-m2-durable.sql");                                  // installed again
             Assert.Equal(7, (await db.Database.GetAppliedMigrationsAsync()).Count());
