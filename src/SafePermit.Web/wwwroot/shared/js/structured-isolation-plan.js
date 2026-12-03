@@ -7,7 +7,7 @@
     en: {
       heading: 'Structured plan', loading: 'Reading the structured plan…', failed: 'The structured plan could not be read. Retry; nothing has changed.', retry: 'Retry',
       unavailable: 'Structured plans are not available on this installation.', none: 'No structured plan recorded',
-      recorded: (n, d) => 'Revision ' + n + ', recorded ' + d + ' — recorded, not approved', byRole: 'Recorded by', notApproved: 'This plan has not been approved by anyone in SafePermit.',
+      recorded: (n, d) => 'Revision ' + n + ', recorded ' + d + ' — recorded, not approved', officer: 'Safety Officer', roleRule: r => 'Recording requires the ' + r + ' role. The role is not stored with this revision.', recorder: 'Recorder (current account name)', notApproved: 'This plan has not been approved by anyone in SafePermit.',
       decoupled: 'Recording a plan does not change the isolation status or any permit gate.', legacyUnlinked: 'Earlier verification is not linked to a plan revision.',
       note: 'Record note', statedBy: 'Stated by the recorder', notStated: 'Not stated', revisions: 'Revisions', asWritten: 'Entered as written; not checked against any equipment or lock/tag inventory.',
       point: 'Point', label: 'Point name', equipment: 'Equipment reference', location: 'Location', energyType: 'Energy type', energyDescription: 'Energy or hazard', method: 'Isolation method', requiredState: 'Required state', lockTag: 'Planned lock/tag reference',
@@ -24,7 +24,7 @@
     ar: {
       heading: 'الخطة المنظّمة', loading: 'جارٍ قراءة الخطة المنظّمة…', failed: 'تعذّرت قراءة الخطة المنظّمة. أعد المحاولة؛ لم يتغيّر شيء.', retry: 'إعادة المحاولة',
       unavailable: 'الخطط المنظّمة غير متاحة في هذا التثبيت.', none: 'لا توجد خطة منظّمة مسجّلة',
-      recorded: (n, d) => 'النسخة ' + n + '، سُجّلت في ' + d + ' — مسجّلة وليست معتمدة', byRole: 'سجّلها', notApproved: 'لم يعتمد أحد هذه الخطة داخل SafePermit.',
+      recorded: (n, d) => 'النسخة ' + n + '، سُجّلت في ' + d + ' — مسجّلة وليست معتمدة', officer: 'مسؤول السلامة', roleRule: r => 'يتطلب التسجيل دور ' + r + ' (قاعدة في النظام). لا يُحفظ الدور مع هذه النسخة.', recorder: 'المسجِّل (اسم الحساب الحالي)', notApproved: 'لم يعتمد أحد هذه الخطة داخل SafePermit.',
       decoupled: 'تسجيل الخطة لا يغيّر حالة العزل ولا أي بوابة للتصريح.', legacyUnlinked: 'التحقق السابق غير مرتبط بنسخة من الخطة.',
       note: 'ملاحظة التسجيل', statedBy: 'بحسب إفادة المسجِّل', notStated: 'غير مذكور', revisions: 'النسخ', asWritten: 'تُدخَل كما كُتبت؛ لا تُطابَق مع أي سجل معدات أو أقفال/بطاقات.',
       point: 'النقطة', label: 'اسم النقطة', equipment: 'مرجع المعدّة', location: 'الموقع', energyType: 'نوع الطاقة', energyDescription: 'الطاقة أو الخطر', method: 'طريقة العزل', requiredState: 'الحالة المطلوبة', lockTag: 'مرجع القفل/البطاقة المخطَّط',
@@ -57,11 +57,15 @@
   }
   const FIELDS = [['label', 'label', 'input'], ['equipmentReference', 'equipment', 'input'], ['locationText', 'location', 'input'], ['energyType', 'energyType', 'input'], ['energyDescription', 'energyDescription', 'textarea'], ['isolationMethod', 'method', 'input'], ['requiredState', 'requiredState', 'input'], ['lockTagReference', 'lockTag', 'input']];
 
+  /** A value a person typed (or an account name): shown exactly as stored. The page translator skips it and everything inside it. */
+  const userText = value => { const n = el('bdi', value); n.setAttribute('data-i18n-ignore', ''); return n; };
+  const labelled = (label, value, cls) => { const p = el('p', label + ': ', cls); p.append(userText(value)); return p; };
+
   function pointList(points, c) {
     const list = el('ol', undefined, 'sp-plan__points');
     points.forEach(p => {
       const li = el('li'); const dl = el('dl');
-      FIELDS.forEach(([key, copyKey]) => { const row = el('div'); row.append(el('dt', c[copyKey]), el('dd', p[key] || c.notStated)); dl.append(row); });
+      FIELDS.forEach(([key, copyKey]) => { const row = el('div'), dd = el('dd'); if (p[key]) dd.append(userText(p[key])); else dd.textContent = c.notStated; row.append(el('dt', c[copyKey]), dd); dl.append(row); });
       li.append(dl); list.append(li);
     });
     return list;
@@ -84,8 +88,10 @@
       if (!cur) host.append(el('p', c2.none, 'sp-plan__status'));
       else {
         host.append(el('p', c2.recorded(cur.revisionNumber, when(cur.recordedAt)), 'sp-plan__status'));
-        host.append(el('p', c2.byRole + ': ' + cur.recordedByRole + (cur.recordedByName ? ' (' + cur.recordedByName + ')' : '')));
-        if (cur.recordNote) host.append(el('p', c2.note + ': ' + cur.recordNote));
+        // The server sends a fixed role label (the rule for who may record), not a stored fact about this revision; the name is the recorder account's current name.
+        host.append(el('p', c2.roleRule(cur.recordedByRole === 'Safety Officer' ? c2.officer : cur.recordedByRole)));
+        if (cur.recordedByName) host.append(labelled(c2.recorder, cur.recordedByName));
+        if (cur.recordNote) host.append(labelled(c2.note, cur.recordNote));
         host.append(el('p', c2.asWritten, 'sp-plan__hint'), pointList(cur.points || [], c2));
         if ((data.revisions || []).length > 1) host.append(el('p', c2.revisions + ': ' + data.revisions.map(r => r.revisionNumber + (r.supersededBy ? '→' + r.supersededBy : '')).join(', ')));
       }
@@ -105,11 +111,18 @@
     const overlay = el('div', undefined, 'sp-plan__overlay'); const dialog = el('div', undefined, 'sp-plan__dialog');
     dialog.setAttribute('role', 'dialog'); dialog.setAttribute('aria-modal', 'true');
     const title = el('h2', undefined, 'sp-plan__title'); title.id = 'spPlanTitle'; title.tabIndex = -1; dialog.setAttribute('aria-labelledby', title.id);
-    const banner = el('p', '', 'sp-plan__banner'); banner.setAttribute('role', 'alert'); banner.hidden = true;
-    const body = el('div'); const actions = el('div', undefined, 'sp-plan__actions');
-    dialog.append(title, banner, body, actions); overlay.append(dialog); doc.body.append(overlay);
-    const st = { draft: null, current: null, revision: null, busy: false, dirty: false, rows: [], staleCurrent: null };
-    const show = (text, ok) => { banner.textContent = text || ''; banner.hidden = !text; banner.dataset.kind = ok ? 'ok' : 'error'; };
+    const banner = el('p', '', 'sp-plan__banner'); banner.id = 'spPlanBanner'; banner.setAttribute('role', 'alert'); banner.hidden = true; banner.tabIndex = -1;
+    const disclosure = el('p', '', 'sp-plan__disclosure'); disclosure.id = 'spPlanDisclosure'; disclosure.hidden = true;
+    const body = el('div', undefined, 'sp-plan__body'); const actions = el('div', undefined, 'sp-plan__actions');
+    // Messages sit in the same block as the actions, in the layout (not over it), so whoever can reach Record can see them.
+    const footer = el('div', undefined, 'sp-plan__footer'); footer.append(banner, disclosure, actions);
+    dialog.append(title, body, footer); overlay.append(dialog); doc.body.append(overlay);
+    const st = { draft: null, current: null, revision: null, busy: false, dirty: false, editing: false, rows: [], staleCurrent: null, note: null };
+    const sync = () => { const text = T().confirmRecord; disclosure.textContent = text; disclosure.hidden = !st.editing || (!banner.hidden && banner.textContent === text); };
+    const show = (text, ok) => { banner.textContent = text || ''; banner.hidden = !text; banner.dataset.kind = ok ? 'ok' : 'error'; sync(); };
+    const reveal = () => footer.scrollIntoView({ block: 'end' });
+    /** A refusal or conflict: show it beside the actions and move keyboard focus to it. Nothing is sent again. */
+    const warn = text => { show(text, false); banner.focus({ preventScroll: true }); reveal(); };
     const trap = e => {
       if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); requestClose(); return; }
       if (e.key !== 'Tab') return;
@@ -120,27 +133,30 @@
       else if (!e.shiftKey && doc.activeElement === last) { e.preventDefault(); first.focus(); }
     };
     const keep = e => { if (!dialog.contains(e.target)) title.focus({ preventScroll: true }); };
-    doc.addEventListener('keydown', trap, true); doc.addEventListener('focusin', keep);
-    function finish() { doc.removeEventListener('keydown', trap, true); doc.removeEventListener('focusin', keep); overlay.remove(); try { opener.focus({ preventScroll: true }); } catch (_) { /* opener gone */ } done(); }
+    // The browser leaves a half-visible control where it is after Tab; bring it fully into the scrolling area (keyboard only, so a click target never moves under the pointer).
+    const follow = e => { if (e.key === 'Tab' && body.contains(doc.activeElement)) doc.activeElement.scrollIntoView({ block: 'nearest' }); };
+    doc.addEventListener('keydown', trap, true); doc.addEventListener('focusin', keep); doc.addEventListener('keyup', follow, true);
+    function finish() { doc.removeEventListener('keydown', trap, true); doc.removeEventListener('focusin', keep); doc.removeEventListener('keyup', follow, true); overlay.remove(); try { opener.focus({ preventScroll: true }); } catch (_) { /* opener gone */ } done(); }
     function requestClose() {
       if (st.busy) return;
       if (!st.dirty) { finish(); return; }
       const c = T(); show(c.unsaved, false); actions.replaceChildren();
-      const k = el('button', c.keep, 'sp-btn sp-btn--secondary'); k.type = 'button'; k.addEventListener('click', () => { const kept = st.note ? st.note.value : ''; const rows = readRows(); show(''); render(rows); if (st.note) st.note.value = kept; });
+      const k = el('button', c.keep, 'sp-btn sp-btn--secondary'); k.type = 'button'; k.addEventListener('click', () => { const rows = readRows(); show(''); render(rows); });
       const d = el('button', c.throwAway, 'sp-btn sp-btn--secondary'); d.type = 'button'; d.addEventListener('click', finish);
-      actions.append(k, d); k.focus();
+      actions.append(k, d); k.focus(); reveal();
     }
     const button = (text, onClick, disabled) => { const b = el('button', text, 'sp-btn sp-btn--secondary'); b.type = 'button'; b.disabled = !!disabled || st.busy; b.addEventListener('click', onClick); return b; };
     const readRows = () => st.rows.map(r => ({ label: r.label.value, equipmentReference: r.equipmentReference.value, locationText: r.locationText.value, energyType: r.energyType.value, energyDescription: r.energyDescription.value, isolationMethod: r.isolationMethod.value, requiredState: r.requiredState.value, lockTagReference: r.lockTagReference.value }));
-    async function load() {
-      show(''); body.replaceChildren(el('p', T().loading)); actions.replaceChildren();
+    async function load(message) {
+      st.editing = false; show(message || '', false); body.replaceChildren(el('p', T().loading)); actions.replaceChildren();
       let r; try { r = await call('GET', 'safety/isolations/' + encodeURIComponent(item.id) + '/structured'); } catch (_) { r = { ok: false, data: {} }; }
-      if (!r.ok || !r.data.available) { show(r.ok ? T().unavailableWrite : T().failedWrite, false); body.replaceChildren(); actions.replaceChildren(button(T().retry, load), button(T().close, finish)); return; }
+      if (!r.ok || !r.data.available) { show(r.ok ? T().unavailableWrite : T().failedWrite, false); body.replaceChildren(); actions.replaceChildren(button(T().retry, () => load()), button(T().close, finish)); return; }
       st.revision = r.data.currentRevision; st.draft = r.data.draft;
       st.current = st.draft ? { id: st.draft.id, version: st.draft.version, points: st.draft.points } : null; st.dirty = false; render(st.current ? st.current.points : null);
     }
     function render(points) {
       const c = T(); title.textContent = c.dialog; actions.replaceChildren(); body.replaceChildren(); st.rows = [];
+      st.editing = !!st.current; sync();
       if (!st.current) {
         body.append(el('p', c.none2));
         const copyN = st.revision ? st.revision.revisionNumber : null;
@@ -164,31 +180,39 @@
       const move = (i, d) => { if (i + d < 0 || i + d >= st.rows.length) return; const [r] = st.rows.splice(i, 1); st.rows.splice(i + d, 0, r); st.dirty = true; draw(); };
       const make = p => { const row = {}; FIELDS.forEach(([key,, kind]) => { const n = el(kind); if (kind === 'textarea') n.rows = 2; n.value = (p && p[key]) || ''; row[key] = n; }); return row; };
       (points && points.length ? points : []).forEach(p => st.rows.push(make(p))); draw();
-      const noteLab = el('label', c.recordNote); noteLab.htmlFor = 'spPlanNote'; const note = el('textarea'); note.id = 'spPlanNote'; note.rows = 2; note.dataset.field = 'recordNote'; note.addEventListener('input', () => { st.dirty = true; });
+      const noteLab = el('label', c.recordNote); noteLab.htmlFor = 'spPlanNote'; const note = el('textarea'); note.value = st.note ? st.note.value : ''; note.id = 'spPlanNote'; note.rows = 2; note.dataset.field = 'recordNote'; note.addEventListener('input', () => { st.dirty = true; });
       st.note = note; body.append(noteLab, note);
+      const record = button(c.record, confirmRecord); record.setAttribute('aria-describedby', disclosure.id);
       actions.append(button(c.addPoint, () => { st.rows.push(make()); st.dirty = true; draw(); st.rows[st.rows.length - 1].label.focus(); }),
-        button(c.save, () => save(false)), button(c.record, confirmRecord), button(c.discard, discard), button(c.close, requestClose));
+        button(c.save, () => save(false)), record, button(c.discard, discard), button(c.close, requestClose));
       title.focus();
     }
     function fail(r) {
       const c = T(), code = r.data && r.data.code;
       if (r.status === 400 && code === 'INVALID_REQUEST') {
-        show(c.invalid, false); let first = null;
+        show(c.invalid, false); reveal(); let first = null;
         (r.data.fields || []).forEach(f => { const n = dialog.querySelector('[data-field="' + f.field + '"]'); if (n) { n.setAttribute('aria-invalid', 'true'); first = first || n; } });
         if (first) first.focus(); return;
       }
-      if (code === 'NO_POINTS') return show(c.needPoint, false);
-      if (code === 'CONCURRENT_UPDATE') { st.staleCurrent = r.data.current || null; show(c.stale, false); if (st.staleCurrent) actions.append(button(c.showCurrent, () => { st.current = { id: st.staleCurrent.id, version: st.staleCurrent.version, points: st.staleCurrent.points }; st.dirty = false; render(st.current.points); })); return; }
-      if (code === 'DRAFT_ALREADY_RECORDED') { show(c.alreadyRecorded, false); st.current = null; st.dirty = false; setTimeout(load, 0); return; }
-      if (code === 'DRAFT_EXISTS') { show(c.stale, false); st.dirty = false; setTimeout(load, 0); return; }
-      if (code === 'ISOLATION_CLOSED' || code === 'PERMIT_FINISHED') return show(c.closed, false);
-      if (code === 'STRUCTURED_LOTO_UNAVAILABLE') return show(c.unavailableWrite, false);
-      if (r.status === 403) return show(c.forbidden, false);
-      show(c.failedWrite, false);
+      if (code === 'NO_POINTS') return warn(c.needPoint);
+      if (code === 'CONCURRENT_UPDATE') {
+        st.staleCurrent = r.data.current || null; actions.querySelectorAll('[data-role="current"]').forEach(n => n.remove());
+        if (st.staleCurrent) { const current = button(c.showCurrent, () => { st.current = { id: st.staleCurrent.id, version: st.staleCurrent.version, points: st.staleCurrent.points }; st.dirty = !!(st.note && st.note.value); show(''); render(st.current.points); }); current.dataset.role = 'current'; actions.append(current); }
+        return warn(c.stale);
+      }
+      if (code === 'DRAFT_ALREADY_RECORDED') {
+        // The typed entries and note stay on screen; only the person decides to load what was recorded.
+        st.editing = false; actions.replaceChildren(button(c.showCurrent, () => { st.dirty = false; load(); }), button(c.close, requestClose)); return warn(c.alreadyRecorded);
+      }
+      if (code === 'DRAFT_EXISTS') { st.dirty = false; setTimeout(() => load(c.stale), 0); return; }
+      if (code === 'ISOLATION_CLOSED' || code === 'PERMIT_FINISHED') return warn(c.closed);
+      if (code === 'STRUCTURED_LOTO_UNAVAILABLE') return warn(c.unavailableWrite);
+      if (r.status === 403) return warn(c.forbidden);
+      warn(c.failedWrite);
     }
     async function guarded(work) {
       if (st.busy) return; st.busy = true; show(T().busy, true); dialog.querySelectorAll('button').forEach(b => { b.disabled = true; });
-      try { await work(); } catch (_) { show(T().failedWrite, false); } finally { st.busy = false; dialog.querySelectorAll('button').forEach(b => { b.disabled = false; }); }
+      try { await work(); } catch (_) { warn(T().failedWrite); } finally { st.busy = false; dialog.querySelectorAll('button').forEach(b => { b.disabled = false; }); }
     }
     const route = 'safety/isolations/' + encodeURIComponent(item.id) + '/plan/drafts';
     async function startDraft(basedOn) { await guarded(async () => { const r = await call('POST', route, { basedOnRevision: basedOn }); if (!r.ok) { fail(r); return; } st.current = { id: r.data.id, version: r.data.version, points: r.data.points }; st.dirty = false; show(''); render(st.current.points); }); }
@@ -201,8 +225,11 @@
       return saved;
     }
     function confirmRecord() {
-      const c = T(); show(c.confirmRecord, true); actions.replaceChildren();
-      actions.append(button(c.confirmYes, doRecord), button(c.confirmNo, () => { const kept = st.note ? st.note.value : ''; show(''); render(readRows()); if (st.note) st.note.value = kept; }));
+      const c = T(); actions.replaceChildren(); show(c.confirmRecord, true);
+      const yes = button(c.confirmYes, doRecord); yes.setAttribute('aria-describedby', banner.id);
+      const no = button(c.confirmNo, () => { const rows = readRows(); show(''); render(rows); });
+      // Focus goes to the harmless choice, so a repeated key press cannot record.
+      actions.append(yes, no); no.focus({ preventScroll: true }); reveal();
     }
     async function doRecord() {
       if (st.dirty && !(await save())) { return; }
@@ -211,7 +238,7 @@
         if (!r.ok) { fail(r); return; } st.dirty = false; finish();
       });
     }
-    async function discard() { await guarded(async () => { const r = await call('DELETE', route + '/' + encodeURIComponent(st.current.id) + '?expectedVersion=' + st.current.version); if (!r.ok) { fail(r); return; } st.current = null; st.dirty = false; show(T().discarded, true); render(null); }); }
+    async function discard() { await guarded(async () => { const r = await call('DELETE', route + '/' + encodeURIComponent(st.current.id) + '?expectedVersion=' + st.current.version); if (!r.ok) { fail(r); return; } st.current = null; st.note = null; st.dirty = false; show(T().discarded, true); render(null); }); }
     load();
   }
 

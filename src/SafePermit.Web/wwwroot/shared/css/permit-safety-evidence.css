@@ -46,8 +46,11 @@
 .sp-plan__points dd { margin: 0; }
 .sp-plan__hint { font-size: .9em; opacity: .9; margin: 4px 0; }
 .sp-plan__overlay { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 16px; background: rgb(0 0 0 / .55); }
-.sp-plan__dialog { width: min(100%, 52rem); max-height: calc(100dvh - 32px); overflow: auto; padding: 16px; border-radius: var(--radius-card, 4px); background: var(--sp-surface, Canvas); color: var(--sp-text, CanvasText); border: 1px solid currentColor; }
+.sp-plan__dialog { width: min(100%, 52rem); max-height: calc(100dvh - 32px); display: flex; flex-direction: column; overflow: hidden; padding: 16px; border-radius: var(--radius-card, 4px); background: var(--sp-surface, Canvas); color: var(--sp-text, CanvasText); border: 1px solid currentColor; }
 .sp-plan__title { margin: 0 0 8px; font-size: 1.15rem; }
+.sp-plan__body { flex: 1 1 auto; min-block-size: 0; overflow: auto; padding: 3px; }
+.sp-plan__footer { flex: 0 0 auto; }
+.sp-plan__disclosure { margin: 8px 0; font-size: .9em; }
 .sp-plan__banner { margin: 8px 0; padding: 8px 12px; border-inline-start: 4px solid currentColor; font-weight: 600; }
 .sp-plan__row { display: grid; gap: 4px; margin-block: 8px; padding: 8px; border: 1px solid var(--sp-border, currentColor); border-radius: var(--radius-control, 2px); min-inline-size: 0; }
 .sp-plan__row label { font-weight: 600; }
@@ -55,3 +58,5 @@
 .sp-plan__row [aria-invalid="true"], .sp-plan__dialog [aria-invalid="true"] { outline: 2px solid currentColor; outline-offset: 1px; }
 .sp-plan__tools, .sp-plan__actions { display: flex; flex-wrap: wrap; gap: 8px; margin-block-start: 8px; }
 @media (max-width: 480px) { .sp-plan__points dl > div { grid-template-columns: 1fr; } }
+/* Short screens: one scrolling dialog; the messages stay directly above the actions in the same flow. */
+@media (max-height: 640px) { .sp-plan__dialog { display: block; overflow: auto; } .sp-plan__body { overflow: visible; } }

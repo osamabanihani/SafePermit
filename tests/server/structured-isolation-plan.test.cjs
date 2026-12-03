@@ -52,7 +52,7 @@ test('M3-b1 evidence panel: recorded plan for every role, names and drafts only 
         await show(role, number); await ui.desktop(); await ui.language('en');
         const text = await planText();
         assert.match(text, /Revision 1, recorded .+ — recorded, not approved/, role);
-        assert.match(text, /Recorded by: Safety Officer/, role);
+        assert.match(text, /Recording requires the Safety Officer role\. The role is not stored with this revision\./, role);
         assert.match(text, /Breaker 4A/, role); assert.match(text, /Pressurized steam line/, role); assert.match(text, /Initial plan for the pump job/, role);
         assert.match(text, /Earlier verification is not linked to a plan revision/, role);
         assert.match(text, /not checked against any equipment or lock\/tag inventory/, role);
