@@ -10,7 +10,7 @@ const tool = require('../../tools/demo-setup.cjs');
 const ADMIN = { email: 'admin@t.test', password: 'T-Admin-Pass-1' };
 
 test('A4: the demo seed builds the company, accounts and ten scenarios, survives an interruption, and is idempotent', { timeout: 900000 }, async t => {
-  const host = await startHost({ port: 5357 });
+  const host = await startHost({ port: 5412 });
   try {
     const admin = session(host.origin);
     await admin.call('POST', '/api/auth/login', ADMIN);
