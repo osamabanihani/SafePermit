@@ -227,3 +227,15 @@ Scope, compatibility contract (baseline `9f219a21f4bd8db54feb7d98b6b33fbdfc82caf
 | LOTO list link; who records a missing plan; Arabic review; physical device and screen reader | Open |
 
 Acceptance `docs/qa/m3b1-gaps/acceptance-01`: 14 groups, exit 0, no signal, no automatic retries; per round: frontend 570, server browser 361, backend 798, recovery 126, E2E 13/40/42; no failures, cancellations or skips reported. M3-b1 is **not** marked complete. Passing acceptance is not approval to install, activate or use `Down`. The separate older items (gate and Stop Work decider names, the `PtwReadiness*` combined-filter timeout, possible translation of legacy panel free text) are unchanged.
+
+### M3-b1 installation-safety correction design (2026-12-04) - design only
+
+Document 72. No code, migration, database or switch change; every installation blocker above stays **open**.
+
+| Item | State |
+|---|---|
+| Retention guard (forward migration, DDL trigger; bypasses listed) | Proposed; needs R-1, R-3, R-5 |
+| Release A installation path and standalone scripts | Not authored; needs R-2 and DBA |
+| `database update AddEmailOutbox` on a database holding later migrations runs their `Down` (README setup step is written for an empty database) | Open hazard; documentation change proposed with the guard slice |
+| Fail-closed test host (all launchers) | Proposed as the next slice; needs authorization |
+| Host identity in earlier acceptance artifacts | Not directly established; no sign of a wrong host; results neither invalidated nor repeated |

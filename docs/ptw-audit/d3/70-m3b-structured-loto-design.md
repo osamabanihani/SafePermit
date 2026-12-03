@@ -453,3 +453,7 @@ Passing acceptance is **not** approval to install, migrate an existing database,
 * `results.json` does not record the tested revision.
 * The shown recorder name is the current account name; the name and role at recording are not stored.
 * No link from the LOTO list; a missing plan does not say who records it. The empty state also keeps the line "This plan has not been approved by anyone in SafePermit." under "No structured plan recorded".
+
+## 16. Installation-safety correction design (2026-12-04, design only)
+
+Document 72 proposes the correction for section 15.5 and for the test-harness defect in 15.6. Nothing in it is implemented or approved; the blockers stay open. Correction to 15.3: the installation test is not the only existing test that executes `Down` on a disposable database (document 72, section 3.1).
