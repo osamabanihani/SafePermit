@@ -40,10 +40,11 @@ public sealed class StructuredIsolationController(SafePermitDbContext db, Access
     [HttpGet("isolations/{id}/structured")]
     public async Task<IActionResult> Read(string id, CancellationToken cancel)
     {
-        var status = await infrastructure.StatusAsync(cancel);
-        if (!status.Available) return Ok(new { available = false, reason = status.Reason });
+        // Who the caller is comes first: someone who may not see the record learns nothing, not even why structured plans are unavailable.
         var (iso, permit) = await FindAsync(id, cancel);
         if (iso is null || permit is null || !await CanSeeAsync(permit, cancel)) return NotFound(new ErrorResponse("RECORD_NOT_FOUND", "No such record."));
+        var status = await infrastructure.StatusAsync(cancel);
+        if (!status.Available) return await UnavailableAsync(permit, status, cancel);
         var officer = await IsOfficerAsync(permit, cancel);
         var names = officer || await IsAdminAsync(cancel);
         var recorded = await db.IsolationPlanRevisions.AsNoTracking().Where(r => r.IsolationId == iso.Id && r.Status == IsolationPlanRevision.Recorded).OrderBy(r => r.RevisionNumber).ToListAsync(cancel);
@@ -72,6 +73,33 @@ public sealed class StructuredIsolationController(SafePermitDbContext db, Access
             draft = draft is null ? null : DraftView(draft, users),
             revisions = recorded.Select(r => new { revisionNumber = r.RevisionNumber, recordedAt = r.RecordedAt, recordedByRole = role, recordedByName = NameOf(r.RecordedById), supersededBy = recorded.FirstOrDefault(n => n.SupersedesRevisionId == r.Id)?.RevisionNumber }).ToList(),
             linkage = new { legacyEvidenceLinkedToRevision = false, statement = "Legacy verification is not linked to a plan revision." },
+        });
+    }
+
+    /// <summary>One recorded revision exactly as it was recorded. Drafts and discarded drafts have no revision number and can never be read here.</summary>
+    [HttpGet("isolations/{id}/structured/revisions/{number:int}")]
+    public async Task<IActionResult> Revision(string id, int number, CancellationToken cancel)
+    {
+        var (iso, permit) = await FindAsync(id, cancel);
+        if (iso is null || permit is null || !await CanSeeAsync(permit, cancel)) return NotFound(new ErrorResponse("RECORD_NOT_FOUND", "No such record."));
+        var status = await infrastructure.StatusAsync(cancel);
+        if (!status.Available) return await UnavailableAsync(permit, status, cancel);
+        var recorded = db.IsolationPlanRevisions.AsNoTracking().Where(r => r.IsolationId == iso.Id && r.Status == IsolationPlanRevision.Recorded);
+        var revision = await recorded.SingleOrDefaultAsync(r => r.RevisionNumber == number, cancel);
+        if (revision is null) return NotFound(new ErrorResponse("REVISION_NOT_FOUND", "No such recorded revision."));
+        var supersededBy = await recorded.Where(r => r.SupersedesRevisionId == revision.Id).Select(r => r.RevisionNumber).FirstOrDefaultAsync(cancel);
+        var isCurrent = !await recorded.AnyAsync(r => r.RevisionNumber > number, cancel);
+        var points = await db.IsolationPlanPoints.AsNoTracking().Where(p => p.RevisionId == revision.Id).OrderBy(p => p.Sequence).ToListAsync(cancel);
+        string? name = null;
+        if (await MayKnowAsync(permit, cancel)) name = await db.Users.AsNoTracking().Where(u => u.Id == revision.RecordedById).Select(u => u.FullName).SingleOrDefaultAsync(cancel);
+        return Ok(new
+        {
+            available = true, isolationId = iso.Id, permitNumber = permit.PermitNumber, recordedNotApproved = true, isCurrent, supersededBy,
+            revision = new
+            {
+                id = revision.Id, revisionNumber = revision.RevisionNumber, status = revision.Status, recordedAt = revision.RecordedAt, recordedByRole = RoleKeys.Labels[RoleKeys.SafetyOfficer],
+                recordedByName = name, recordNote = revision.RecordNote, contentHash = revision.ContentHash, points = points.Select(PointView).ToList(),
+            },
         });
     }
 
@@ -223,6 +251,10 @@ public sealed class StructuredIsolationController(SafePermitDbContext db, Access
         return (iso, permit);
     }
 
+    /// <summary>The same people who may see recorder names: the site's Safety Officer and company administrators.</summary>
+    private async Task<bool> MayKnowAsync(Permit p, CancellationToken cancel) => await IsOfficerAsync(p, cancel) || await IsAdminAsync(cancel);
+    private async Task<IActionResult> UnavailableAsync(Permit p, StructuredIsolationStatus status, CancellationToken cancel) =>
+        await MayKnowAsync(p, cancel) ? Ok(new { available = false, reason = status.Reason }) : Ok(new { available = false });
     private async Task<bool> IsAdminAsync(CancellationToken cancel) =>
         await access.SiteScopeAsync(UserId, RoleKeys.Admin, cancel) is null || await access.SiteScopeAsync(UserId, RoleKeys.SystemAdmin, cancel) is null;
 
@@ -244,11 +276,11 @@ public sealed class StructuredIsolationController(SafePermitDbContext db, Access
 
     private async Task<(PermitIsolation? Isolation, Permit? Permit, IActionResult? Error)> WritableAsync(string isolationId, CancellationToken cancel)
     {
-        var status = await infrastructure.StatusAsync(cancel);
-        if (!status.Available) return (null, null, StatusCode(StatusCodes.Status503ServiceUnavailable, new { code = "STRUCTURED_LOTO_UNAVAILABLE", message = "Structured isolation plans are not available on this installation. Nothing was changed.", reason = status.Reason }));
         var (iso, permit) = await FindAsync(isolationId, cancel);
         if (iso is null || permit is null || !await CanSeeAsync(permit, cancel)) return (null, null, NotFound(new ErrorResponse("RECORD_NOT_FOUND", "No such record.")));
         if (!await IsOfficerAsync(permit, cancel)) return (null, null, StatusCode(StatusCodes.Status403Forbidden, new ErrorResponse("FORBIDDEN", "Only a Safety Officer for this site can do this.")));
+        var status = await infrastructure.StatusAsync(cancel);
+        if (!status.Available) return (null, null, StatusCode(StatusCodes.Status503ServiceUnavailable, new { code = "STRUCTURED_LOTO_UNAVAILABLE", message = "Structured isolation plans are not available on this installation. Nothing was changed.", reason = status.Reason }));
         if (SafetyStatus.Finished.Contains(permit.Status)) return (null, null, Conflict(new ErrorResponse("PERMIT_FINISHED", "This permit is finished; safety records can no longer change.")));
         return (iso, permit, null);
     }

@@ -45,6 +45,13 @@
 .sp-plan__points dt { font-weight: 600; }
 .sp-plan__points dd { margin: 0; }
 .sp-plan__hint { font-size: .9em; opacity: .9; margin: 4px 0; }
+.sp-plan__history h6, .sp-plan__revisiontitle { margin: 12px 0 6px; font-size: .95rem; }
+.sp-plan__history ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.sp-plan__history li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-inline-size: 0; }
+.sp-plan__history a[aria-current="true"] { outline: 2px solid currentColor; outline-offset: 1px; }
+.sp-plan__revision { margin-block-start: 12px; padding: 8px 12px; border: 2px dashed var(--sp-border, currentColor); border-radius: var(--radius-control, 2px); min-inline-size: 0; }
+.sp-plan__historical { font-weight: 600; margin: 4px 0; }
+.sp-plan__revision[hidden] { display: none; }
 .sp-plan__overlay { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 16px; background: rgb(0 0 0 / .55); }
 .sp-plan__dialog { width: min(100%, 52rem); max-height: calc(100dvh - 32px); display: flex; flex-direction: column; overflow: hidden; padding: 16px; border-radius: var(--radius-card, 4px); background: var(--sp-surface, Canvas); color: var(--sp-text, CanvasText); border: 1px solid currentColor; }
 .sp-plan__title { margin: 0 0 8px; font-size: 1.15rem; }

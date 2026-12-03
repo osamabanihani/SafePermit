@@ -7,6 +7,13 @@
     en: {
       heading: 'Structured plan', loading: 'Reading the structured plan…', failed: 'The structured plan could not be read. Retry; nothing has changed.', retry: 'Retry',
       unavailable: 'Structured plans are not available on this installation.', none: 'No structured plan recorded',
+      disabled: 'Structured plans are switched off on this installation. Recorded plans, if there are any, are not shown while they are off. The legacy isolation record is unchanged.',
+      notInstalled: 'Structured plans are not installed on this installation. The legacy isolation record is unchanged.', checkAgain: 'Check again',
+      signedOut: 'Your session has ended. Sign in again to read the structured plan.', noAccess: 'The structured plan is not available to your account.',
+      history: 'Earlier recorded revisions', view: n => 'View revision ' + n, replacedBy: n => 'replaced by revision ' + n, revisionHeading: n => 'Recorded revision ' + n,
+      recordedOn: d => 'Recorded ' + d + ' — recorded, not approved', historical: m => 'Historical record, read-only. Revision ' + m + ' replaced it. The points below belong to this revision, not to the current plan.',
+      isCurrent: 'This is the current recorded revision. It is read-only here.', revisionLoading: 'Reading the revision…', revisionFailed: 'This revision could not be read. Retry; nothing has changed.',
+      noRevision: 'There is no recorded revision with this number for this isolation.', closeRevision: 'Close revision',
       recorded: (n, d) => 'Revision ' + n + ', recorded ' + d + ' — recorded, not approved', officer: 'Safety Officer', roleRule: r => 'Recording requires the ' + r + ' role. The role is not stored with this revision.', recorder: 'Recorder (current account name)', notApproved: 'This plan has not been approved by anyone in SafePermit.',
       decoupled: 'Recording a plan does not change the isolation status or any permit gate.', legacyUnlinked: 'Earlier verification is not linked to a plan revision.',
       note: 'Record note', statedBy: 'Stated by the recorder', notStated: 'Not stated', revisions: 'Revisions', asWritten: 'Entered as written; not checked against any equipment or lock/tag inventory.',
@@ -22,6 +29,13 @@
       none2: 'There is no open draft.', discarded: 'Draft discarded.'
     },
     ar: {
+      disabled: 'الخطط المنظّمة متوقفة في هذا التثبيت. لا تُعرض الخطط المسجَّلة، إن وجدت، أثناء إيقافها. سجل العزل التاريخي لم يتغيّر.',
+      notInstalled: 'الخطط المنظّمة غير مثبَّتة في هذا التثبيت. سجل العزل التاريخي لم يتغيّر.', checkAgain: 'تحقّق مجددًا',
+      signedOut: 'انتهت جلستك. سجّل الدخول من جديد لقراءة الخطة المنظّمة.', noAccess: 'الخطة المنظّمة غير متاحة لحسابك.',
+      history: 'النسخ المسجَّلة السابقة', view: n => 'عرض النسخة ' + n, replacedBy: n => 'حلّت محلها النسخة ' + n, revisionHeading: n => 'النسخة المسجَّلة ' + n,
+      recordedOn: d => 'سُجّلت في ' + d + ' — مسجّلة وليست معتمدة', historical: m => 'سجل تاريخي للقراءة فقط. حلّت محلها النسخة ' + m + '. النقاط أدناه تخص هذه النسخة وليست الخطة الحالية.',
+      isCurrent: 'هذه هي النسخة المسجَّلة الحالية، وتُعرض هنا للقراءة فقط.', revisionLoading: 'جارٍ قراءة النسخة…', revisionFailed: 'تعذّرت قراءة هذه النسخة. أعد المحاولة؛ لم يتغيّر شيء.',
+      noRevision: 'لا توجد نسخة مسجَّلة بهذا الرقم لهذا العزل.', closeRevision: 'إغلاق النسخة',
       heading: 'الخطة المنظّمة', loading: 'جارٍ قراءة الخطة المنظّمة…', failed: 'تعذّرت قراءة الخطة المنظّمة. أعد المحاولة؛ لم يتغيّر شيء.', retry: 'إعادة المحاولة',
       unavailable: 'الخطط المنظّمة غير متاحة في هذا التثبيت.', none: 'لا توجد خطة منظّمة مسجّلة',
       recorded: (n, d) => 'النسخة ' + n + '، سُجّلت في ' + d + ' — مسجّلة وليست معتمدة', officer: 'مسؤول السلامة', roleRule: r => 'يتطلب التسجيل دور ' + r + ' (قاعدة في النظام). لا يُحفظ الدور مع هذه النسخة.', recorder: 'المسجِّل (اسم الحساب الحالي)', notApproved: 'لم يعتمد أحد هذه الخطة داخل SafePermit.',
@@ -71,40 +85,118 @@
     return list;
   }
 
+  const button2 = (text, onClick) => { const b = el('button', text, 'sp-btn sp-btn--secondary'); b.type = 'button'; b.addEventListener('click', onClick); return b; };
+  const message = (text, alert) => { const p = el('p', text, 'sp-plan__status'); p.tabIndex = -1; p.setAttribute('role', alert ? 'alert' : 'status'); return p; };
+  const whyUnavailable = (reason, c) => reason === 'DISABLED' ? c.disabled : reason === 'SCHEMA_MISSING' ? c.notInstalled : c.unavailable;
+  /** A refused read is never retried as if it were a passing fault. */
+  const refusal = (result, c) => result.status === 401 ? c.signedOut : result.status === 403 || result.status === 404 ? c.noAccess : null;
+  async function read(path) { try { return await call('GET', path); } catch (_) { return { ok: false, status: 0, data: {} }; } }
+
+  /** The address remembers which recorded revision is open, so a refresh, a copied link or a language switch shows the same one. */
+  const linkedRevision = id => { const q = new URL(root.location.href).searchParams; return q.get('planIsolation') === id ? q.get('planRevision') || '' : null; };
+  function revisionAddress(id, number) {
+    const url = new URL(root.location.href);
+    if (number === null) { url.searchParams.delete('planIsolation'); url.searchParams.delete('planRevision'); }
+    else { url.searchParams.set('planIsolation', id); url.searchParams.set('planRevision', String(number)); }
+    return url.href;
+  }
+  const unfold = host => { const d = host.closest('details'); if (d) d.open = true; };
+
   /** Renders the plan block for one isolation item into `host` (read-only for everyone; the Safety Officer also gets the editing button the server allows). */
   function mount(host, item) {
-    let alive = true;
-    const draw = async () => {
-      const c = T(); host.replaceChildren(); host.append(el('h5', c.heading, 'sp-plan__heading'), el('p', c.loading, 'sp-plan__status'));
-      host.setAttribute('aria-busy', 'true');
-      let result;
-      try { result = await call('GET', 'safety/isolations/' + encodeURIComponent(item.id) + '/structured'); } catch (_) { result = { ok: false, data: {} }; }
-      if (!alive || !host.isConnected) return;
-      host.removeAttribute('aria-busy'); const c2 = T(); host.replaceChildren(el('h5', c2.heading, 'sp-plan__heading'));
-      if (!result.ok) { const p = el('p', c2.failed, 'sp-plan__status'); p.setAttribute('role', 'alert'); const b = el('button', c2.retry, 'sp-btn sp-btn--secondary'); b.type = 'button'; b.addEventListener('click', draw); host.append(p, b); return; }
-      const data = result.data;
-      if (!data.available) { host.append(el('p', c2.unavailable, 'sp-plan__status')); return; }
+    let alive = true, drawing = 0, reading = 0;
+    const route = 'safety/isolations/' + encodeURIComponent(item.id) + '/structured';
+    const heading = () => el('h5', T().heading, 'sp-plan__heading');
+    function unavailable(reason, focus) {
+      const p = message(whyUnavailable(reason, T()), false); host.replaceChildren(heading(), p, button2(T().checkAgain, () => draw(true)));
+      if (focus) p.focus();
+    }
+    async function draw(focus) {
+      const mine = ++drawing; item.planRead = true;
+      const waiting = message(T().loading, false); host.replaceChildren(heading(), waiting); host.setAttribute('aria-busy', 'true');
+      if (focus) waiting.focus();
+      const result = await read(route);
+      if (!alive || mine !== drawing || !host.isConnected) return;
+      host.removeAttribute('aria-busy'); const c = T(), data = result.data;
+      if (!result.ok || typeof data.available !== 'boolean') {
+        const refused = refusal(result, c), p = message(refused || c.failed, true); host.replaceChildren(heading(), p);
+        if (!refused) host.append(button2(c.retry, () => draw(true)));
+        if (linkedRevision(item.id) !== null) unfold(host);
+        if (focus) p.focus(); return;
+      }
+      if (linkedRevision(item.id) !== null) unfold(host);
+      if (!data.available) { unavailable(data.reason, focus); return; }
+      host.replaceChildren(heading());
       const cur = data.currentRevision;
-      if (!cur) host.append(el('p', c2.none, 'sp-plan__status'));
+      if (!cur) host.append(message(c.none, false));
       else {
-        host.append(el('p', c2.recorded(cur.revisionNumber, when(cur.recordedAt)), 'sp-plan__status'));
-        // The server sends a fixed role label (the rule for who may record), not a stored fact about this revision; the name is the recorder account's current name.
-        host.append(el('p', c2.roleRule(cur.recordedByRole === 'Safety Officer' ? c2.officer : cur.recordedByRole)));
-        if (cur.recordedByName) host.append(labelled(c2.recorder, cur.recordedByName));
-        if (cur.recordNote) host.append(labelled(c2.note, cur.recordNote));
-        host.append(el('p', c2.asWritten, 'sp-plan__hint'), pointList(cur.points || [], c2));
-        if ((data.revisions || []).length > 1) host.append(el('p', c2.revisions + ': ' + data.revisions.map(r => r.revisionNumber + (r.supersededBy ? '→' + r.supersededBy : '')).join(', ')));
+        host.append(message(c.recorded(cur.revisionNumber, when(cur.recordedAt)), false), ...provenance(cur, c), el('p', c.asWritten, 'sp-plan__hint'), pointList(cur.points || [], c));
       }
-      host.append(el('p', c2.notApproved), el('p', c2.decoupled), el('p', c2.legacyUnlinked));
+      host.append(el('p', c.notApproved), el('p', c.decoupled), el('p', c.legacyUnlinked));
+      const earlier = (data.revisions || []).filter(r => cur && r.revisionNumber !== cur.revisionNumber).reverse();
+      const viewer = el('section', undefined, 'sp-plan__revision'); viewer.hidden = true;
+      if (earlier.length) {
+        const history = el('div', undefined, 'sp-plan__history'), list = el('ul'); history.append(el('h6', c.history), list);
+        earlier.forEach(r => {
+          const li = el('li'), a = el('a', c.view(r.revisionNumber), 'sp-btn sp-btn--secondary'); a.href = revisionAddress(item.id, r.revisionNumber); a.dataset.revision = r.revisionNumber;
+          a.addEventListener('click', e => {
+            if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+            e.preventDefault(); root.history.replaceState(root.history.state, '', revisionAddress(item.id, r.revisionNumber)); showRevision(viewer, String(r.revisionNumber), true);
+          });
+          li.append(a, el('span', when(r.recordedAt) + (r.supersededBy ? ' — ' + c.replacedBy(r.supersededBy) : ''))); list.append(li);
+        });
+        host.append(history);
+      }
+      host.append(viewer);
       if (data.canRecord) {
-        if (data.draft) host.append(el('p', c2.draftOpen));
-        const open = el('button', data.draft || cur ? c2.edit : c2.start, 'sp-btn sp-btn--secondary'); open.type = 'button';
-        open.addEventListener('click', () => openDialog(item, open, draw)); host.append(open);
+        if (data.draft) host.append(el('p', c.draftOpen));
+        host.append(button2(data.draft || cur ? c.edit : c.start, e => openDialog(item, e.currentTarget, () => draw(false))));
       }
-    };
-    doc.addEventListener('safepermit:languagechange', onLang); function onLang() { if (alive && host.isConnected) draw(); else doc.removeEventListener('safepermit:languagechange', onLang); }
-    draw();
+      const wanted = linkedRevision(item.id);
+      if (wanted !== null) showRevision(viewer, wanted, false);
+      if (focus) { const p = host.querySelector('.sp-plan__status'); if (p) p.focus(); }
+    }
+    /** Exactly the revision asked for, from its own read; the current points are never shown in its place. */
+    async function showRevision(viewer, number, focus) {
+      const mine = ++reading, c = T(), valid = /^[1-9]\d{0,8}$/.test(number);
+      const title = el('h6', c.revisionHeading(valid ? number : '—'), 'sp-plan__revisiontitle'); title.tabIndex = -1;
+      const close = button2(c.closeRevision, () => {
+        ++reading; root.history.replaceState(root.history.state, '', revisionAddress(item.id, null)); viewer.hidden = true; viewer.replaceChildren(); mark(null);
+        const back = host.querySelector('a[data-revision="' + (valid ? number : '') + '"]') || host.querySelector('a[data-revision], button'); if (back) back.focus();
+      });
+      const mark = n => host.querySelectorAll('a[data-revision]').forEach(a => { if (a.dataset.revision === n) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); });
+      mark(number); viewer.hidden = false; viewer.replaceChildren(title, message(valid ? c.revisionLoading : c.noRevision, !valid), close);
+      if (focus) title.focus();
+      if (!valid) return;
+      viewer.setAttribute('aria-busy', 'true');
+      const result = await read(route + '/revisions/' + number);
+      if (!alive || mine !== reading || !viewer.isConnected) return;
+      viewer.removeAttribute('aria-busy'); const c2 = T(), data = result.data, r = data.revision;
+      if (result.ok && data.available === true && r && String(r.revisionNumber) === number) {
+        viewer.replaceChildren(title, el('p', data.isCurrent ? c2.isCurrent : c2.historical(data.supersededBy), 'sp-plan__historical'), el('p', c2.recordedOn(when(r.recordedAt))), ...provenance(r, c2),
+          el('p', c2.asWritten, 'sp-plan__hint'), pointList(r.points || [], c2), close);
+      } else if (result.ok && data.available === false) viewer.replaceChildren(title, message(whyUnavailable(data.reason, c2), false), close);
+      else {
+        const missing = result.status === 404 && data.code === 'REVISION_NOT_FOUND', refused = missing ? c2.noRevision : refusal(result, c2);
+        viewer.replaceChildren(title, message(refused || c2.revisionFailed, true));
+        if (!refused) viewer.append(button2(c2.retry, () => showRevision(viewer, number, true)));
+        viewer.append(close);
+      }
+      if (focus) title.focus();
+    }
+    doc.addEventListener('safepermit:languagechange', onLang); function onLang() { if (alive && host.isConnected) draw(false); else doc.removeEventListener('safepermit:languagechange', onLang); }
+    // The evidence read already said why there is no plan: say so without another request until the person asks to check again.
+    if (item.structuredUnavailable && !item.planRead) { unavailable(item.structuredUnavailable, false); if (linkedRevision(item.id) !== null) root.setTimeout(() => unfold(host), 0); }
+    else draw(false);
     return () => { alive = false; };
+  }
+
+  /** The role rule, the recorder account's current name (when the server sends it) and the note. The server's role label is a fixed rule, not a stored fact about the revision. */
+  function provenance(revision, c) {
+    const lines = [el('p', c.roleRule(revision.recordedByRole === 'Safety Officer' ? c.officer : revision.recordedByRole))];
+    if (revision.recordedByName) lines.push(labelled(c.recorder, revision.recordedByName));
+    if (revision.recordNote) lines.push(labelled(c.note, revision.recordNote));
+    return lines;
   }
 
   function openDialog(item, opener, done) {

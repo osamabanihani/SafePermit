@@ -158,8 +158,8 @@
           field(facts, l.verifier, l.notShown);
           field(facts, l.release, closed ? l.relDone : l.relNone);
           li.append(facts);
-          // M3-b1: the structured plan block only exists when the server sent a summary (switched on and installed); otherwise the legacy panel is unchanged.
-          if (item.structured && window.SafePermitStructuredPlan) { const holder = element('div', undefined, 'sp-plan'); li.append(holder); window.SafePermitStructuredPlan.mount(holder, item); }
+          // M3-b1: the structured plan block exists when the server sent a summary, or told an authorised viewer why there is none; otherwise the legacy panel is unchanged.
+          if ((item.structured || item.structuredUnavailable) && window.SafePermitStructuredPlan) { const holder = element('div', undefined, 'sp-plan'); li.append(holder); window.SafePermitStructuredPlan.mount(holder, item); }
           if (closed) { li.append(element('p', l.relDetail)); li.append(element('p', c.released)); }
           else if (pending) li.append(element('p', l.next + ': ' + l.nextPending));
           else if (verified) li.append(element('p', l.next + ': ' + l.nextVerified));

@@ -13,7 +13,8 @@ namespace SafePermit.Web.Permits;
 
 public sealed record PermitEvidenceItem(string Id, string Title, string Status, string State, string? Details = null,
     string? Evidence = null, DateTime? At = null, string? ValidUntil = null, int? InitialScore = null, int? ResidualScore = null,
-    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] StructuredPlanSummary? Structured = null);
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] StructuredPlanSummary? Structured = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string? StructuredUnavailable = null);
 public sealed record PermitEvidenceSection(string Key, string State, string ResponsibleRole, IReadOnlyList<PermitEvidenceItem> Items);
 
 /// <summary>A read-only projection, not a new readiness/authorization engine. No policy, evidence or permit writes.</summary>
@@ -86,8 +87,13 @@ public sealed class PermitEvidenceController(SafePermitDbContext db, AccessConte
             .OrderBy(i => i.CreatedAt).Select(i => new PermitEvidenceItem(i.Id, i.Title, i.Status,
                 i.Status == "VERIFIED" ? "VERIFIED" : i.Status == "CLOSED" ? "RECORDED" : i.Status == "PENDING" ? "PENDING" : "FAILED",
                 i.EnergyAndControlDetails, i.VerificationEvidence, i.VerifiedAt, null, null, null)).ToListAsync(ct);
-        // Additive and optional: only when the structured plan is switched on and installed. Counts and a number only; no names, no drafts, no judgement.
-        if ((await structuredPlan.StatusAsync(ct)).Available && isolations.Count > 0)
+        // Additive and optional. Switched on and installed: counts and a number only; no names, no drafts, no judgement. Otherwise: one word saying why, for the site's Safety Officer
+        // and company administrators only; everyone else receives the LEGACY shape unchanged.
+        var plan = await structuredPlan.StatusAsync(ct);
+        if (!plan.Available && isolations.Count > 0 && (viewerRoles.Any(r => r is RoleKeys.Admin or RoleKeys.SystemAdmin)
+            || viewerRoles.Contains(RoleKeys.SafetyOfficer) && await access.HasPermissionAsync(actor, PermissionKeys.SafetyManage, false, ct)))
+            isolations = isolations.Select(i => i with { StructuredUnavailable = plan.Reason }).ToList();
+        if (plan.Available && isolations.Count > 0)
         {
             var ids = isolations.Select(i => i.Id).ToList();
             var recorded = await db.IsolationPlanRevisions.AsNoTracking().Where(r => ids.Contains(r.IsolationId) && r.Status == IsolationPlanRevision.Recorded)

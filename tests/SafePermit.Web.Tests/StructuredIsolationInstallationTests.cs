@@ -1,6 +1,5 @@
 using System.Net;
 using System.Net.Http.Json;
-using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
@@ -41,13 +40,14 @@ public sealed class StructuredIsolationInstallationTests
             var status = await old.ServiceProvider.GetRequiredService<StructuredIsolationInfrastructure>().StatusAsync(default);
             Assert.False(status.Available); Assert.Equal("SCHEMA_MISSING", status.Reason);
             Assert.Contains(status.Missing, m => m.StartsWith("MIGRATION:")); Assert.Contains("TABLE:dbo.isolation_plan_revisions", status.Missing);
-            var read = await client.GetAsync("/api/safety/isolations/anything/structured");
-            Assert.Equal(HttpStatusCode.OK, read.StatusCode);                                             // no 500, no claim of a plan
-            var body = await read.Content.ReadFromJsonAsync<JsonElement>();
-            Assert.False(body.GetProperty("available").GetBoolean()); Assert.Equal("SCHEMA_MISSING", body.GetProperty("reason").GetString());
-            Assert.False(body.TryGetProperty("currentRevision", out _));
+            // A record that does not exist is simply not found: the reason is told only about a record the caller may see (covered with real records in the browser tests).
+            foreach (var path in new[] { "/api/safety/isolations/anything/structured", "/api/safety/isolations/anything/structured/revisions/1" })
+            {
+                var read = await client.GetAsync(path);
+                Assert.Equal(HttpStatusCode.NotFound, read.StatusCode); Assert.DoesNotContain("SCHEMA_MISSING", await read.Content.ReadAsStringAsync());   // no 500, nothing about the installation
+            }
             var write = await client.PostJsonAsync("/api/safety/isolations/anything/plan/drafts", new { basedOnRevision = (int?)null });
-            Assert.Equal(HttpStatusCode.ServiceUnavailable, write.StatusCode); Assert.Equal("STRUCTURED_LOTO_UNAVAILABLE", await write.ErrorCodeAsync());
+            Assert.Equal(HttpStatusCode.NotFound, write.StatusCode); Assert.Equal("RECORD_NOT_FOUND", await write.ErrorCodeAsync());
             Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/safety/isolations")).StatusCode);                              // legacy isolation list keeps working
             Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/safety/simops/advisory")).StatusCode);
             Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/permits")).StatusCode);

@@ -72,7 +72,7 @@ function session(origin) {
   return { call, raw, get: url => call('GET', url) };
 }
 
-async function startHost({ port = 5301, env: extraEnv = {} } = {}) {
+async function startHost({ port = 5301, env: extraEnv = {}, migrateTo } = {}) {   // migrateTo: leave the new throwaway database at that earlier migration (applied forward only)
   const database = 'SafePermit_T_' + crypto.randomBytes(4).toString('hex');
   const connection = `Server=${process.env.SAFEPERMIT_TEST_SERVER || 'localhost'};Database=${database};Integrated Security=True;TrustServerCertificate=True`;
   const origin = `http://127.0.0.1:${port}`;
@@ -82,7 +82,7 @@ async function startHost({ port = 5301, env: extraEnv = {} } = {}) {
   process.once('exit', releaseSlot);
   let r = await buildOnce();
   if (r.status) throw Error('build failed\n' + r.stdout);
-  r = run('dotnet', ['tool', 'run', 'dotnet-ef', 'database', 'update', '--project', 'src/SafePermit.Data', '--no-build'], { env: { ...process.env, SAFEPERMIT_CONNECTION: connection } });
+  r = run('dotnet', ['tool', 'run', 'dotnet-ef', 'database', 'update', ...(migrateTo ? [migrateTo] : []), '--project', 'src/SafePermit.Data', '--no-build'], { env: { ...process.env, SAFEPERMIT_CONNECTION: connection } });
   if (r.status) throw Error('migrate failed\n' + r.stdout + r.stderr);
   const env = { ...process.env, ConnectionStrings__SafePermit: connection, ASPNETCORE_ENVIRONMENT: 'Development', ASPNETCORE_URLS: origin, Qr__SigningKey: 'harness-qr-signing-key-0123456789abcdef', Auth__LoginRateLimitPerMinute: '1000', Auth__ContactRateLimitPerMinute: '1000', SAFEPERMIT_FIRST_ADMIN_PASSWORD: ADMIN.password, ...extraEnv };
   r = run('dotnet', ['run', '--no-build', '--no-launch-profile', '--project', 'src/SafePermit.Web', '--', '--create-first-admin'], { env, input: ADMIN.email + '\nT Admin\n' });

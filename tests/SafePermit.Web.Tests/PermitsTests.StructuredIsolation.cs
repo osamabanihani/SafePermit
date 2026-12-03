@@ -410,7 +410,10 @@ public sealed partial class PermitsApiTests
         var write = await client.PostJsonAsync(Base(iso) + "/plan/drafts", new { basedOnRevision = (int?)null });
         Assert.Equal(HttpStatusCode.ServiceUnavailable, write.StatusCode); Assert.Equal("STRUCTURED_LOTO_UNAVAILABLE", await write.ErrorCodeAsync());
         var evidence = await client.GetStringAsync($"/api/permits/{id}/safety-evidence");
-        Assert.DoesNotContain("structured", evidence);                                                       // byte-for-byte the legacy shape
+        Assert.DoesNotContain("\"structured\":", evidence);                                                 // no summary; the only addition is the reason, and only for authorised viewers
+        Assert.Contains("\"structuredUnavailable\":\"DISABLED\"", evidence);
+        using var worker = off.CreateClient(); await worker.LoginAsync(f.WorkerUser.Email!);
+        Assert.DoesNotContain("structured", await worker.GetStringAsync($"/api/permits/{id}/safety-evidence"));   // exactly the legacy shape
         Assert.Equal((0, 0, 0, 0), await PlanCountsAsync(iso));
         await SafetyOk(await client.PostJsonAsync(Base(iso) + "/verify", new { evidence = "Zero energy confirmed with tester", expectedVersion = 1 }));   // legacy decisions are untouched
     }

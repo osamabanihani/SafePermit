@@ -85,7 +85,7 @@ test('M3-b1 evidence panel: recorded plan for every role, names and drafts only 
   } finally { await ui.stop(); }
 });
 
-test('M3-b1 evidence panel with the feature OFF (the default): the legacy panel is unchanged and no plan block exists', { timeout: 900000 }, async t => {
+test('M3-b1 evidence panel with the feature OFF (the default): the legacy panel is unchanged; only an authorised viewer is told the plan is switched off', { timeout: 900000 }, async t => {
   const ui = await serverUi({ port: 5394 });
   const { b, sessions, people } = ui;
   try {
@@ -94,10 +94,15 @@ test('M3-b1 evidence panel with the feature OFF (the default): the legacy panel 
     for (const role of ['worker', 'safety']) {
       await b.signIn(people[role]); await b.goto('/' + role + '/permit-details/?id=' + number);
       await b.until(() => document.getElementById('safetyEvidenceBody') && !document.getElementById('safetyEvidenceBody').hidden, 'current evidence');
-      assert.equal(await b.eval(() => document.querySelectorAll('.sp-plan').length), 0, role);
+      assert.equal(await b.eval(() => document.querySelectorAll('.sp-plan').length), role === 'safety' ? 1 : 0, role);
     }
-    const item = (await sessions.safety.get('/api/permits/' + id + '/safety-evidence')).sections.find(x => x.key === 'isolations').items[0];
-    assert.equal('structured' in item, false, 'the evidence item keeps exactly its legacy shape');
+    assert.match(await b.eval(() => document.querySelector('.sp-plan').textContent), /switched off on this installation/);
+    assert.equal(await b.eval(() => document.querySelectorAll('.sp-plan a, .sp-plan input, .sp-plan__points').length), 0, 'no plan content or editing while off');
+    const itemFor = async role => (await sessions[role].get('/api/permits/' + id + '/safety-evidence')).sections.find(x => x.key === 'isolations').items[0];
+    const item = await itemFor('safety'), legacy = await itemFor('worker');
+    assert.equal('structured' in item, false, 'no plan summary while off');
+    assert.equal('structuredUnavailable' in legacy, false, 'the worker keeps exactly the legacy shape');
+    assert.deepEqual(item, { ...legacy, structuredUnavailable: 'DISABLED' }, 'the only difference for an authorised viewer is the reason');
     const write = await sessions.safety.raw('POST', `/api/safety/isolations/${iso.id}/plan/drafts`, { basedOnRevision: null });
     assert.equal(write.status, 503);
   } finally { await ui.stop(); }
