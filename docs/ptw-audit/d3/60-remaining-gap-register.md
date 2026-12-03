@@ -173,3 +173,19 @@ No page uses `GET /api/permits/page`. Every permit list, history, queue, dashboa
 
 ### Plan 62 M3-b1 - structured isolation plan (2026-12-03) - code committed locally; acceptance passed on d09e678
 Draft/record/read of isolation plan revisions behind `Safety:StructuredIsolation:Enabled` (default off); recorded is never "approved". Owner visibility decisions D-NAMES and D-DRAFTVIS applied (product decisions, not HSE approval). **Remaining/open:** D-ASSIGN, D-STALE; execution events, competence decisions, evidence invalidation, gate coupling (M3-b2/M4) not built; migration not applied to any existing database and no standalone SQL script; rollback `Down` destroys recorded plans; no DBA/HSE approval; Arabic text unreviewed; no real-device or screen-reader evidence; no button in the Safety LOTO list; `site_id` has no FK; gates/stop-work lists still return verifier names; unexplained SQL timeout when both `PtwReadiness*` test classes run under one filter.
+
+### Plan 62 M3-b1 verification follow-up (2026-12-03) - findings, no code changed
+
+| Item | Finding | Proposed minimum correction (not authorized yet) |
+|---|---|---|
+| M3b1-V1 (high) | Arabic page **translates stored plan values** that match dictionary words: stored "Approved", "Verified", "Closed", "Electrical" are shown as Arabic words. Stored data and editor inputs are unchanged. `structured-isolation-plan.js` does not mark user values `data-i18n-ignore` | Mark every stored value (point fields, record note, names) as not translatable; Arabic browser assertion using dictionary words |
+| M3b1-V2 (high) | Dialog messages are **off-screen** after scrolling: stale-record warning and the record confirmation ("does not approve it...") are not visible while the Record button is (1440x800 and 390x740) | Keep the message visible (sticky or beside the actions); browser assertion that it is inside the viewport |
+| M3b1-V3 (low) | Arabic page shows the role label "Safety Officer" in English | Translate the label in the page |
+| M3b1-R1 | Rollback and rollout requirements of design 70 not met (no guard on destructive rollback, no standalone script or its tests, no committed soft-rollback test, no DBA approval) | Owner/DBA decision; design 70 section 13 |
+| M3b1-O1 | Switch off or tables absent: no message on the page (design 70 sections 5.1 and 5.4 disagree) | Owner choice |
+| M3b1-O2 | No link from the LOTO list; earlier revision content not viewable; a missing plan does not say who records it | Later slice |
+
+**Separate items, outside M3-b1 (open, unchanged):**
+* Gates and Stop Work lists still return decider names to Workers and Supervisors. The M3-b1 name rule covers isolations only.
+* Running both `PtwReadiness*` test classes under one filter ends in a SQL command timeout in `Disabled_history_protection_is_not_reported_as_available_and_blocks_policy_API` (seen twice). It passes alone, per class, and in the full suite. Cause unknown; no timeout was raised.
+* Related, not verified: the legacy evidence panel also carries no `data-i18n-ignore`, so legacy free text may be translated the same way.

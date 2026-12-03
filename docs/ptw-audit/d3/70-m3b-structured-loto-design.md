@@ -346,3 +346,27 @@ Implementation of M3-b1 needs, in writing: (1) owner approval to write applicati
 
 ## 12. Implementation status (2026-12-03)
 M3-b1 (S1) is implemented and locally committed (`1f2a534`; test-expectation fixes `297224c`, `d09e678`); two-round acceptance passed on `d09e678`. See Plan 62 section 11. **D-NAMES** and **D-DRAFTVIS** were decided by the owner as application visibility choices (recorder/verifier names only for authorised Safety Officers and company administrators in scope; role and time for Worker/Supervisor; administrators read recorded revisions, not drafts; PLATFORM_OWNER none): product decisions, not HSE approval or new authority. **D-ASSIGN** and **D-STALE** do not block S1 and remain open for later slices. Migration `20261202214849_AddIsolationPlanRevisions` is additive, authored and tested on disposable databases only; not applied to any existing database; no standalone SQL script. `Down` drops both tables and the recorded plans. Not built: execution events, competence, evidence invalidation, gates (M3-b2/M4).
+
+## 13. M3-b1 verification follow-up (2026-12-03; no code changed)
+
+**Acceptance evidence.** `docs/qa/m3b1/acceptance-03` (ignored by Git): 14 groups, all exit 0, no signal, no automatic retries; counts read from each log, per round: frontend 570/570, server browser 328/328, backend 794/794, recovery 126/126, E2E 13/13, 40/40, 42/42; no skipped or cancelled tests in the TAP and `dotnet` summaries. Neither `results.json` nor the runner meta file records the revision. `d09e678` is inferred from the reflog (commit 03:54:44, run start 03:54:44), build outputs of 03:54, no tracked file under `src`, `tests` or `tools` modified afterwards, and `c5e509b` (06:30:27, after the run ended) changing only documents 60, 62 and 70.
+
+**Provenance of "role and time".** Time: stored `recorded_at` (server UTC). Name: the **current** `FullName` of the stored `recorded_by_id`, not a name snapshot. Role: **not stored and not looked up**; the controller returns the constant "Safety Officer". The only write path requires that role for the site plus `safety.manage`, so the label follows from enforcement for rows written through the API, but it is not stored evidence (audit rows hold the actor id only). Legacy verification has a stored time and verifier id, no role, and none is shown or invented. Release time and releaser are not columns of the legacy record. No execution fact is derived from any of these.
+
+**Rollback.** Switch off: stored plans and open drafts are preserved and invisible; shown on a disposable database (record with the switch on, read through a second host with it off, read again with it on: revision and draft identical). This is a manual script, not a committed test. EF `Down`: drops both tables and their data; **do not run it against a populated database.**
+
+**Differences from this document (open; nothing changed to hide them):**
+
+| This document requires | Delivered |
+|---|---|
+| Section 7: standalone idempotent apply and rollback scripts that insert their own history row | Not authored (standalone SQL was outside the authorization). A routine `dotnet ef database update` would also apply other missing migrations |
+| Section 7: destructive rollback refuses when any row exists unless a separate explicit parameter is given | EF `Down` has **no guard** |
+| Sections 8.10 and 10 item 4: rollout/rollback tests, including the guard with rows and coexistence with S4/S5/M2 history | Only EF down/up with empty plan tables on a disposable database |
+| Section 10 item 6: soft rollback demonstrated | No committed test with stored rows (manual demonstration above) |
+| Section 10 item 1 and section 11: DBA approval of Delta A in writing | None recorded |
+| Sections 8.1 and 10 item 2: byte-identical golden comparisons of legacy responses | No golden comparison; tests compare selected legacy values and results |
+| Section 5.4: the page says "not available on this installation" | With the switch off or tables absent the evidence item has no summary (section 5.1), so the page shows no plan block and no message |
+
+So section 10's Definition of Done is **not fully met**; the passing acceptance run does not close these rows. Earlier revisions' content is not readable through the API or page (numbers and supersession only), as section 5.1 specifies.
+
+**Visual review** (Chrome with emulated viewports on throwaway databases; not a physical device or screen reader; captures in ignored `docs/qa/m3b1-review`) found three defects, listed in the gap register. M3-b2 decisions: document 71.
