@@ -178,9 +178,9 @@ Draft/record/read of isolation plan revisions behind `Safety:StructuredIsolation
 
 | Item | Finding | Proposed minimum correction (not authorized yet) |
 |---|---|---|
-| M3b1-V1 (high) | Arabic page **translates stored plan values** that match dictionary words: stored "Approved", "Verified", "Closed", "Electrical" are shown as Arabic words. Stored data and editor inputs are unchanged. `structured-isolation-plan.js` does not mark user values `data-i18n-ignore` | Mark every stored value (point fields, record note, names) as not translatable; Arabic browser assertion using dictionary words |
-| M3b1-V2 (high) | Dialog messages are **off-screen** after scrolling: stale-record warning and the record confirmation ("does not approve it...") are not visible while the Record button is (1440x800 and 390x740) | Keep the message visible (sticky or beside the actions); browser assertion that it is inside the viewport |
-| M3b1-V3 (low) | Arabic page shows the role label "Safety Officer" in English | Translate the label in the page |
+| M3b1-V1 (high) - **fixed in `cb14571`** | Arabic page **translates stored plan values** that match dictionary words: stored "Approved", "Verified", "Closed", "Electrical" are shown as Arabic words. Stored data and editor inputs are unchanged. `structured-isolation-plan.js` does not mark user values `data-i18n-ignore` | Mark every stored value (point fields, record note, names) as not translatable; Arabic browser assertion using dictionary words |
+| M3b1-V2 (high) - **fixed in `cb14571`** | Dialog messages are **off-screen** after scrolling: stale-record warning and the record confirmation ("does not approve it...") are not visible while the Record button is (1440x800 and 390x740) | Keep the message visible (sticky or beside the actions); browser assertion that it is inside the viewport |
+| M3b1-V3 (low) - **fixed in `cb14571`** | Arabic page shows the role label "Safety Officer" in English | Translate the label in the page |
 | M3b1-R1 | Rollback and rollout requirements of design 70 not met (no guard on destructive rollback, no standalone script or its tests, no committed soft-rollback test, no DBA approval) | Owner/DBA decision; design 70 section 13 |
 | M3b1-O1 | Switch off or tables absent: no message on the page (design 70 sections 5.1 and 5.4 disagree) | Owner choice |
 | M3b1-O2 | No link from the LOTO list; earlier revision content not viewable; a missing plan does not say who records it | Later slice |
@@ -189,3 +189,22 @@ Draft/record/read of isolation plan revisions behind `Safety:StructuredIsolation
 * Gates and Stop Work lists still return decider names to Workers and Supervisors. The M3-b1 name rule covers isolations only.
 * Running both `PtwReadiness*` test classes under one filter ends in a SQL command timeout in `Disabled_history_protection_is_not_reported_as_available_and_blocks_policy_API` (seen twice). It passes alone, per class, and in the full suite. Cause unknown; no timeout was raised.
 * Related, not verified: the legacy evidence panel also carries no `data-i18n-ignore`, so legacy free text may be translated the same way.
+
+### Plan 62 M3-b1 display remediation (2026-12-03) - V1, V2, V3 fixed; acceptance passed on 624126d
+
+Details, test sizes and the Definition of Done reconciliation: design 70 section 14. The table above is kept as found. `acceptance-01` on `cb14571` failed (server browser 334/335: port 5357 held by a Windows service); `acceptance-02` on `624126d` (test port change only) passed two rounds: frontend 570, server browser 340, backend 794, recovery 126, E2E 13/40/42, no retries. M3-b1 Definition of Done is **not fully met**; no DBA or HSE approval.
+
+| Open item | State |
+|---|---|
+| Disabled or schema-unavailable messaging (M3b1-O1) | Missing |
+| Earlier revision contents (part of M3b1-O2) | Not readable through API or page |
+| Rollback (M3b1-R1) | `Down` destroys recorded plans without a guard; scripts, their tests, committed soft-rollback test and DBA approval missing |
+| Legacy-response compatibility | Not fully demonstrated: no golden comparison |
+| Recorder identity | Current account name only; the name as it was at recording and the role are not stored |
+| Source revision in acceptance artifacts | `results.json` does not record it; only the hand-written launch script does |
+| Server test harness | `startHost` continues when its host never becomes healthy, so a foreign listener appears as a JSON parse error |
+| Other M3-b1 limits | No link from the LOTO list; a missing plan does not say who records it; new Arabic unreviewed; no physical-device or screen-reader evidence |
+
+The separate items listed above (gate and Stop Work decider names, the `PtwReadiness*` combined-filter timeout, possible translation of legacy panel free text) are unchanged.
+
+**Lost test log (record).** During the earlier verification follow-up, a parallel run of 33 document-referencing test files reported 146 tests: 139 passed, 4 failed, 3 cancelled. The output was not saved and **the original artifact was not retained**, so the failing tests cannot be examined and **the cause is not established**. The documentation commit `0af634b` was made before that result was read. A later serial run with a saved log passed 146/146 (`docs/qa/m3b1-review/doc-set-serial.log`); it does not explain the first run. From now on a test run's log file is set up before execution.

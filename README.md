@@ -298,6 +298,8 @@ The runner's own output is `Starting <group>` and `<group>: exit <code>, <second
 
 **An interrupted run**: fewer entries than expected and **no** entry for the group that was running, but a `<group>.log` exists for it and ends mid-output with no summary line; the runner is killed, or exits non-zero without recording a failure. Treat it as **incomplete, not as passed or failed**: keep its folder as evidence, do not count its finished groups as a round, and repeat the run in a new folder. One earlier run recorded a test as timed out after a duration of about five hours, which points to a paused machine rather than a product failure (the cause was not proven); it was treated as incomplete and repeated. After an interrupted run the lock file may remain. Check that its owner process is really gone, then **move it aside rather than deleting it** before starting again.
 
+Latest recorded results, commit `624126d` (two complete rounds at `1,1`, runner exit 0): front end 570, server/browser 340, backend 794, recovery 126, end-to-end 13 / 40 / 42, with no failures, cancellations or skips (design 70 section 14, including the preceding failed run).
+
 Recorded results at the A2-Q1 commit (`0e3636b`, two complete rounds at `1,1`, runner exit 0): front end 539, server/browser 224, backend 703, recovery 126, end-to-end 13 / 40 / 42, with no failures, cancellations or skips. These numbers change as tests are added; the current run's `results.json` is the evidence.
 
 Where to read about earlier runs, including failed and interrupted ones: [report 32](docs/ptw-audit/d3/32-release-a-a2-disclosure-verification.md) and [report 34](docs/ptw-audit/d3/34-a2-q1-public-qr-status-loading-defect.md).

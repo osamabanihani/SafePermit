@@ -61,7 +61,7 @@ Design default: facts only. An event stays attached to the revision it was recor
 
 ## 7. Owner and DBA decisions before any M3-b2 code
 
-1. Fix the M3-b1 display defects in the gap register first (translated stored values; off-screen dialog messages).
+1. Fix the M3-b1 display defects in the gap register first (translated stored values; off-screen dialog messages). Fixed in `cb14571`; acceptance passed on `624126d`. The other open items in the register are not closed by that.
 2. Free text (statement, performer, note) can contain names and is visible to Workers and Supervisors, while D-NAMES hides account names from them. Accept, warn the author, or restrict the text.
 3. Whether to store the recorder's role at the time of recording. M3-b1 does not (see design 70 section 13). Existing rows must not be back-filled with a role that was not stored.
 4. Delta A events table: DBA approval, delivery by script or EF, and a rollback that refuses to remove rows (M3-b1 does not yet have this).

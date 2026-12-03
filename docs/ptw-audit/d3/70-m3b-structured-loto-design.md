@@ -370,3 +370,32 @@ M3-b1 (S1) is implemented and locally committed (`1f2a534`; test-expectation fix
 So section 10's Definition of Done is **not fully met**; the passing acceptance run does not close these rows. Earlier revisions' content is not readable through the API or page (numbers and supersession only), as section 5.1 specifies.
 
 **Visual review** (Chrome with emulated viewports on throwaway databases; not a physical device or screen reader; captures in ignored `docs/qa/m3b1-review`) found three defects, listed in the gap register. M3-b2 decisions: document 71.
+
+## 14. Display remediation (V1-V3) and Definition of Done reconciliation (2026-12-03)
+
+Sections 8 and 10 are unchanged: no requirement is removed or relaxed here.
+
+**Fixed** (`cb14571`; no API, permission, data or migration change):
+
+* V1: stored point values, record note and recorder name are rendered inside `<bdi data-i18n-ignore>`; the translator honours the attribute for nested and dynamically added text. Only interface labels are translated.
+* V2: feedback and the "recording does not approve the plan" text sit in a dialog footer beside the actions (not an overlay); focus moves to the feedback after a conflict; entries and notes are kept; nothing is resubmitted automatically. When the viewport is 640px high or less the whole dialog scrolls and the page scrolls the message or focused control into view.
+* V3: the page no longer says "Recorded by: Safety Officer". It says that recording requires that role (localized) and that the role is not stored with the revision. The name is labelled "current account name". The API field `recordedByRole` is unchanged and is still a constant, not historical evidence.
+
+**Verification.** The new browser tests failed on the original code (`red-1.log`: 12 of 12 fail; `red-2-dialog.log`: all seven dialog sizes fail on the off-screen confirmation) and pass after the fix. Dialog sizes: 1440x800 (EN light, AR dark), 390x740 (EN dark, AR light), 320x568 (EN light, AR dark), 740x360 (EN light). 768px width, a physical device and a screen reader were not used. Evidence is in `docs/qa/m3b1-display` (ignored by Git).
+
+**Acceptance.** `acceptance-01` on `cb14571` **failed**: frontend 570/570, server browser 334/335, later groups not run. The A4 demo-seed test could not host on port 5357: the Windows Function Discovery service holds `http://*:5357/` on this machine (bind refused, HTTP 503 page). Reproduced alone on unchanged source (`a4-repro-5357.log`); why the port was free in earlier runs is not established. `624126d` moves that test to port 5412 (one line in a test; assertions, timeouts and product source unchanged). `acceptance-02` on `624126d` **passed**: 14 groups, exit 0, no signal, no automatic retries; per round: frontend 570/570, server browser 340/340, backend 794/794, recovery 126/126, E2E 13/13, 40/40, 42/42. The tested commit and an empty tracked diff before and after are in `runner-02.meta`, written by the launch script; `results.json` still does not record the revision.
+
+**Section 10 Definition of Done against the implemented scope:**
+
+| Item | Status | What is and is not shown |
+|---|---|---|
+| 1 Written Owner/DBA approvals; schema on disposable databases only | **Not met** | The owner authorized implementation in the working session. No DBA approval (DBA-1) is recorded. The schema was applied only to disposable test databases |
+| 2 All S1 items of section 8 green, with golden legacy comparisons; no weakened test, retry or timeout | **Not met** | The acceptance run is green, but there is no byte-identical golden comparison (8.1) and no rollout/rollback test (8.10). No item-by-item audit of 8.2-8.9 is claimed. No retry or timeout was added |
+| 3 Two complete acceptance rounds on the committed code | **Met** for `624126d` | Counts above; revision capture relies on the launch script |
+| 4 Rollout and rollback scripts reviewed and tested | **Not met** | No scripts; EF `Down` is destructive and has no guard |
+| 5 Docs in a separate commit; Arabic unreviewed; limits stated | **Met** with this documentation commit | Arabic text, including the new strings, is unreviewed |
+| 6 Switch default off; soft rollback demonstrated | **Met by manual demonstration only** | Shown by a script before this fix (section 13), not repeated on `624126d`; no committed test |
+
+**The Definition of Done is not fully met.** No DBA or HSE approval is claimed.
+
+**Still open:** no message when the switch is off or the tables are absent; earlier revision contents cannot be read; destructive `Down` and the unmet rollback requirements; legacy-response compatibility not fully demonstrated; the shown name is the current account name, not the identity as it was at recording; acceptance artifacts do not capture the exact source revision.
