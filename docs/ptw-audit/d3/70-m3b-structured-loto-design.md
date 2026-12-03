@@ -399,3 +399,57 @@ Sections 8 and 10 are unchanged: no requirement is removed or relaxed here.
 **The Definition of Done is not fully met.** No DBA or HSE approval is claimed.
 
 **Still open:** no message when the switch is off or the tables are absent; earlier revision contents cannot be read; destructive `Down` and the unmet rollback requirements; legacy-response compatibility not fully demonstrated; the shown name is the current account name, not the identity as it was at recording; acceptance artifacts do not capture the exact source revision.
+
+## 15. User-facing gaps closed and acceptance on c36152f (2026-12-04)
+
+Sections 8 and 10 are unchanged: no requirement is removed or relaxed here. Sections 13 and 14 are kept as written at their date.
+
+### 15.1 Completed (`c36152f`; no migration, data, safety-policy or switch-default change)
+
+* **Availability states.** A viewer allowed to know the reason (the site Safety Officer with `safety.manage`, company administrators, SYSTEM_ADMIN) sees "switched off" or "not installed", with "Check again"; loading, failure and retry are separate states, and 401/403/404 are shown as refusals without a retry. "No structured plan recorded" is shown only when the feature is available. Workers and Supervisors get no plan block and no reason when it is unavailable. This settles the page side of M3b1-O1 and replaces the single wording proposed in section 5.4.
+* **Earlier recorded revisions.** New `GET api/safety/isolations/{id}/structured/revisions/{number}` returns exactly that recorded revision and its own points, read-only, to those who may see the isolation. Drafts are never returned. The recorder name follows D-NAMES; the role is a constant label, not stored evidence; no historical name, role, execution or approval is derived. The page keeps the open revision in the URL, restores it after reload and language switch, and reports invalid, missing, refused and failed reads.
+* **Behaviour changes.** An unknown or unauthorised record now answers 404 `RECORD_NOT_FOUND` whether or not the feature is available (previously `available:false` or 503). Writes check visibility, then role, then availability, then permit state. The `reason` field is omitted for viewers who may not know it. Evidence isolation items gain `structuredUnavailable` for authorised viewers only.
+
+### 15.2 LEGACY compatibility contract
+
+* **Baseline:** commit `9f219a21f4bd8db54feb7d98b6b33fbdfc82cafc` (`1f2a534^`, the parent of the first M3-b1 commit), extracted with `git archive`; the same test file was run against it to write `tests/SafePermit.Web.Tests/Golden/legacy-isolation-contract.json` (86 steps including 5 audit rows). Captures 3 and 4 are identical to each other and to the committed file. Captures 1 and 2 used an earlier normalization and are kept.
+* **Compared:** create and gate create; in the pending, verified and released states, for worker, supervisor, safety officer, administrator and system administrator: isolation list, gates, review, safety evidence and permit; activation with a pending isolation; verify by a worker, without a version, stale and valid; gate verify; release and repeated release; audit rows (action, entity type, entity, actor, before, after). Status codes and bodies are compared as parsed JSON.
+* **Normalization (each string value, recursively):** the five fixture users' id, e-mail and full name become per-role placeholders; ISO date-times become `<time>` and dates `<date>`; GUIDs become `<id-n>` and `PTW-`/`TSK-`/`TASK-` numbers `<number-n>`, numbered by first appearance; fixture names `Type|Site|Area <6 hex>` become `<fixture>`.
+* **Authorized differences, each asserted:** (1) `decidedByName` is null on Worker and Supervisor isolation list rows (the baseline did send at least four such names); (2) additive `structured` on evidence isolation items with the switch on, for all five viewers; (3) additive `structuredUnavailable: "DISABLED"` with the switch off, for safety officer, administrator and system administrator only. Everything else must be equal, with the same step keys.
+* **Limits:** switch off and switch on (with a plan recorded beside the legacy record) only. The tables-absent state is not part of this contract. It is a normalized parsed-JSON comparison of these endpoints, not a byte-identical comparison, and it does not cover the closure blocker, M1/M2, QR or Stop Work, which rely on their own tests.
+
+### 15.3 Acceptance on c36152fa63b5ffb8e41b63ef75540c035bed5704
+
+`docs/qa/m3b1-gaps/acceptance-01` (ignored by Git), Release, 2026-12-03 21:51 to 2026-12-04 01:00 local: build 0 errors; 14 groups, all exit 0, no signal, no automatic retries, runner exit 0. Each round: frontend 570/570, server browser 361/361, backend 798/798, recovery 126/126, E2E 13/13, 40/40, 42/42; no failed, cancelled or skipped test was reported. HEAD was the same before and after, with no tracked change before or after and no change under `src`, `tests` or `tools` before the run (all recorded in `runner-01.meta`) or at verification after it; the revision comes from the hand-written launch script, because `results.json` still does not record the revision. Earlier failing logs (`red-backend-1.log`, `red-browser-1.log`, `regress-browser-1.log`) are kept; `evidence-manifest.sha256` lists file hashes taken after the run.
+
+**Test changes to disclose:** the feature-off browser expectation (safety officer sees no block) was replaced by role-specific assertions, which is the new requirement; two installation expectations changed to 404 for unknown records. The pre-existing installation test still executes migration `Down` on its own disposable database; no new `Down` execution was added.
+
+**Visual check:** 78 captures in `shots-1` and contact sheets: English and Arabic, light and dark, 1440, 768, 390 and 320 wide. Emulated viewports; no physical device or screen reader; the new Arabic is unreviewed.
+
+### 15.4 Definition of Done after this slice
+
+| Item (section 10) | Status | What is and is not shown |
+|---|---|---|
+| 1 Written Owner/DBA approvals | **Not met** | No DBA approval (DBA-1) is recorded |
+| 2 All S1 items of section 8, golden legacy comparisons | **Not met** | The contract of 15.2 narrows the gap in 8.1 but is not byte-identical and omits the tables-absent state; 8.10 is not done; no item-by-item audit of 8.2-8.9 is claimed |
+| 3 Two complete acceptance rounds on the committed code | **Met** for `c36152f` | 15.3 |
+| 4 Rollout and rollback scripts reviewed and tested | **Not met** | No scripts |
+| 5 Docs in a separate commit; Arabic unreviewed; limits stated | **Met** with this documentation commit | |
+| 6 Switch default off; soft rollback demonstrated | **Met by manual demonstration only** | Not repeated on `c36152f` as a rollback demonstration; no committed soft-rollback test |
+
+**M3-b1 is not complete.**
+
+### 15.5 Installation blockers (open; each needs a separate correction design)
+
+* EF `Down` destroys recorded plans and has no guard. It must not be used.
+* No standalone rollout or rollback script, no rollback guard tests (8.10), no committed soft-rollback test.
+* No written DBA approval. No HSE approval.
+
+Passing acceptance is **not** approval to install, migrate an existing database, activate the switch or run `Down`.
+
+### 15.6 Other open items
+
+* **Separate engineering defect (test harness, not fixed):** `startHost` continues when its own host never becomes healthy, so a foreign listener on the port can answer the tests.
+* `results.json` does not record the tested revision.
+* The shown recorder name is the current account name; the name and role at recording are not stored.
+* No link from the LOTO list; a missing plan does not say who records it. The empty state also keeps the line "This plan has not been approved by anyone in SafePermit." under "No structured plan recorded".

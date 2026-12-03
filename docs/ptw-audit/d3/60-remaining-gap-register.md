@@ -208,3 +208,22 @@ Details, test sizes and the Definition of Done reconciliation: design 70 section
 The separate items listed above (gate and Stop Work decider names, the `PtwReadiness*` combined-filter timeout, possible translation of legacy panel free text) are unchanged.
 
 **Lost test log (record).** During the earlier verification follow-up, a parallel run of 33 document-referencing test files reported 146 tests: 139 passed, 4 failed, 3 cancelled. The output was not saved and **the original artifact was not retained**, so the failing tests cannot be examined and **the cause is not established**. The documentation commit `0af634b` was made before that result was read. A later serial run with a saved log passed 146/146 (`docs/qa/m3b1-review/doc-set-serial.log`); it does not explain the first run. From now on a test run's log file is set up before execution.
+
+### Plan 62 M3-b1 user-facing gaps (2026-12-04) - code in c36152f; acceptance passed on c36152f
+
+Scope, compatibility contract (baseline `9f219a21f4bd8db54feb7d98b6b33fbdfc82cafc`, normalization, authorized differences, limits), test sizes and the Definition of Done: design 70 section 15. Earlier tables above are kept as written.
+
+| Item | State |
+|---|---|
+| Disabled / not-installed / loading / failure / retry messaging (M3b1-O1) | Done; reason only for the site Safety Officer with `safety.manage`, company administrators and SYSTEM_ADMIN |
+| Earlier recorded revision contents (part of M3b1-O2) | Done; read-only, exact revision and points, no drafts |
+| LEGACY response comparison | Added for switch off and on; normalized JSON, not byte-identical; tables-absent state not covered |
+| **Installation blocker:** destructive `Down` without a guard (M3b1-R1) | **Open**; needs a separate correction design |
+| **Installation blocker:** rollout/rollback scripts, rollback tests, committed soft-rollback test | **Open**; needs a separate correction design |
+| **Installation blocker:** written DBA approval | **Open** (no HSE approval either) |
+| **Engineering defect (separate):** `startHost` continues when its host never becomes healthy, so a wrong host can answer the tests | **Open, not fixed** |
+| Source revision in acceptance artifacts | Open; only the hand-written launch script records it |
+| Recorder identity at recording time and role | Not stored; current account name only |
+| LOTO list link; who records a missing plan; Arabic review; physical device and screen reader | Open |
+
+Acceptance `docs/qa/m3b1-gaps/acceptance-01`: 14 groups, exit 0, no signal, no automatic retries; per round: frontend 570, server browser 361, backend 798, recovery 126, E2E 13/40/42; no failures, cancellations or skips reported. M3-b1 is **not** marked complete. Passing acceptance is not approval to install, activate or use `Down`. The separate older items (gate and Stop Work decider names, the `PtwReadiness*` combined-filter timeout, possible translation of legacy panel free text) are unchanged.
