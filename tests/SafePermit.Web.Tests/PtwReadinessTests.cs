@@ -186,7 +186,7 @@ public sealed class PtwReadinessCompatibilityTests
             Assert.Equal(JsonValueKind.Null, result.GetProperty("lifecycle").GetProperty("configuredMode").ValueKind);
             Assert.False(result.GetProperty("infrastructure").GetProperty("policiesAvailable").GetBoolean());
             Assert.False(result.GetProperty("infrastructure").GetProperty("configurationAvailable").GetBoolean());
-            Assert.Equal(3, result.GetProperty("infrastructure").GetProperty("missingMigrations").GetArrayLength());   // S4, S5 and the durable SIMOPS advisory tables
+            Assert.Equal(4, result.GetProperty("infrastructure").GetProperty("missingMigrations").GetArrayLength());   // S4, S5 and the durable SIMOPS advisory tables and the structured isolation plan
             Assert.Equal(JsonValueKind.Null, result.GetProperty("policies").GetProperty("documentCount").ValueKind);
             Assert.Equal(companyRows, await db.Organizations.CountAsync());
             Assert.Equal(HttpStatusCode.OK, (await admin.GetAsync("/api/settings")).StatusCode);
