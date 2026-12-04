@@ -2,7 +2,7 @@
    node tools/test-acceptance.cjs --out docs/qa/p9-a/acceptance --concurrency 1,2
    Existing test harnesses alone own their guarded disposable databases. */
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os');
-const { spawn } = require('node:child_process');
+const { spawn, spawnSync } = require('node:child_process');
 const crypto = require('node:crypto');
 const repo = path.resolve(__dirname, '..');
 
@@ -14,6 +14,13 @@ function plan(concurrency) {
     { id: `r${round + 1}-recovery`, executable: 'dotnet', args: ['test', 'tests/SafePermit.Recovery.Tests', '-c', 'Release', '--no-restore', '--no-build', '-v', 'quiet'], slots: 1 },
     ...['tasks', 'permits', 'server-mode'].map(name => ({ id: `r${round + 1}-e2e-${name}`, executable: process.execPath, args: [`tools/e2e-${name}.cjs`], slots: 1 }))
   ]);
+}
+
+/** The exact source being run: commit, tracked changes, and uncommitted files in the source folders. Read-only git commands. */
+function revision() {
+  const git = args => { const r = spawnSync('git', args, { cwd: repo, encoding: 'utf8', windowsHide: true }); if (r.status !== 0) throw Error('Cannot read the revision: git ' + args[0] + ' failed'); return r.stdout; };
+  const lines = args => git(args).split(/\r?\n/).filter(Boolean);
+  return { head: git(['rev-parse', 'HEAD']).trim(), trackedChanges: lines(['status', '--porcelain', '--untracked-files=no']), sourceChanges: lines(['status', '--porcelain', '--', 'src', 'tests', 'tools']) };
 }
 
 // A second runner refuses a live owner. No age-based stealing of a slow test's lock.
@@ -47,16 +54,16 @@ async function main() {
   const release = acquire(path.join(os.tmpdir(), 'safepermit-qa-acceptance.lock.json'));
   try {
     fs.mkdirSync(out); // Refuse reusing an evidence directory or overwriting an earlier run.
-    const results = [], startedAt = new Date().toISOString();
+    const results = [], startedAt = new Date().toISOString(), revisionAtStart = revision();
     const save = result => {
       results.push(result);
-      fs.writeFileSync(path.join(out, 'results.json'), JSON.stringify({ startedAt, configuration: 'Release', browserConcurrency: slots, automaticRetries: 0, results }, null, 2));
+      fs.writeFileSync(path.join(out, 'results.json'), JSON.stringify({ startedAt, revisionAtStart, revisionAtLastStep: revision(), configuration: 'Release', browserConcurrency: slots, automaticRetries: 0, results }, null, 2));
       process.stdout.write(`${result.id}: exit ${result.exitCode}, ${(result.durationMs / 1000).toFixed(1)}s\n`);
     };
     const ok = await execute(plan(slots), step => new Promise((resolve, reject) => {
       const start = Date.now(), log = path.join(out, step.id + '.log'), fd = fs.openSync(log, 'wx');
       process.stdout.write(`Starting ${step.id}\n`);
-      const child = spawn(step.executable, step.args, { cwd: repo, shell: false, windowsHide: true, stdio: ['ignore', fd, fd], env: { ...process.env, Configuration: 'Release', SP_SERVER_TEST_SLOTS: String(step.slots), SP_TRACE_LOADS: path.join(out, step.id + '-loads.jsonl') } });
+      const child = spawn(step.executable, step.args, { cwd: repo, shell: false, windowsHide: true, stdio: ['ignore', fd, fd], env: { ...process.env, Configuration: 'Release', SP_SERVER_TEST_SLOTS: String(step.slots), SP_TRACE_LOADS: path.join(out, step.id + '-loads.jsonl'), SP_HOST_EVIDENCE: path.join(out, step.id + '-hosts') } });
       child.once('error', error => { fs.closeSync(fd); reject(error); });
       child.once('exit', (exitCode, signal) => {
         fs.closeSync(fd);
@@ -69,4 +76,4 @@ async function main() {
   } finally { release(); }
 }
 if (require.main === module) main().catch(error => { process.stderr.write(error.message + '\n'); process.exitCode = 1; });
-module.exports = { plan, execute, acquire };
+module.exports = { plan, execute, acquire, revision };

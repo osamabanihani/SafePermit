@@ -15,10 +15,11 @@
    Secrets (passwords, the QR signing key) are generated here, kept in a folder under the user profile OUTSIDE the repository and never printed unless asked. */
 'use strict';
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os'), net = require('node:net'), crypto = require('node:crypto');
-const { spawn, spawnSync } = require('node:child_process');
+const { spawnSync } = require('node:child_process');
 const target = require('./demo-lib/target.cjs');
 const { session } = require('./demo-lib/api.cjs');
 const seedLib = require('./demo-lib/seed.cjs');
+const { startAppHost } = require('../tests/helpers/app-host.cjs');
 
 const repo = path.resolve(__dirname, '..');
 const ADMIN = { key: 'admin', name: 'Demo Company Admin', role: 'SYSTEM_ADMIN', label: 'Company Admin' };
@@ -69,16 +70,10 @@ function realDeps() {
       if (r.status !== 0) throw Error(`SQL probe (${mode}) failed: ${(r.stderr || r.stdout).trim().split('\n')[0]}`);
       return JSON.parse(r.stdout.trim());
     },
+    // The seeding requests carry account passwords, so they go only to a host whose identity is established (see tests/helpers/app-host.cjs).
     async startHost({ env, port }) {
-      const origin = `http://127.0.0.1:${port}`;
-      const child = spawn('dotnet', ['run', '-c', 'Release', '--no-build', '--no-launch-profile', '--project', 'src/SafePermit.Web'], { cwd: repo, env: { ...env, ASPNETCORE_URLS: origin }, stdio: 'ignore', windowsHide: true });
-      const stop = () => { if (child.exitCode === null) { if (process.platform === 'win32') spawnSync('taskkill', ['/F', '/T', '/PID', String(child.pid)], { windowsHide: true }); else child.kill('SIGTERM'); } };
-      for (let i = 0; i < 120; i++) {
-        if (child.exitCode !== null) throw Error('The application host exited while starting (exit code ' + child.exitCode + ').');
-        try { if ((await fetch(origin + '/healthz')).ok) return { origin, stop, child }; } catch (_) { /* starting */ }
-        await new Promise(r => setTimeout(r, 500));
-      }
-      stop(); throw Error('The application host did not become healthy in 60 seconds.');
+      const host = await startAppHost({ repo, port, env, configuration: 'Release', label: 'demo-setup', attempts: 120, intervalMs: 500 });
+      return { origin: host.origin, stop: host.stop, child: host.child };
     },
     freePort: () => new Promise((resolve, reject) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => resolve(p)); }); s.on('error', reject); }),
     foreground: (cmd, args, { env }) => { const r = spawnSync(cmd, args, { cwd: repo, env, stdio: 'inherit' }); return r.status === null ? 1 : r.status; },
@@ -177,7 +172,7 @@ async function verifyDemo({ deps, t, folder, creds, state, log }) {
       report.qrVerification = { status: answer.status, authorized: answer.authorized };
       if (answer.status !== 'ACTIVE' || answer.authorized !== true) problems.push('Signed QR verification of the Active scenario permit did not return Active and authorized');
     }
-  } finally { host.stop(); }
+  } finally { await host.stop(); }
   report.config = { demoDisclosure: 'on (Demo:Enabled=true)', releaseReference: creds.releaseReference, ai: 'off', stripe: 'not configured', zoom: 'not configured', email: 'not configured', qrSigningKey: 'configured (value not shown)', checkConfig: config };
   log(problems.length ? 'verification FAILED' : 'verification passed');
   return { ok: problems.length === 0, problems, report };
@@ -244,7 +239,7 @@ async function runSetup({ options, deps }) {
       try {
         const passwords = Object.fromEntries(seedLib.PEOPLE.map(p => [p.key, creds.accounts[p.key].password]));
         await deps.seedCompany({ origin: host.origin, admin: creds.accounts.admin, passwords, state, save, log, clock: deps.now });
-      } finally { host.stop(); }
+      } finally { await host.stop(); }
     });
     await step('verify', async () => {
       const v = await verifyDemo({ deps, t, folder, creds, state, log });

@@ -2,9 +2,10 @@
    Uses a THROWAWAY database (SafePermit_E2E_xxxxxxxx, dropped at the end). Never touches SafePermit_Dev. All accounts are synthetic.
    Usage: node tools/e2e-server-mode.cjs   (needs Node 22+, Chrome or Edge, dotnet, local SQL Server with Windows auth) */
 const path = require('path'), fs = require('fs'), os = require('os'), crypto = require('crypto');
-const { spawn, spawnSync } = require('child_process');
+const { spawnSync } = require('child_process');
 const repo = path.resolve(__dirname, '..');
 const { launch } = require(path.join(repo, 'tests/helpers/browser.cjs'));
+const { startAppHost, preflight } = require(path.join(repo, 'tests/helpers/app-host.cjs'));
 const database = 'SafePermit_E2E_' + crypto.randomBytes(4).toString('hex');
 const server = process.env.SAFEPERMIT_TEST_SERVER || 'localhost';
 const connection = `Server=${server};Database=${database};Integrated Security=True;TrustServerCertificate=True`;
@@ -12,20 +13,21 @@ const port = 5291, origin = `http://127.0.0.1:${port}`;
 const outDir = path.join(repo, 'docs/qa/server-mode'); fs.mkdirSync(outDir, { recursive: true });
 const results = []; const check = (name, ok, detail) => { results.push({ name, ok: !!ok, detail }); console.log((ok ? 'PASS ' : 'FAIL ') + name + (ok ? '' : '  -> ' + detail)); };
 const delay = ms => new Promise(r => setTimeout(r, ms));
-let host;
+let host, databaseStarted = false;
 function run(cmd, args, options = {}) { return spawnSync(cmd, args, { cwd: repo, encoding: 'utf8', shell: process.platform === 'win32', ...options }); }
 
 (async () => {
   let b;
   try {
+    await preflight({ repo, port, env: process.env });   // an occupied port is refused before anything is built or created
     let r = run('dotnet', ['build', 'src/SafePermit.Web', '-nologo', '-v', 'q']); if (r.status) throw Error('build failed\n' + r.stdout);
+    databaseStarted = true;
     r = run('dotnet', ['tool', 'run', 'dotnet-ef', 'database', 'update', '--project', 'src/SafePermit.Data', '--no-build'], { env: { ...process.env, SAFEPERMIT_CONNECTION: connection } });
     if (r.status) throw Error('migrate failed\n' + r.stdout + r.stderr);
     const env = { ...process.env, ConnectionStrings__SafePermit: connection, Auth__Mode: 'server', ASPNETCORE_ENVIRONMENT: 'Development', ASPNETCORE_URLS: origin, Auth__LoginRateLimitPerMinute: '1000', SAFEPERMIT_FIRST_ADMIN_PASSWORD: 'E2e-Admin-Pass-1' };
     r = run('dotnet', ['run', '--no-build', '--no-launch-profile', '--project', 'src/SafePermit.Web', '--', '--create-first-admin'], { env, input: 'admin@e2e.test\nE2E Admin\n' });
     check('installer creates the first admin', r.status === 0 && /first administrator was created/.test(r.stdout), r.stdout + r.stderr);
-    host = spawn('dotnet', ['run', '--no-build', '--no-launch-profile', '--project', 'src/SafePermit.Web'], { cwd: repo, env, shell: process.platform === 'win32', stdio: 'ignore' });
-    for (let i = 0; i < 60; i++) { try { if ((await fetch(origin + '/healthz')).ok) break; } catch (_) {} await delay(500); }
+    host = await startAppHost({ repo, port, env, database, attempts: 60, intervalMs: 500 });
 
     b = await launch(repo);
     await b.command('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
@@ -181,14 +183,17 @@ function run(cmd, args, options = {}) { return spawnSync(cmd, args, { cwd: repo,
     await shot('worker-dashboard-server-mode');
     check('no page errors', b.errors.length === 0, JSON.stringify(b.errors.slice(0, 3)));
   } catch (error) {
+    if (!host && error.record) host = { record: error.record, stop: async () => {} };   // a failed start keeps its evidence record for the database outcome
     check('script completed', false, error.stack || String(error));
   } finally {
     if (b) await b.close();
-    if (host) { spawnSync('taskkill', ['/F', '/T', '/PID', String(host.pid)], { shell: true }); }
+    if (host) { try { await host.stop(); } catch (error) { check('the application host stayed alive and owned its port until it was stopped', false, error.message); } }
     await delay(800);
-    if (database.startsWith('SafePermit_E2E_')) {
+    if (databaseStarted && database.startsWith('SafePermit_E2E_')) {   // only the database this run created
       const r = run('dotnet', ['tool', 'run', 'dotnet-ef', 'database', 'drop', '--force', '--project', 'src/SafePermit.Data', '--no-build'], { env: { ...process.env, SAFEPERMIT_CONNECTION: connection } });
       console.log('dropped ' + database + ': ' + (r.status === 0));
+      if (host) host.record({ databaseDropped: r.status === 0 });
+      if (r.status !== 0) check('the disposable database was dropped', false, r.stdout + r.stderr);
     }
     const failed = results.filter(x => !x.ok).length;
     console.log(`${results.length - failed}/${results.length} checks passed`);

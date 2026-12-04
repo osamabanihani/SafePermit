@@ -3,9 +3,10 @@
    Run with Configuration=Release if a Debug host of this project is running (it locks the Debug output):
      node --test tests/server/*.test.cjs */
 const path = require('path'), crypto = require('crypto'), fs = require('fs'), os = require('os');
-const { spawn, spawnSync } = require('child_process');
+const { spawnSync } = require('child_process');
 const repo = path.resolve(__dirname, '../..');
 const { launch } = require(path.join(repo, 'tests/helpers/browser.cjs'));
+const { startAppHost, preflight } = require(path.join(repo, 'tests/helpers/app-host.cjs'));
 
 const delay = ms => new Promise(r => setTimeout(r, ms));
 const run = (cmd, args, options = {}) => spawnSync(cmd, args, { cwd: repo, encoding: 'utf8', shell: process.platform === 'win32', ...options });
@@ -76,21 +77,34 @@ async function startHost({ port = 5301, env: extraEnv = {}, migrateTo } = {}) { 
   const database = 'SafePermit_T_' + crypto.randomBytes(4).toString('hex');
   const connection = `Server=${process.env.SAFEPERMIT_TEST_SERVER || 'localhost'};Database=${database};Integrated Security=True;TrustServerCertificate=True`;
   const origin = `http://127.0.0.1:${port}`;
-  let host;
   const slot = await acquireSlot();
   const releaseSlot = () => { try { fs.rmSync(slot, { recursive: true, force: true }); } catch (_) { /* gone */ } };
   process.once('exit', releaseSlot);
-  let r = await buildOnce();
-  if (r.status) throw Error('build failed\n' + r.stdout);
-  r = run('dotnet', ['tool', 'run', 'dotnet-ef', 'database', 'update', ...(migrateTo ? [migrateTo] : []), '--project', 'src/SafePermit.Data', '--no-build'], { env: { ...process.env, SAFEPERMIT_CONNECTION: connection } });
-  if (r.status) throw Error('migrate failed\n' + r.stdout + r.stderr);
-  const env = { ...process.env, ConnectionStrings__SafePermit: connection, ASPNETCORE_ENVIRONMENT: 'Development', ASPNETCORE_URLS: origin, Qr__SigningKey: 'harness-qr-signing-key-0123456789abcdef', Auth__LoginRateLimitPerMinute: '1000', Auth__ContactRateLimitPerMinute: '1000', SAFEPERMIT_FIRST_ADMIN_PASSWORD: ADMIN.password, ...extraEnv };
-  r = run('dotnet', ['run', '--no-build', '--no-launch-profile', '--project', 'src/SafePermit.Web', '--', '--create-first-admin'], { env, input: ADMIN.email + '\nT Admin\n' });
-  if (r.status) throw Error('installer failed\n' + r.stdout + r.stderr);
-  host = spawn('dotnet', ['run', '--no-build', '--no-launch-profile', '--project', 'src/SafePermit.Web'], { cwd: repo, env, shell: process.platform === 'win32', stdio: 'ignore' });
-  for (let i = 0; i < 80; i++) { try { if ((await fetch(origin + '/healthz')).ok) break; } catch (_) { /* starting */ } await delay(500); }
+  // Only the database named above, created by this call, is ever dropped.
+  const dropOwnDatabase = () => run('dotnet', ['tool', 'run', 'dotnet-ef', 'database', 'drop', '--force', '--project', 'src/SafePermit.Data', '--no-build'], { env: { ...process.env, SAFEPERMIT_CONNECTION: connection } }).status === 0;
+  let host, env, databaseStarted = false;
+  try {
+    await preflight({ repo, port, env: { ...process.env, ...extraEnv } });   // an occupied port is refused before anything is built or created
+    let r = await buildOnce();
+    if (r.status) throw Error('build failed\n' + r.stdout);
+    databaseStarted = true;
+    r = run('dotnet', ['tool', 'run', 'dotnet-ef', 'database', 'update', ...(migrateTo ? [migrateTo] : []), '--project', 'src/SafePermit.Data', '--no-build'], { env: { ...process.env, SAFEPERMIT_CONNECTION: connection } });
+    if (r.status) throw Error('migrate failed\n' + r.stdout + r.stderr);
+    env = { ...process.env, ConnectionStrings__SafePermit: connection, ASPNETCORE_ENVIRONMENT: 'Development', ASPNETCORE_URLS: origin, Qr__SigningKey: 'harness-qr-signing-key-0123456789abcdef', Auth__LoginRateLimitPerMinute: '1000', Auth__ContactRateLimitPerMinute: '1000', SAFEPERMIT_FIRST_ADMIN_PASSWORD: ADMIN.password, ...extraEnv };
+    r = run('dotnet', ['run', '--no-build', '--no-launch-profile', '--project', 'src/SafePermit.Web', '--', '--create-first-admin'], { env, input: ADMIN.email + '\nT Admin\n' });
+    if (r.status) throw Error('installer failed\n' + r.stdout + r.stderr);
+    host = await startAppHost({ repo, port, env, database, attempts: 80, intervalMs: 500 });
+  } catch (error) {
+    if (databaseStarted) {
+      const dropped = dropOwnDatabase();
+      if (error.record) error.record({ databaseDropped: dropped });
+      if (!dropped) error.message += '\nThe disposable database ' + database + ' could not be dropped.';
+    }
+    releaseSlot();
+    throw error;
+  }
 
-  const host_ = { origin, database, repo, session: () => session(origin) };
+  const host_ = { origin, database, repo, pid: host.pid, evidenceFile: host.evidenceFile, child: host.child, session: () => session(origin) };
 
   /** The platform owner (commercial workspace) through the real installer command. */
   host_.createOwner = ({ email = 'owner@t.test', password = 'Owner-Pass-1', name = 'Pat Owner' } = {}) => {
@@ -169,14 +183,19 @@ async function startHost({ port = 5301, env: extraEnv = {}, migrateTo } = {}) { 
     return b;
   };
 
-  host_.stop = () => {
-    if (host) spawnSync('taskkill', ['/F', '/T', '/PID', String(host.pid)], { shell: true });
-    return delay(800).then(() => {
-      const dropped = run('dotnet', ['tool', 'run', 'dotnet-ef', 'database', 'drop', '--force', '--project', 'src/SafePermit.Data', '--no-build'], { env: { ...process.env, SAFEPERMIT_CONNECTION: connection } });
-      releaseSlot();
-      return dropped.status === 0;
-    });
-  };
+  /** Ends the host, then drops its database. Fails when the host had already gone, had lost the port, or the database could not be dropped. */
+  let stopping = null;
+  host_.stop = () => stopping || (stopping = (async () => {
+    let problem = null;
+    try { await host.stop(); } catch (error) { problem = error; }
+    await delay(800);
+    const dropped = dropOwnDatabase();
+    host.record({ databaseDropped: dropped });
+    releaseSlot();
+    if (problem) throw problem;
+    if (!dropped) throw Error('The disposable database ' + database + ' could not be dropped. Evidence: ' + host.evidenceFile);
+    return true;
+  })());
   return host_;
 }
 

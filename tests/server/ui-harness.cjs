@@ -11,8 +11,9 @@ const { startHost, delay } = require('./harness.cjs');
 
 async function serverUi({ port, env = {}, migrateTo }) {
   const host = await startHost({ port, env, migrateTo });
-  const world = await host.company();
-  const b = await host.browser();
+  let world, b;
+  try { world = await host.company(); b = await host.browser(); }
+  catch (error) { await host.stop().catch(stopError => console.error(stopError.message)); throw error; }   // the owned host and database do not outlive a failed set-up
   let areaIndex = 0;
   const csp = [];
   await b.command('Page.addScriptToEvaluateOnNewDocument', { source: "window.__csp=[];document.addEventListener('securitypolicyviolation',e=>window.__csp.push(e.violatedDirective+' '+e.blockedURI));" });
