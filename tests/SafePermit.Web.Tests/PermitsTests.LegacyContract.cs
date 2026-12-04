@@ -25,10 +25,12 @@ public sealed partial class PermitsApiTests
     private static string GoldenPath([CallerFilePath] string source = "") => Path.Combine(Path.GetDirectoryName(source)!, "Golden", "legacy-isolation-contract.json");
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Legacy_isolation_gate_evidence_and_audit_responses_match_the_recorded_pre_M3b1_contract(bool switchedOn)
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task Legacy_isolation_gate_evidence_and_audit_responses_match_the_recorded_pre_M3b1_contract(bool switchedOn, bool guardDisabled)
     {
+        var featureAvailable = switchedOn && !guardDisabled;
         var capture = Environment.GetEnvironmentVariable("SP_CAPTURE_LEGACY_CONTRACT");
         if (capture is not null && switchedOn) return;                                   // the earlier source has no such feature: one capture is enough
         var f = await ReleasedTaskAsync();
@@ -39,6 +41,10 @@ public sealed partial class PermitsApiTests
         var clients = new Dictionary<string, HttpClient>();
         foreach (var (key, user) in people) { var client = host.CreateClient(); await client.LoginAsync(user.Email!); clients[key] = client; }
 
+        // Slice G: with the retention guard disabled the feature is unavailable and every LEGACY answer must stay what it was.
+        async Task Guard(string action) { using var scope = app.Services.CreateScope(); await scope.ServiceProvider.GetRequiredService<SafePermitDbContext>().Database.ExecuteSqlRawAsync(action + " TRIGGER TR_isolation_plan_retention ON DATABASE"); }
+        if (guardDisabled) await Guard("DISABLE");
+        try {
         var steps = new JsonObject();
         async Task<JsonNode?> Call(string step, Task<HttpResponseMessage> pending)
         {
@@ -63,7 +69,7 @@ public sealed partial class PermitsApiTests
         var created = await Call("create", safety.PostJsonAsync("/api/safety/isolations", new { permit, title = "Contract isolation", location = "Pump room", energyAndControlDetails = "Electrical supply locked at panel 7" }));
         var iso = created!["id"]!.GetValue<string>();
         var gate = (await Call("gate-create", safety.PostJsonAsync("/api/safety/gates", new { permit, title = "Contract gate", requiredEvidence = "Gas test reading" })))!["id"]!.GetValue<string>();
-        if (switchedOn)
+        if (featureAvailable)
         {
             // A recorded plan next to the legacy record must not change anything LEGACY (these calls are not part of the compared contract).
             var draft = await (await safety.PostJsonAsync($"/api/safety/isolations/{iso}/plan/drafts", new { basedOnRevision = (int?)null })).Content.ReadFromJsonAsync<JsonElement>();
@@ -115,17 +121,19 @@ public sealed partial class PermitsApiTests
                         if (item.Remove(field, out var removed))
                         {
                             Assert.Equal("isolations", section["key"]!.GetValue<string>());
-                            if (field == "structured") Assert.True(switchedOn, step + " carried a summary with the feature off");
-                            else { Assert.False(switchedOn); Assert.Contains(parts[1], ReasonViewers); Assert.Equal("DISABLED", removed!.GetValue<string>()); }
+                            if (field == "structured") Assert.True(featureAvailable, step + " carried a summary with the feature unavailable");
+                            else { Assert.False(featureAvailable); Assert.Contains(parts[1], ReasonViewers); Assert.Equal(guardDisabled ? "SCHEMA_MISSING" : "DISABLED", removed!.GetValue<string>()); }
                             additive.Add(parts[1] + ":" + field);
                         }
         }
         Assert.True(redacted >= 4, "the earlier source did send those names: " + redacted);
-        var wanted = switchedOn ? people.Select(p => p.Key + ":structured") : ReasonViewers.Select(k => k + ":structuredUnavailable");
+        var wanted = featureAvailable ? people.Select(p => p.Key + ":structured") : ReasonViewers.Select(k => k + ":structuredUnavailable");
         Assert.Equal(wanted.Order(), additive.Distinct().Order());
         Assert.Equal(expected.Select(p => p.Key), actual.Select(p => p.Key));
         foreach (var (step, value) in expected)
             Assert.True(JsonNode.DeepEquals(value, actual[step]), $"{step}\nbefore: {value?.ToJsonString()}\nafter:  {actual[step]?.ToJsonString()}");
+        }
+        finally { if (guardDisabled) await Guard("ENABLE"); }
     }
 
     /// <summary>Replaces what legitimately differs from run to run (identifiers, people, times, generated numbers and fixture names) with stable placeholders in order of first appearance.

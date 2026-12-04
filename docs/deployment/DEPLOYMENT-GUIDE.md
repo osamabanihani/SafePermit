@@ -39,9 +39,13 @@ Review the script, then apply it with the migration login. The script is idempot
 ```bash
 dotnet tool run dotnet-ef migrations script --idempotent --project src/SafePermit.Data -o migrate.sql
 # review migrate.sql, take a backup (section 9), then:
-sqlcmd -S <server> -d SafePermit -U safepermit_migrator -P <password> -C -b -i migrate.sql
+sqlcmd -S <server> -d SafePermit -U safepermit_migrator -P <password> -C -b -I -i migrate.sql
 ```
-Alternatively `dotnet ef database update` with `SAFEPERMIT_CONNECTION` set to the migration login. The only `Drop*` statements in the migrations are in the `Down` methods, which are never run by an update. Never run `database drop` against a real database.
+Alternatively `dotnet ef database update` with `SAFEPERMIT_CONNECTION` set to the migration login. The only `Drop*` statements that remove data are in the `Down` methods, which are never run by an update to the newest migration; naming an **earlier** migration is a rollback and runs them. Never run `database drop` against a real database.
+
+`-I` (quoted identifiers) is required: without it the script stops at the structured isolation plan tables, whose filtered indexes cannot be created.
+
+**Structured isolation plans (document 74; installing them needs its own approval, including DBA acceptance).** The retention guard creates a database-level DDL trigger, so the migration login also needs `ALTER ANY DATABASE DDL TRIGGER` (`db_owner` includes it). The application treats the feature as unavailable unless it can read the guard and its text; a runtime login with only data read and write rights cannot, and granting it that visibility (for example `VIEW DEFINITION` on the database) is a DBA decision that has not been made or tested. `--verify-deployment` reports the guard's state. The normal rollback is to switch `Safety:StructuredIsolation:Enabled` off, which keeps every row. A database rollback below these migrations is refused while any plan revision or point exists; there is no override. If an empty rollback stops between the two migrations, the tables stay sealed against inserts and the feature stays unavailable until the update is applied again or the rollback is finished. The guard does not protect rows from `DELETE`, `UPDATE` or `TRUNCATE`, and cannot stop anyone allowed to alter the tables, disable triggers, or drop or restore the database.
 
 ## 6. First-time accounts (no default or demo accounts exist)
 Run on the server, with the environment of the service loaded:

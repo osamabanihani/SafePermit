@@ -83,9 +83,9 @@ test('S5 readiness is read-only, bilingual, scoped, resilient and compatible wit
       const readiness = await sessions.admin.get('/api/ptw-readiness');
       assert.equal(readiness.infrastructure.policiesAvailable, false);
       assert.equal(readiness.infrastructure.configurationAvailable, false);
-      assert.equal(readiness.infrastructure.missingMigrations.length, 4);   // S4, S5, the durable SIMOPS advisory tables and the structured isolation plan
+      assert.equal(readiness.infrastructure.missingMigrations.length, 5);   // S4, S5, the durable SIMOPS advisory tables, the structured isolation plan and its retention guard
       assert.equal(readiness.policies.documentCount, null);
-      assert.equal(await b.eval(() => document.getElementById('missingMigrations').children.length), 4);
+      assert.equal(await b.eval(() => document.getElementById('missingMigrations').children.length), 5);
       assert.equal(await b.eval(() => document.getElementById('effectiveMode').textContent), 'LEGACY');
       await shot('readiness-missing-s4-en-desktop');
       const made = await ui.permit('PENDING_SUPERVISOR_REVIEW');

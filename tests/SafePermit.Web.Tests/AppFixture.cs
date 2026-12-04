@@ -62,9 +62,11 @@ public class AppFixture : WebApplicationFactory<Program>, IAsyncLifetime
 
     public async Task InitializeAsync()
     {
+        // The database is created before the host starts. The host's background jobs connect at once, and any other connection that reaches the new database makes
+        // the ALTER DATABASE which EF runs right after CREATE DATABASE wait until it times out.
+        await using (var creator = new SafePermitDbContext(new DbContextOptionsBuilder<SafePermitDbContext>().UseSqlServer(_connection).Options))
+            await creator.Database.MigrateAsync();
         using var scope = Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<SafePermitDbContext>();
-        await db.Database.MigrateAsync();
         await scope.ServiceProvider.GetRequiredService<ReferenceDataSeeder>().SeedAsync();
     }
 

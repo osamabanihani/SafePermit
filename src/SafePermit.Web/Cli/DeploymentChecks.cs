@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using SafePermit.Data;
 using SafePermit.Data.ReferenceData;
+using SafePermit.Web.Permits;
 using SafePermit.Web.Security;
 
 namespace SafePermit.Web.Cli;
@@ -40,6 +41,14 @@ public static class DeploymentChecks
                         var pending = (await db.Database.GetPendingMigrationsAsync()).ToList();
                         if (pending.Count > 0) Line("FAIL", $"{pending.Count} migration(s) not applied: {string.Join(", ", pending)}. Apply them before starting the new version.");
                         else Line("PASS", "All migrations are applied.");
+                        var plans = scope.ServiceProvider.GetService<StructuredIsolationInfrastructure>();
+                        if (plans is not null && (await db.Database.GetAppliedMigrationsAsync()).Any(m => m.EndsWith(StructuredIsolationInfrastructure.MigrationSuffix, StringComparison.Ordinal)))
+                        {
+                            var problems = (await plans.InspectAsync(CancellationToken.None)).Where(p => p.StartsWith("GUARD:", StringComparison.Ordinal)).ToList();
+                            var fatal = StructuredIsolationOptions.From(configuration).Enabled || problems.Contains(StructuredIsolationInfrastructure.GuardSealed);
+                            if (problems.Count == 0) Line("PASS", "The structured isolation plan retention guard is present and verified.");
+                            else Line(fatal ? "FAIL" : "WARN", $"Structured isolation plan retention guard: {string.Join(", ", problems)}. Structured plans stay unavailable while this lasts (document 74).");
+                        }
                         if (pending.Count == 0)
                         {
                             var roles = await db.Roles.Select(r => r.Key).ToListAsync();
