@@ -10,6 +10,14 @@ const ADMIN = { email: 'admin@t.test', password: 'T-Admin-Pass-1' };
 const folder = () => fs.mkdtempSync(path.join(os.tmpdir(), 'sp-host-real-'));
 const records = dir => fs.readdirSync(dir).filter(f => f.endsWith('.json')).map(f => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')));
 const running = pid => { try { process.kill(pid, 0); return true; } catch (error) { return error.code !== 'ESRCH'; } };
+/** startHost waits for a server-test slot before it looks at the port. A second start made while this file's host still holds a slot needs one more, or it waits on its own
+ *  holder when the run allows one slot (the acceptance runner does). The extra slot is for a start that must be refused: nothing is launched in it. */
+async function withOneMoreSlot(action) {
+  const before = process.env.SP_SERVER_TEST_SLOTS;
+  process.env.SP_SERVER_TEST_SLOTS = String(Number(before || 4) + 1);
+  try { return await action(); }
+  finally { if (before === undefined) delete process.env.SP_SERVER_TEST_SLOTS; else process.env.SP_SERVER_TEST_SLOTS = before; }
+}
 /** The harness reads SP_HOST_EVIDENCE from the environment of the host it starts; each case keeps its records apart as well as in the run evidence. */
 const keep = dir => { const run = process.env.SP_HOST_EVIDENCE; if (run) { fs.mkdirSync(run, { recursive: true }); for (const f of fs.readdirSync(dir)) fs.copyFileSync(path.join(dir, f), path.join(run, 'case-' + f)); } };
 
@@ -22,7 +30,7 @@ test('H real: the application is identified by its own process and port; another
     assert.deepEqual([ready.outcome, ready.database, ready.parentPid], ['ready', host.database, process.pid]);
     assert.match(ready.binary.sha256, /^[0-9a-f]{64}$/);
     // H-3: another real application on another database cannot take, or be mistaken for, this port. Nothing is created for the refused start and nobody is terminated.
-    await assert.rejects(startHost({ port: 5420, env }), error => error.outcome === 'refused-occupied' && error.message.includes('process ' + host.pid));
+    await withOneMoreSlot(() => assert.rejects(startHost({ port: 5420, env }), error => error.outcome === 'refused-occupied' && error.message.includes('process ' + host.pid)));
     assert.ok(running(host.pid)); await session(host.origin).call('POST', '/api/auth/login', ADMIN);
     assert.equal(records(dir).filter(r => r.launched).length, 1);
   } finally { assert.equal(await host.stop(), true); }
