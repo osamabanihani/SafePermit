@@ -234,8 +234,21 @@ Document 72. The design package itself changed no code; slice H was implemented 
 
 | Item | State |
 |---|---|
-| Retention guard (forward migration, DDL trigger; bypasses listed) | Proposed; needs R-1, R-3, R-5 |
+| Retention guard (forward migration, DDL trigger; bypasses listed) | Built later by slice G (below), tested on disposable databases; DBA acceptance and installation open |
 | Release A installation path and standalone scripts | Not authored; needs R-2 and DBA |
-| `database update AddEmailOutbox` on a database holding later migrations runs their `Down` (README setup step is written for an empty database) | Open hazard; documentation change proposed with the guard slice |
+| `database update AddEmailOutbox` on a database holding later migrations runs their `Down` (README setup step is written for an empty database) | README now states a named target is a rollback. With plan data, slice G refuses it where installed; other data is not protected by this guard |
 | Fail-closed test host (all launchers) | **Closed** to the extent in document 72, section 9: commit `ff938256861e96ca16d463edd19e159676afb15b`, acceptance `docs/qa/slice-h/acceptance-02` (two rounds; frontend 588, server browser 365, backend 798, recovery 126, E2E 13/40/42). First run on `814c40d` failed on a new test's slot wait; evidence kept. Windows only; ownership checked at ready and stop |
 | Host identity in earlier acceptance artifacts | Not directly established; no sign of a wrong host; results neither invalidated nor repeated |
+
+### Slice G — retention guard (2026-12-05) - code in 3b5f3e0; acceptance passed
+
+Document 74, section 10. Evidence `docs/qa/slice-g/acceptance-01`: two rounds; frontend 588, server browser 365, backend 830, recovery 126, E2E 13/40/42.
+
+| Item | State |
+|---|---|
+| Removal of the plan tables while any revision or point exists | **Refused** where migration #11 is installed (disposable databases only so far) |
+| Structured LOTO with a missing, disabled, altered, sealed or unverifiable guard | Reported unavailable; LEGACY unaffected |
+| Test fixture database-creation race (predates slice G) | Fixed in tests; failed runs kept |
+| Row delete, update, truncate; privileged bypass; M2 tables | Open, not covered |
+| Least-privilege runtime login expected to see the guard as unverifiable | Open; DBA decision, untested |
+| Installation on any existing database; standalone scripts (S); activation; HSE decisions | Open, not authorized |

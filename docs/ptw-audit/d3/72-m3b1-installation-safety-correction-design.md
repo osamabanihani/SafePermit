@@ -1,6 +1,6 @@
 # 72 — M3-b1 installation-safety correction design
 
-Status (2026-12-04): **slice H (sections 4 and 8) is implemented and tested; see section 9. Everything else is design only: not implemented, installed, tested or approved.** Sections 1–8 were written before slice H. Read from source at HEAD `6eec5b103aac65ee9d6a0a1eb3cb1d05da46ef1b` (documentation); the accepted application revision is its parent `c36152fa63b5ffb8e41b63ef75540c035bed5704`. No database was accessed, no migration or `Down` was run. M3-b1 remains **not complete**.
+Status (2026-12-05): **slice H (sections 4 and 8; see section 9) and slice G (retention guard; see section 10 and document 74) are implemented and tested on disposable resources. Slice S and all installation steps are design only. Nothing is installed on an existing database or independently approved.** Sections 1–8 were written before slice H. Read from source at HEAD `6eec5b103aac65ee9d6a0a1eb3cb1d05da46ef1b` (documentation); the accepted application revision is its parent `c36152fa63b5ffb8e41b63ef75540c035bed5704`. No database was accessed, no migration or `Down` was run. M3-b1 remains **not complete**.
 
 Evidence legend: **[V]** read in the named source; **[C]** expected, to be confirmed by a named test; **[P]** proposal.
 
@@ -295,3 +295,18 @@ Evidence under `docs/qa/slice-h/` is local and not committed.
 * Section 4.4 still stands: host identity in earlier artifacts is not directly established; they are neither invalidated nor repeated.
 
 This closes the test-host defect of section 4.1 to the extent shown above. It does not complete M3-b1, approve installation or activation, or replace DBA or HSE approval.
+
+## 10. Slice G result (2026-12-05)
+
+Implemented and tested on disposable databases; full record in document 74, section 10. Tested commit `3b5f3e0bb8e0867094ca0aedd78a552f2708f12f`, acceptance `docs/qa/slice-g/acceptance-01` (two rounds, all groups passed).
+
+Where the built design differs from, or settles, sections 2, 3 and 5:
+
+| Point | As built |
+|---|---|
+| Between-migrations window | #11 `Down` seals both empty plan tables with a `NOT NULL` column without default before removing the guard |
+| Availability | Needs the #10 and #11 history rows **and** the guard present, enabled, unaltered and visible, with no seal (document 74, section 3.3) |
+| Force or override | None |
+| Not covered | Row `DELETE`/`UPDATE`/`TRUNCATE`, M2 tables, privileged bypass, a #12 migration, a login without definition visibility, any existing database |
+
+R-1, R-3 and R-5 were approved by the owner for engineering and disposable testing only. DBA acceptance before any existing database remains open, as do R-2, R-4 and R-6 to R-8.
