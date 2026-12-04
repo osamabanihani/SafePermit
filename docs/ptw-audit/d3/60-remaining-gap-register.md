@@ -221,8 +221,8 @@ Scope, compatibility contract (baseline `9f219a21f4bd8db54feb7d98b6b33fbdfc82caf
 | **Installation blocker:** destructive `Down` without a guard (M3b1-R1) | **Open**; needs a separate correction design |
 | **Installation blocker:** rollout/rollback scripts, rollback tests, committed soft-rollback test | **Open**; needs a separate correction design |
 | **Installation blocker:** written DBA approval | **Open** (no HSE approval either) |
-| **Engineering defect (separate):** `startHost` continues when its host never becomes healthy, so a wrong host can answer the tests | **Open, not fixed** |
-| Source revision in acceptance artifacts | Open; only the hand-written launch script records it |
+| **Engineering defect (separate):** `startHost` continues when its host never becomes healthy, so a wrong host can answer the tests | Fixed later by slice H (document 72, section 9) |
+| Source revision in acceptance artifacts | Recorded in `results.json` since slice H |
 | Recorder identity at recording time and role | Not stored; current account name only |
 | LOTO list link; who records a missing plan; Arabic review; physical device and screen reader | Open |
 
@@ -230,12 +230,12 @@ Acceptance `docs/qa/m3b1-gaps/acceptance-01`: 14 groups, exit 0, no signal, no a
 
 ### M3-b1 installation-safety correction design (2026-12-04) - design only
 
-Document 72. No code, migration, database or switch change; every installation blocker above stays **open**.
+Document 72. The design package itself changed no code; slice H was implemented afterwards (below). No migration or switch change; every installation blocker above stays **open**.
 
 | Item | State |
 |---|---|
 | Retention guard (forward migration, DDL trigger; bypasses listed) | Proposed; needs R-1, R-3, R-5 |
 | Release A installation path and standalone scripts | Not authored; needs R-2 and DBA |
 | `database update AddEmailOutbox` on a database holding later migrations runs their `Down` (README setup step is written for an empty database) | Open hazard; documentation change proposed with the guard slice |
-| Fail-closed test host (all launchers) | Proposed as the next slice; needs authorization |
+| Fail-closed test host (all launchers) | **Closed** to the extent in document 72, section 9: commit `ff938256861e96ca16d463edd19e159676afb15b`, acceptance `docs/qa/slice-h/acceptance-02` (two rounds; frontend 588, server browser 365, backend 798, recovery 126, E2E 13/40/42). First run on `814c40d` failed on a new test's slot wait; evidence kept. Windows only; ownership checked at ready and stop |
 | Host identity in earlier acceptance artifacts | Not directly established; no sign of a wrong host; results neither invalidated nor repeated |

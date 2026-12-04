@@ -1,6 +1,6 @@
 # 72 — M3-b1 installation-safety correction design
 
-Status (2026-12-04): **design only. Nothing here is implemented, installed, tested or approved.** Read from source at HEAD `6eec5b103aac65ee9d6a0a1eb3cb1d05da46ef1b` (documentation); the accepted application revision is its parent `c36152fa63b5ffb8e41b63ef75540c035bed5704`. No database was accessed, no migration or `Down` was run. M3-b1 remains **not complete**.
+Status (2026-12-04): **slice H (sections 4 and 8) is implemented and tested; see section 9. Everything else is design only: not implemented, installed, tested or approved.** Sections 1–8 were written before slice H. Read from source at HEAD `6eec5b103aac65ee9d6a0a1eb3cb1d05da46ef1b` (documentation); the accepted application revision is its parent `c36152fa63b5ffb8e41b63ef75540c035bed5704`. No database was accessed, no migration or `Down` was run. M3-b1 remains **not complete**.
 
 Evidence legend: **[V]** read in the named source; **[C]** expected, to be confirmed by a named test; **[P]** proposal.
 
@@ -238,10 +238,60 @@ Installing inert tables and a guard, with the switch off, is a technical act for
 
 ## 8. Next executable slice
 
-**Slice H — fail-closed test host** (needs owner authorization to change test and tool code; no application, schema, data or permission change; databases only the harness's own disposable ones).
+**Slice H — fail-closed test host** (implemented 2026-12-04, section 9; the scope text below is as proposed: needs owner authorization to change test and tool code; no application, schema, data or permission change; databases only the harness's own disposable ones).
 
 Scope: section 4.2, cases H-1…H-10, the launchers listed in section 5. Done when: H-2 is shown red on current code and green after; every launcher uses the helper; no timeout, retry or assertion is weakened; two full acceptance rounds pass on the committed code with a host trace; the tested commit is recorded; documentation is committed separately.
 
 **Not part of slice H:** slice G (retention guard; needs R-1, R-3, R-5 and authorization to add a migration for disposable databases only) and slice S (standalone scripts; needs R-2 and DBA direction). Neither includes installing on an existing database.
 
 Slices G and S close only the rollback and rollout rows of design 70 section 15 that their tests actually demonstrate. DBA approval, the remaining section 8 items and HSE decisions stay open.
+
+## 9. Slice H result (2026-12-04)
+
+Authorized by the owner for slice H only. Test and tool code only: no application behaviour, safety policy, permission or schema change. Databases used were the harnesses' own disposable ones. Slices G and S are not implemented.
+
+### 9.1 Revisions
+
+| Commit | Content |
+|---|---|
+| `814c40d9977526717bc8f533a2ec2968ba4fff63` | Helper, launchers, regression tests, runner revision and host-trace recording |
+| `ff938256861e96ca16d463edd19e159676afb15b` | One real-host test case corrected (section 9.4). **The tested commit** |
+
+### 9.2 What was built
+
+`tests/helpers/app-host.cjs` follows section 4.2 and is used by `tests/server/harness.cjs`, `tools/e2e-tasks.cjs`, `e2e-permits.cjs`, `e2e-server-mode.cjs`, `e2e-permits-setup.cjs` and `demo-setup.cjs`. The application is launched as `dotnet <SafePermit.Web.dll>` without a shell; only that process id is accepted as owner of the port, and any other process, including its own child, is refused. Readiness also needs the child's own listening line and both health routes returning exactly `{"status":"ok"}`. `demo-setup.cjs` never drops a database. Each start writes a record and a redacted log; the acceptance runner gives each step its own `<step>-hosts` folder and records the revision at start and at the last step in `results.json`. Redaction is by configured secret values and patterns.
+
+### 9.3 Regression cases
+
+| Case | Where shown |
+|---|---|
+| H-1, H-4, H-6, H-7, H-9 | `tests/app-host.test.cjs` (stand-in processes, no database) |
+| H-2 | Red on `4769c36` with the unchanged harness: it returned a host while an impostor held the port, and the impostor received `GET /healthz`. Green: `tests/app-host.test.cjs` and the real-harness case in `tests/server/app-host.test.cjs` |
+| H-3 | `tests/server/app-host.test.cjs`: a second start on a running host's port is refused; the first host still serves a sign-in |
+| H-5 | Stand-in exit, and a real start failure provoked by an unsupported endpoint scheme (not the `Demo__Enabled` example) |
+| H-8 | Stand-in and real application |
+| H-10 | Assertions inside the cases above |
+
+The launcher rule is also held by a static test. The real `demo-setup` start and `e2e-permits-setup` premature exit were checked only by an uncommitted script kept with the evidence. A real Ctrl+C on `e2e-permits-setup` was not exercised.
+
+### 9.4 Acceptance
+
+**First run, failed** (`docs/qa/slice-h/acceptance-01`, `814c40d`): frontend 588/588; server browser 361 passed and 4 cancelled on test timeouts (all four new real-host cases); the runner stopped there and the other 12 groups did not run. Cause: the first case, while holding its host, called `startHost` again; `startHost` waits for a test slot before it looks at the port, the acceptance runner allows one slot, so the second call waited on its own holder for about two hours and the later cases timed out behind it. The targeted runs before acceptance had used the default of four slots and did not show it. Reproduced separately (`repro-slot-0.log`: still waiting after 60 s; `repro-slot-1.log`: refused in 103 ms with one more slot). Correction: only the refused second start gets one more slot. No assertion, timeout or harness behaviour changed. The four cases then passed with one slot (`real-2-slots1.log`).
+
+**Second run, passed** (`docs/qa/slice-h/acceptance-02`, `ff93825`, Release, concurrency 1, 1): 14 groups, exit 0, no signal, no automatic retries. Per round: frontend 588, server browser 365, backend 798, recovery 126, E2E 13/13, 40/40, 42/42; no failures, cancellations or skips reported. Revision at start and at the last step equals the tested commit with no tracked or `src`/`tests`/`tools` changes. In the host records every record naming a database reports it dropped; the only outcomes other than `stopped` are the intended refusal, start-failure and premature-exit cases of `tests/server/app-host.test.cjs`. A search of the host evidence for the test secrets and for unredacted password or link-token patterns found none.
+
+Evidence under `docs/qa/slice-h/` is local and not committed.
+
+### 9.5 Limitations
+
+* Windows only; on another platform, or if the TCP table cannot be read, the start is refused.
+* Ownership is checked at readiness and at `stop()`, not continuously in between.
+* Identity is the launched process id plus the environment passed to it; the database behind the host is not proven separately (no random first-admin password).
+* Readiness depends on the Information-level "Now listening on" line.
+* Poll counts and intervals are unchanged and none was raised. Polls no longer spend time on `dotnet run` or refused connections, so the wall-clock window may be shorter; each request is now aborted after 10 s.
+* A hard kill of the test process itself can leave its host and disposable database behind, and an unredacted temporary log.
+* `startHost` still waits for a slot before it refuses an occupied port, so a refusal is not immediate while all slots are held.
+* `demo-setup` foreground `run` and the A2 refusal spawn are unchanged.
+* Section 4.4 still stands: host identity in earlier artifacts is not directly established; they are neither invalidated nor repeated.
+
+This closes the test-host defect of section 4.1 to the extent shown above. It does not complete M3-b1, approve installation or activation, or replace DBA or HSE approval.
