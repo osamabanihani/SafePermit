@@ -219,6 +219,8 @@ The timeout was a race in the test fixture that predates slice G: the host start
 
 ### 10.5 Limitations
 
+**Correction (2026-12-05):** the first item below was subsequently reproduced and corrected; see section 11. As built in `3b5f3e0`, slice G did **not** satisfy the guarantee for a writer supplying the seal value.
+
 * **The seal does not stop a writer that names `sealed_by_rollback` and supplies a value.** Such an insert is expected to succeed, needs only `INSERT` permission, and would be dropped by #10 `Down`. Not tested. The statements about the seal in sections 2, 3.1 and 10.3 hold only for writers that do not name the column (document 75, section 2).
 * No protection against `DELETE`, `UPDATE` or `TRUNCATE`; the runtime role `db_datawriter` can delete plan rows.
 * Anyone able to disable or drop triggers, alter or rename the tables, or drop or restore the database can bypass the guard and seal. No guarantee against privileged administrators.
@@ -228,3 +230,12 @@ The timeout was a race in the test fixture that predates slice G: the host start
 * A later migration #12 or above would be reverted before #11 can refuse; not tested because none exists.
 * Windows and one local SQL Server only. No existing database was accessed, installed, backed up or restored. No standalone script, activation, push or deployment.
 * DBA acceptance (including the database-level trigger and permissions) is still required before any existing database; the HSE decisions of document 72, section 7.1 remain open.
+
+## 11. Rollback seal correction (2026-12-05)
+
+Authorized separately; full record in document 76, section 8. Tested commit `0b3a90edd3c902315ef24f952c9e65619cd27697`; acceptance `docs/qa/slice-g2/acceptance-01`, two rounds, per round frontend 588, server browser 365, backend 843, recovery 126, E2E 13/40/42, no failure, skip or retry.
+
+* Defect confirmed on the earlier source: rows naming the seal were accepted and the rollback then removed them with the tables. Reproduced under the harness identity, **not** an `INSERT`-only principal.
+* The seal of #11 `Down` is now a persisted computed column that cannot be evaluated for any row. Inserts omitting it fail with 245 instead of 515; naming it fails with 271. This replaces the seal described in sections 2, 3.1 and 10.3.
+* Editing a committed migration changes artifact provenance; no existing database's migration state was verified. The migration class summary still describes the old column.
+* The remaining items of section 10.5 stand.

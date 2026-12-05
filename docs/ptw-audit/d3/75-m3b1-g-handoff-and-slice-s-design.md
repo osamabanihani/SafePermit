@@ -4,7 +4,9 @@ Status (2026-12-05): **documentation and design only.** No code, migration or te
 
 Evidence: **[T]** shown by a committed test; **[R]** read in source, git or the acceptance files; **[E]** expected from SQL Server or EF behaviour, **not tested**; **[P]** proposal.
 
-**Read section 2.2 first.** The rollback seal does not stop a writer that names the seal column. Document 74 did not say this plainly.
+**Later update (2026-12-05):** the gap of section 2.2 was reproduced (under the harness identity, not an `INSERT`-only principal) and corrected in `0b3a90edd3c902315ef24f952c9e65619cd27697`; see document 76, section 8. Sections 1–3 describe `3b5f3e0` and are kept as the record; wherever they describe the seal or error 515, document 76 section 8 replaces them. The slice S design below is amended as follows: the approved commit must contain the correction (a script from `3b5f3e0` is not acceptable); S8 is covered for `database update` and seal behaviour by the new tests, and S still has to repeat it on its own script path; the line in section 4.5 about a decision on section 2.2 now means DBA acceptance of the corrected seal and its limits.
+
+**As written before the correction:** the rollback seal of `3b5f3e0` does not stop a writer that names the seal column. Document 74 did not say this plainly.
 
 ## 1. Slice G evidence
 

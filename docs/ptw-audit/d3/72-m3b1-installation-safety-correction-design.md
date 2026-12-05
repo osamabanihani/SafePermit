@@ -304,7 +304,7 @@ Where the built design differs from, or settles, sections 2, 3 and 5:
 
 | Point | As built |
 |---|---|
-| Between-migrations window | #11 `Down` seals both empty plan tables with a `NOT NULL` column without default before removing the guard |
+| Between-migrations window | #11 `Down` seals both empty plan tables before removing the guard. The `NOT NULL` column of `3b5f3e0` **did not stop a writer supplying its value**; corrected in `0b3a90e` to a persisted computed column that no insert can satisfy (document 76, section 8) |
 | Availability | Needs the #10 and #11 history rows **and** the guard present, enabled, unaltered and visible, with no seal (document 74, section 3.3) |
 | Force or override | None |
 | Not covered | Row `DELETE`/`UPDATE`/`TRUNCATE`, M2 tables, privileged bypass, a #12 migration, a login without definition visibility, any existing database |

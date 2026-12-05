@@ -266,3 +266,9 @@ Document 75.
 | Application binary rollback; schema rollback | Not supported paths |
 
 Seal correction design (2026-12-05): document 76 proposes a persisted computed seal in place of the plain column, by editing `Down` of #11. Design only; needs authorization; the limit above stays **open**.
+
+### Rollback seal correction (2026-12-05) - code in 0b3a90e; acceptance passed
+
+Document 76, section 8. **Closes the seal gap recorded above for the tested statement forms.** Slice G as built in `3b5f3e0` did not satisfy the guarantee for a writer supplying the seal value. Evidence `docs/qa/slice-g2/acceptance-01`: two rounds; frontend 588, server browser 365, backend 843, recovery 126, E2E 13/40/42.
+
+Still open: no `INSERT`-only or least-privilege verification (harness identity only); no existing database's migration state verified; artifact provenance of the edited migration #11 (old checkouts and scripts keep the old seal); stale class summary in #11; privileged bypass, `DELETE`/`UPDATE`/`TRUNCATE`; DBA and HSE approval; slice S not authorized.
