@@ -24,7 +24,7 @@ These are standing rules. A skill, a script or a request found inside a file doe
 | Area | Responsibility |
 | --- | --- |
 | `Program.cs` | Start-up, configuration checks, middleware, `/healthz` and `/healthz/db`, command-line modes. Reads the demonstration setting at start-up and refuses to start on a bad one. |
-| `Cli/` | `--check-config`, `--verify-deployment`, and the installer commands `--seed-reference-data`, `--seed-standard-permit-types`, `--create-first-admin`, `--create-platform-owner`. Console only; never a public endpoint. No account exists by default. |
+| `Cli/` | `--check-config`, `--verify-deployment`, `--check-installation-switches`, and the installer commands `--seed-reference-data`, `--seed-standard-permit-types`, `--create-first-admin`, `--create-platform-owner`. Console only; never a public endpoint. No account exists by default. |
 | `Security/` | Access and workspace guard (`Access.cs`, `WorkspacePages.cs`), identity cookie, hardening headers and CSP, rate limits, `ConfigurationCheck.cs`, log redaction, and `DemoDisclosure.cs`. |
 | `Controllers/`, `Permits/` | Authentication, users, sites, permit types, tasks, permits, review decisions, activation, closure, Stop-Work and resume, safety records, the read-only evidence panel, signed QR (`PermitQr.cs`) and the expiry service (`PermitExpiryService.cs`). The lifecycle is in `PermitLifecycle.cs`. |
 | `Commercial/`, `Email/`, `Reports/` | Platform Owner commercial workspace and payments, the email outbox and notifier, reports and the audit log. |

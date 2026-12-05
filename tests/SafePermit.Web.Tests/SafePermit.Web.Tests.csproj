@@ -21,6 +21,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\SafePermit.Web\SafePermit.Web.csproj" />
+    <ProjectReference Include="..\..\tools\SafePermit.Install\SafePermit.Install.csproj" />
   </ItemGroup>
 
 </Project>

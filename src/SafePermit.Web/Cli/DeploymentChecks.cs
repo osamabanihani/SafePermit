@@ -10,11 +10,15 @@ namespace SafePermit.Web.Cli;
 /// Console checks for a deployment, safe to run on a live system (read-only, no values printed):
 ///   dotnet SafePermit.Web.dll --check-config         configuration only, no database needed
 ///   dotnet SafePermit.Web.dll --verify-deployment    configuration, database reachability, pending migrations, roles, first admin, platform owner
+///   dotnet SafePermit.Web.dll --check-installation-switches   both switches that must be off before structured plans are installed are explicitly false (document 77)
 /// Exit code 0 when nothing failed (warnings do not fail), 1 otherwise.
 /// </summary>
 public static class DeploymentChecks
 {
-    public static bool IsCheckRun(string[] args) => args.Contains("--check-config") || args.Contains("--verify-deployment");
+    public static bool IsCheckRun(string[] args) => args.Contains("--check-config") || args.Contains("--verify-deployment") || args.Contains(InstallationSwitches);
+
+    public const string InstallationSwitches = "--check-installation-switches";
+    private static readonly string[] MustBeDisabled = [StructuredIsolationOptions.SettingName, "SimopsAdvisory:Durable:Enabled"];
 
     public static async Task<int> RunAsync(IServiceProvider services, IConfiguration configuration, string environment, string[] args, TextWriter output)
     {
@@ -24,6 +28,14 @@ public static class DeploymentChecks
         var issues = ConfigurationCheck.Run(configuration, environment);
         foreach (var issue in issues) Line(issue.Level == CheckLevel.Error ? "FAIL" : "WARN", $"{issue.Key}: {issue.Message}");
         if (!issues.Any(i => i.Level == CheckLevel.Error)) Line("PASS", "Configuration has no errors.");
+
+        if (args.Contains(InstallationSwitches))
+            foreach (var key in MustBeDisabled)
+            {
+                // A missing value is not enough: the durable advisory pass is on by default.
+                if (bool.TryParse(configuration[key], out var enabled) && !enabled) Line("PASS", $"Installation switch {key} is explicitly false.");
+                else Line("FAIL", $"Installation switch {key} is not explicitly false.");
+            }
 
         if (args.Contains("--verify-deployment"))
         {
