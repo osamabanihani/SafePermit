@@ -124,7 +124,7 @@ public sealed class StructuredIsolationRetentionTests(ITestOutputHelper log)
         Assert.Equal(2, await CountAsync(db, PlanTableCount)); Assert.Equal(0, await CountAsync(db, GuardCount)); Assert.Equal(2, await CountAsync(db, SealCount));
         await Retention.AllowOrphansAsync(db);
         var refused = await Assert.ThrowsAsync<SqlException>(() => Retention.ExecAsync(db, Retention.RevisionSql("late", "DRAFT")));
-        Assert.Equal(515, refused.Number); Assert.Contains(Seal, refused.Message);
+        Assert.Equal(245, refused.Number); Assert.Contains(Seal, refused.Message);
         var problems = await ProblemsAsync(app);
         Assert.Contains(problems, p => p.EndsWith(StructuredIsolationInfrastructure.GuardMigrationSuffix, StringComparison.Ordinal));
         Assert.Contains(StructuredIsolationInfrastructure.GuardSealed, problems); Assert.Contains(StructuredIsolationInfrastructure.GuardMissing, problems);
@@ -206,7 +206,7 @@ public sealed class StructuredIsolationRetentionTests(ITestOutputHelper log)
         await Retention.BlockedByAsync(db, migrator, write);
         await hold.RollbackAsync();
         var error = await Assert.ThrowsAsync<SqlException>(() => write);
-        Assert.Contains(error.Number, new[] { 515, 208 });                             // sealed, or the table is already gone
+        Assert.Contains(error.Number, new[] { 245, 208 });                             // sealed, or the table is already gone
         var (exit, output) = await rollback;
         Assert.True(exit == 0, output);
         await AssertRemovedAsync(db);
@@ -236,13 +236,16 @@ public sealed class StructuredIsolationRetentionTests(ITestOutputHelper log)
         var revision = Retention.ExecAsync(db, Retention.RevisionSql("window", "DRAFT"));
         var revisionBlocked = !await CompletesOrBlocksAsync(db, revision);
         log.WriteLine("revision writer in the window was blocked: " + revisionBlocked);
+        var supplied = await Assert.ThrowsAsync<SqlException>(() => Retention.ExecAsync(second,
+            $"INSERT isolation_plan_points(id,revision_id,organization_id,sequence,label,energy_description,{Seal}) VALUES ('window','window','o',1,N'P',N'E',1)", secondHold));
+        Assert.Equal(271, supplied.Number); Assert.Contains(Seal, supplied.Message);
         var point = await Assert.ThrowsAsync<SqlException>(() => Retention.ExecAsync(second,
             "INSERT isolation_plan_points(id,revision_id,organization_id,sequence,label,energy_description) VALUES ('window','window','o',1,N'P',N'E')", secondHold));
-        Assert.Equal(515, point.Number); Assert.Contains(Seal, point.Message);
+        Assert.Equal(245, point.Number); Assert.Contains(Seal, point.Message);
         try { await secondHold.RollbackAsync(); } catch (InvalidOperationException) { /* the failed insert already ended the transaction */ }
         await second.CloseAsync();
         var error = await Assert.ThrowsAsync<SqlException>(() => revision);
-        Assert.Contains(error.Number, new[] { 515, 208 });
+        Assert.Contains(error.Number, new[] { 245, 208 });
         var (exit, output) = await rollback;
         Assert.True(exit == 0, output);
         await AssertRemovedAsync(db);

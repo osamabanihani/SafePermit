@@ -54,6 +54,10 @@ END
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.Sql(Settings);
+            // The seal (document 76). Its value cannot be computed for any row: converting a text that starts with a letter to a number always fails, and reading the row's id keeps
+            // it from being a constant. A statement that would store a row therefore fails, whether it leaves the column out (error 245) or names it (error 271), bulk loads included.
+            // This replaces the plain NOT NULL column described in the class summary, which a writer could fill by naming it.
+            const string seal = "AS (CONVERT(int, '" + SealColumn + ":' + id)) PERSISTED NOT NULL";
             // One batch, so that no part of it can run after an earlier part has failed. The exclusive table locks are held to the end of the transaction: every earlier
             // writer has finished before the rows are counted, and no later writer gets in before the seal exists. Adding the seal fails by itself on a table with rows.
             migrationBuilder.Sql(
@@ -62,7 +66,7 @@ END
                 "IF @revisions > 0 OR @points > 0\n" +
                 "    THROW 51030, 'Structured isolation plan data exists: removing the retention guard is refused.', 1;\n" +
                 string.Concat(System.Array.ConvertAll(Tables, table => "ALTER TABLE " + table + " DROP COLUMN IF EXISTS " + SealColumn + ";\n")) +
-                string.Concat(System.Array.ConvertAll(Tables, table => Exec("ALTER TABLE " + table + " ADD " + SealColumn + " int NOT NULL;") + "\n")) +
+                string.Concat(System.Array.ConvertAll(Tables, table => Exec("ALTER TABLE " + table + " ADD " + SealColumn + " " + seal + ";") + "\n")) +
                 "IF EXISTS (SELECT 1 FROM sys.triggers WHERE parent_class = 0 AND name = N'" + GuardTrigger + "') DROP TRIGGER " + GuardTrigger + " ON DATABASE;");
         }
     }
