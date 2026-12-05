@@ -252,3 +252,15 @@ Document 74, section 10. Evidence `docs/qa/slice-g/acceptance-01`: two rounds; f
 | Row delete, update, truncate; privileged bypass; M2 tables | Open, not covered |
 | Least-privilege runtime login expected to see the guard as unverifiable | Open; DBA decision, untested |
 | Installation on any existing database; standalone scripts (S); activation; HSE decisions | Open, not authorized |
+
+### Slice G handoff and slice S design (2026-12-05) - documentation only
+
+Document 75.
+
+| Item | State |
+|---|---|
+| Rollback seal against an insert that names the seal column | **Open limit**: expected to succeed and be lost by the table drop; untested; correction or acceptance needs a decision |
+| Minimum runtime permission to verify the guard | Expected `VIEW DEFINITION` on the database; no restricted principal tested; DBA decision |
+| Slice S (installation of the unmodified chain #1–#11) | Design proposed; not authorized; standalone SQL skipping migrations not approved |
+| Durable M2 evaluator defaults to on once #9 exists | S requires it set off before installation |
+| Application binary rollback; schema rollback | Not supported paths |

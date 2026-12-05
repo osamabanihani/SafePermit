@@ -219,6 +219,7 @@ The timeout was a race in the test fixture that predates slice G: the host start
 
 ### 10.5 Limitations
 
+* **The seal does not stop a writer that names `sealed_by_rollback` and supplies a value.** Such an insert is expected to succeed, needs only `INSERT` permission, and would be dropped by #10 `Down`. Not tested. The statements about the seal in sections 2, 3.1 and 10.3 hold only for writers that do not name the column (document 75, section 2).
 * No protection against `DELETE`, `UPDATE` or `TRUNCATE`; the runtime role `db_datawriter` can delete plan rows.
 * Anyone able to disable or drop triggers, alter or rename the tables, or drop or restore the database can bypass the guard and seal. No guarantee against privileged administrators.
 * The durable M2 tables are not protected. While plan data exists, an EF rollback past #11 (including M2, S4 and S5 targets) is refused.
