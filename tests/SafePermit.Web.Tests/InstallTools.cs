@@ -38,6 +38,31 @@ internal sealed class InstallDatabase : IAsyncDisposable
     public Task<int> CountAsync(string sql) => Retention.ScalarAsync<int>(Connection, sql);
     public async Task<string[]> HistoryAsync() => (await TargetReader.ReadAsync(Target)).History;
 
+    /// <summary>
+    /// SQL Server can still count a session for a moment after its client has closed it, and the installer rightly refuses a database that shows another session.
+    /// Waits, from outside the database, until none is counted. A session that stays is a failure.
+    /// </summary>
+    public async Task SettleAsync()
+    {
+        await using var observer = new SqlConnection(new SqlConnectionStringBuilder(Connection) { InitialCatalog = "master" }.ConnectionString);
+        await observer.OpenAsync();
+        await using var count = new SqlCommand("SELECT COUNT(*) FROM sys.dm_exec_sessions WHERE database_id=DB_ID(@name) AND is_user_process=1", observer);
+        count.Parameters.AddWithValue("@name", Name);
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        while ((int)(await count.ExecuteScalarAsync())! > 0)
+        {
+            Assert.True(clock.Elapsed < TimeSpan.FromSeconds(30), "A session stayed in " + Name + ".");
+            await Task.Delay(10);
+        }
+    }
+
+    /// <summary>The installer's preflight, once the sessions of the test's own earlier statements are gone.</summary>
+    public async Task<Assessment> AssessAsync()
+    {
+        await SettleAsync();
+        return Preflight.Assess(await TargetReader.ReadAsync(Target));
+    }
+
     /// <summary>Synthetic LEGACY records that exist from #1 onwards.</summary>
     public async Task SeedLegacyAsync()
     {

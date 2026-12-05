@@ -35,17 +35,17 @@ public sealed class InstallDatabaseTests : IDisposable
     public async Task The_pinned_schemas_are_the_ones_the_migrations_create()
     {
         await using var db = await InstallDatabase.CreateAsync();
-        Assert.True(Preflight.Assess(await TargetReader.ReadAsync(db.Target)).Ok);
+        Assert.True((await db.AssessAsync()).Ok);
         for (var position = 6; position <= 11; position++)
         {
             await db.MigrateAsync(position);
-            var state = Preflight.Assess(await TargetReader.ReadAsync(db.Target));
+            var state = await db.AssessAsync();
             Assert.True(state.Ok, position + ": " + string.Join("; ", state.Problems));
         }
         for (var position = 10; position >= 9; position--)   // after an empty rollback: #10 with the corrected seal, then #9
         {
             await db.MigrateAsync(position);
-            var state = Preflight.Assess(await TargetReader.ReadAsync(db.Target));
+            var state = await db.AssessAsync();
             Assert.True(state.Ok, position + " again: " + string.Join("; ", state.Problems));
             Assert.Equal(position == 10 ? StartKind.CorrectedSealTen : StartKind.Upgrade, state.Kind);
         }
@@ -217,7 +217,7 @@ public sealed class InstallDatabaseTests : IDisposable
         Assert.Equal(Installer.Failed, receipt.Status); Assert.NotEqual(0, receipt.SqlcmdExit);
         Assert.Equal(Artifact.Chain.Take(failing - 1), receipt.HistoryAfter);                       // earlier migrations stay, nothing of the failed one is recorded, nothing is rolled back
         await db.ExecAsync(remove);
-        var state = Preflight.Assess(await TargetReader.ReadAsync(db.Target));
+        var state = await db.AssessAsync();
         Assert.True(state.Ok, string.Join("; ", state.Problems));                                   // no part of the failed migration remains
 
         if (failing == 7) { AssertInstalled(await _bench.ApplyAsync(db, await _bench.ApprovalAsync(db))); return; }
@@ -334,6 +334,7 @@ public sealed class InstallDatabaseTests : IDisposable
             Assert.True(exit == expected, arguments[0] + " exited " + exit + Environment.NewLine + output + error);
             return output.ToString() + error;
         }
+        await db.SettleAsync();
         Assert.Contains("\"Empty\"", await Run(0, "inspect"));
         Assert.Contains(Installer.Installed, await Run(0, "apply", "--approval", approval, "--artifact", _bench.Folder, "--app", _bench.App, "--evidence", evidence, "--confirm", db.Name));
         Assert.Contains("APPROVAL_MISMATCH", await Run(2, "apply", "--approval", approval, "--artifact", _bench.Folder, "--app", _bench.App, "--evidence", _bench.NewFolder(), "--confirm", db.Name));   // the approval is of the empty database
@@ -347,6 +348,21 @@ public sealed class InstallDatabaseTests : IDisposable
             Assert.Contains(Installer.SameIdentity, await Run(1, "verify-runtime", "--receipt", Path.Combine(evidence, "receipt.json"), "--app", _bench.App, "--app-environment", "Production"));
         }
         finally { Environment.SetEnvironmentVariable("SAFEPERMIT_RUNTIME_CONNECTION", previous); }
+    }
+
+    [Fact]
+    public async Task The_preflight_helper_waits_until_a_closing_session_is_gone()
+    {
+        await using var db = await InstallDatabase.CreateAsync();
+        Task<Assessment> waiting;
+        await using (await Retention.OpenAsync(db.Connection))
+        {
+            Assert.Contains(Preflight.Assess(await TargetReader.ReadAsync(db.Target)).Problems, p => p.Code == "OTHER_SESSIONS");   // the installer itself does not wait
+            waiting = db.AssessAsync();
+            await Task.Delay(500);
+            Assert.False(waiting.IsCompleted);
+        }
+        Assert.True((await waiting).Ok);
     }
 
     [Fact]
