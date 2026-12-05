@@ -8,6 +8,8 @@ Evidence: **[T]** shown by a committed test; **[R]** read in source, git or the 
 
 **As written before the correction:** the rollback seal of `3b5f3e0` does not stop a writer that names the seal column. Document 74 did not say this plainly.
 
+**Later update (2026-12-06):** slice S was authorized for engineering and disposable-database testing, implemented and accepted in `f8e907efab55c4f4cfa598de064dd8f75e2434c9`; see document 77, which replaces section 4 where they differ. Section 8.4 there lists which of S1–S8 are covered. S3, S4 and S7 are not done. No real installation is authorized.
+
 ## 1. Slice G evidence
 
 ### 1.1 Revisions and git state [R]

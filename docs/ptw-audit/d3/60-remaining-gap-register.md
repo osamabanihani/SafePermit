@@ -272,3 +272,15 @@ Seal correction design (2026-12-05): document 76 proposes a persisted computed s
 Document 76, section 8. **Closes the seal gap recorded above for the tested statement forms.** Slice G as built in `3b5f3e0` did not satisfy the guarantee for a writer supplying the seal value. Evidence `docs/qa/slice-g2/acceptance-01`: two rounds; frontend 588, server browser 365, backend 843, recovery 126, E2E 13/40/42.
 
 Still open: no `INSERT`-only or least-privilege verification (harness identity only); no existing database's migration state verified; artifact provenance of the edited migration #11 (old checkouts and scripts keep the old seal); stale class summary in #11; privileged bypass, `DELETE`/`UPDATE`/`TRUNCATE`; DBA and HSE approval; slice S not authorized.
+
+### Slice S - installer, disposable databases only (2026-12-06) - accepted on f8e907e
+
+Document 77. Authorized for engineering and disposable-database testing only. **Replaces the "Slice S ... not authorized" statements above.** Nothing is installed or activated anywhere. The first acceptance, on `1db7e73`, failed in round 2 (backend 901 of 902); the cause of the repeated failure was a test reading a database before its own closed session had gone, corrected in the test helper only. Accepted run `docs/qa/slice-s/acceptance-02`: two rounds; frontend 588, server browser 365, backend 903, recovery 126, E2E 13/40/42.
+
+| Open | State |
+|---|---|
+| Restricted installer and runtime principals (S3, S4, S7) | Not tested; scope proposed in document 77, section 7.1; not authorized |
+| Any real installation | Needs the approvals of document 77, section 7 |
+| Plan rows at an unguarded #10; SQL authentication for the installer; other SQL Server versions | No decision; refused or not offered |
+| Leftover disposable database `SafePermit_Test_4c1d3c58` from a stopped probe | Not dropped; needs approval |
+| Seal and guard limits, stale class summary in #11, DBA and HSE approval | Unchanged |

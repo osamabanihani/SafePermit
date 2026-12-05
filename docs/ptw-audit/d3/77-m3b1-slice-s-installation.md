@@ -1,6 +1,6 @@
 # 77 — Slice S: installing the structured isolation plan schema
 
-Status (2026-12-05): **engineering and disposable-database testing only**, under the owner's authorization. No existing database was accessed. Nothing is installed or activated anywhere. This document is not DBA or HSE approval, independent review or production readiness. Verification results are in section 8.
+Status (2026-12-06): **engineering and disposable-database testing only**, under the owner's authorization. No existing database was accessed. Nothing is installed or activated anywhere. This document is not DBA or HSE approval, independent review or production readiness. Verification results are in section 8.
 
 It replaces, for slice S, the standalone-script idea of document 72 (sections 1.3 and 5). The design it implements is document 75, section 4, with the corrected seal of document 76.
 
@@ -105,6 +105,7 @@ $env:SAFEPERMIT_RUNTIME_CONNECTION = '<connection the service will use>'; dotnet
 * The new-database path was tested on databases created empty by EF. A database created by other means may differ in database options, which are neither compared nor set.
 * Users, permissions, collation and database options are not part of the schema hash.
 * One local SQL Server 17.0.1000.7 on Windows.
+* SQL Server can still count a session for a moment after its client has closed it. `apply` then refuses with `OTHER_SESSIONS` before executing anything, and `inspect` reports it. The tool does not wait or retry; run it again once every client is gone (section 8.2).
 * The limits of the guard and seal stand (documents 74 and 76): no protection against `DELETE`, `UPDATE`, `TRUNCATE` or anyone able to alter, disable, drop or restore. The original seal defect was reproduced under the harness identity, not an `INSERT`-only principal. Refusals of bulk files lacking a seal field are format failures and are **not** evidence of bulk-load protection.
 * Evidence folders hold server and login names and row hashes; protect them.
 
@@ -140,4 +141,75 @@ They would be exercised with `EXECUTE AS USER` in the test's own connection. No 
 
 ## 8. Verification
 
-Pending.
+All runs used this machine and harness-created databases. Evidence is under `docs/qa/slice-s/` (not tracked by git).
+
+### 8.1 Accepted revision
+
+`f8e907efab55c4f4cfa598de064dd8f75e2434c9`: the implementation of `1db7e73926983975d4ee3ed1881776c96de812c2` plus a test-only change (two files under `tests/`). Frozen source, same commit and clean tree at start and end, build exit 0, runner exit 0, no automatic retry, browser concurrency 1. 2026-12-05 21:29:26 to 2026-12-06 00:44:04.
+
+| Group | Round 1 | Round 2 |
+|---|---|---|
+| Frontend | 588 | 588 |
+| Server browser | 365 | 365 |
+| Backend | 903 | 903 |
+| Recovery | 126 | 126 |
+| E2E tasks / permits / server mode | 13 / 40 / 42 | 13 / 40 / 42 |
+
+All 14 steps exit 0; no failure, cancellation or skip reported. 60 of the backend tests are new in this slice.
+
+| Evidence file | SHA-256 |
+|---|---|
+| `acceptance-02/results.json` | `cf5ddc543fe44deccf4b0e4974f3a479b5ec56860949129cfebbe5d76c52ef3e` |
+| `runner-02.meta` | `9da622d930774e24dc35a80f2604e0b19ceb104348c0ea350013ba715ee643d4` |
+
+### 8.2 The failed first acceptance
+
+The acceptance of `1db7e73` **failed** (`runner_exit=1`). Round 1 passed (588 / 365 / 902 / 126 / 13, 40, 42). In round 2 frontend 588 and server browser 365 passed, backend was 901 of 902, and the runner stopped; recovery and E2E did not run in that round. The failed test was the partial execution at #8. The runner's log did not keep its message.
+
+| Diagnosis on the unchanged `1db7e73` | Result |
+|---|---|
+| The five partial-execution cases alone, 15 times | All passed |
+| The whole backend suite, repeated | Runs 1 and 2: 902 passed. Run 3: 2 failed, the same partial-execution case and the pinned-schema test, both `OTHER_SESSIONS` where the test read the database straight after its own SQL |
+| Count taken on an already open connection just after another client closed | 186 of 2000 idle and 156 of 500 under CPU load still counted it; it drained within 20 ms. 0 of 300 after an exited `sqlcmd` |
+| The installer's own opening and read after the test's SQL, in isolation | Not reproduced (0 of 11044 idle, 0 of 78 under load) |
+
+Conclusion: the repeated failures show the message and its place. That the unrecorded first failure had the same cause is an **inference** from the same test failing. The counted session is taken to be the test's own just-closed connection; its identity was not captured.
+
+Change: the test helper now waits, from outside the database, until no session is counted before it judges a database, and fails if one stays for 30 seconds. One new test shows that the installer itself still reports a held session at once and that the helper waits for it. No assertion, installer check or existing timeout was changed. A first version of the new test passed without the fix and was discarded.
+
+| Evidence file | SHA-256 |
+|---|---|
+| `acceptance-01/results.json` (failed) | `9f651d09669f48158a736430eea6c09a8bf8b06fc9b182c7feafec7fe9b2a96d` |
+| `runner-01.meta` | `f8135bc02ce83342107a992dbd832b44f27576e9e18c14f785af2a0b89f296f7` |
+| `diag-backend-3.log` | `6667c8fa28c969b4380da6474e3d7a8c06a8ac15d8dc252f107f0acb2edd2f3c` |
+| `diag-summary.log` | `d1d362ace3b951d434eb13dd34809dc544bd2be5a94d6c4b426a48c3abd56f16` |
+| `session-probe-results.txt` | `b0ccf0403dd1a76b401791666aa71cfb9b6bcd1e9a12e7fb7d2e9fea735ceff9` |
+| `session-probe-sequence.txt` | `8ead03f20047ef2b596d00df749cb82364e1e6a3a9ec37e29df719600e82a600` |
+| `session-probe-sequence-2.txt` | `5ad6141a2a8e6dec9949d832a8b133b1798cacbea67df29ca1b66afdf888e98b` |
+
+The probe tests were temporary and are not committed. One probe run was stopped by a time limit and its test host aborted; by creation time it left the disposable database `SafePermit_Test_4c1d3c58`. It was **not** dropped: removing leftover test databases needs separate approval.
+
+### 8.3 Targeted runs before acceptance
+
+| Log | Result | Cause and correction |
+|---|---|---|
+| `targeted-1.log` | 55 of 57 | A defect in the tool: verifying after a failure at #8 queried a conflicting table and threw instead of writing a `FAILED` receipt; corrected. A test user that had to change its password; corrected |
+| `targeted-2.log` | 7 of 8 | The same test user setting |
+| `targeted-3.log` | 57 of 57 | |
+| `targeted-4.log` | 59 of 59 | After adding the other-build and command-line tests |
+| `targeted-5-1.log` | 76 of 76 | After the helper change; the filter also takes other tests whose names match |
+
+The first measurement of the schema pins failed on a collation conflict in the catalog query, which was corrected; that failed log was overwritten by the successful one (`pin-measurement.log`).
+
+### 8.4 Coverage against document 75, section 4.6
+
+| Id | State |
+|---|---|
+| S1 | Covered: empty and #6–#9 with synthetic LEGACY data, through `sqlcmd`; rerun changes nothing |
+| S2 | Covered: injected failure in each of #7–#11 from #6, then completion |
+| S3 | **Not done** with a restricted principal. A blocking trigger stands in for the missing permission at #11 |
+| S4 | **Not done** (needs the scope of section 7.1) |
+| S5 | Partly: after installation from #6 the application serves the isolation and permit lists with both switches off and writes no feature rows. The golden contract comparison was not repeated against that database |
+| S6 | Covered for the refused states listed in the tests |
+| S7 | **Not done** for a second identity |
+| S8 | Not repeated on a script-installed database. The script has no rollback; the installed schema and guard are required to match the pins taken from EF-built ones |
