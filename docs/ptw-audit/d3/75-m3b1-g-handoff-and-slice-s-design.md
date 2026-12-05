@@ -71,7 +71,7 @@ Consequences:
 * It needs a deliberate statement written against an internal column, during or after a rollback. It does not need DDL or administrator rights.
 * The window: from the commit of #11 `Down` until #10 `Down` drops the table, and indefinitely if the rollback stops in between. If #11 is applied again instead, such rows survive (`Up` only drops the column) [E].
 
-**Candidate correction, not made and not tested [P]:** replace the plain column by one no writer can supply, for example a persisted computed column whose expression fails for every new row. Feasibility on an empty table, and against bulk loads, must be proven on disposable databases. It changes the committed, never-installed migration #11 or adds a later one; either needs a separate authorization. Until then, schema rollback is not offered by slice S and any manual one requires the application stopped and no other writer connected.
+**Correction designed in document 76; not made and not tested [P]:** replace the plain column by one no writer can supply, for example a persisted computed column whose expression fails for every new row. Feasibility on an empty table, and against bulk loads, must be proven on disposable databases. It changes the committed, never-installed migration #11 or adds a later one; either needs a separate authorization. Until then, schema rollback is not offered by slice S and any manual one requires the application stopped and no other writer connected.
 
 ### 2.3 States left behind
 

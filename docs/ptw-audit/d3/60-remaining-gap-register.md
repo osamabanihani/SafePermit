@@ -264,3 +264,5 @@ Document 75.
 | Slice S (installation of the unmodified chain #1–#11) | Design proposed; not authorized; standalone SQL skipping migrations not approved |
 | Durable M2 evaluator defaults to on once #9 exists | S requires it set off before installation |
 | Application binary rollback; schema rollback | Not supported paths |
+
+Seal correction design (2026-12-05): document 76 proposes a persisted computed seal in place of the plain column, by editing `Down` of #11. Design only; needs authorization; the limit above stays **open**.
