@@ -167,13 +167,21 @@ internal sealed class InstallBench : IDisposable
 
     public string Write(Approval approval) { var file = NewFolder("approval") + ".json"; Json.WriteNew(file, approval); return file; }
 
-    public Task<Receipt> ApplyAsync(InstallDatabase database, Approval approval, Func<Task>? beforeExecute = null, string? evidence = null, string? artifact = null, string? app = null) =>
-        Installer.ApplyAsync(database.Target, Write(approval), artifact ?? Folder, app ?? App, evidence ?? NewFolder(), database.Name, beforeExecute);
+    /// <summary>
+    /// The installer rightly refuses a database that still shows a session, and SQL Server can count the test's own just-closed connection for a moment.
+    /// So the helper waits, from outside the database, until none is counted before it hands the database to the installer.
+    /// A test that holds a session on purpose passes <paramref name="settle"/> = false.
+    /// </summary>
+    public async Task<Receipt> ApplyAsync(InstallDatabase database, Approval approval, Func<Task>? beforeExecute = null, string? evidence = null, string? artifact = null, string? app = null, bool settle = true)
+    {
+        if (settle) await database.SettleAsync();
+        return await Installer.ApplyAsync(database.Target, Write(approval), artifact ?? Folder, app ?? App, evidence ?? NewFolder(), database.Name, beforeExecute);
+    }
 
-    public async Task<string> RefusalAsync(InstallDatabase database, Approval approval, string? artifact = null, string? app = null)
+    public async Task<string> RefusalAsync(InstallDatabase database, Approval approval, string? artifact = null, string? app = null, bool settle = true)
     {
         var evidence = NewFolder();
-        var refused = await Assert.ThrowsAsync<RefusedException>(() => ApplyAsync(database, approval, evidence: evidence, artifact: artifact, app: app));
+        var refused = await Assert.ThrowsAsync<RefusedException>(() => ApplyAsync(database, approval, evidence: evidence, artifact: artifact, app: app, settle: settle));
         Assert.False(Directory.Exists(evidence), "a refusal wrote evidence of an execution");
         return refused.Code;
     }

@@ -140,7 +140,7 @@ public sealed class InstallDatabaseTests : IDisposable
         await Refused("SCHEMA_MISMATCH", "ALTER TABLE organizations ADD stray int NULL", "ALTER TABLE organizations DROP COLUMN stray");
         await Refused("SCHEMA_MISMATCH", "CREATE TABLE isolation_plan_points(id int)", "DROP TABLE isolation_plan_points");                 // plan objects without their history
         await Refused("UNEXPECTED_DATABASE_TRIGGER", "EXEC(N'CREATE TRIGGER stray ON DATABASE FOR CREATE_VIEW AS PRINT 1')", "DROP TRIGGER stray ON DATABASE");
-        await using (var session = await Retention.OpenAsync(db.Connection)) Assert.Equal("OTHER_SESSIONS", await _bench.RefusalAsync(db, approval));
+        await using (var session = await Retention.OpenAsync(db.Connection)) Assert.Equal("OTHER_SESSIONS", await _bench.RefusalAsync(db, approval, settle: false));
         AssertInstalled(await _bench.ApplyAsync(db, await _bench.ApprovalAsync(db)));                                                        // the same database, once restored
 
         await using var stranger = await InstallDatabase.CreateAsync();
