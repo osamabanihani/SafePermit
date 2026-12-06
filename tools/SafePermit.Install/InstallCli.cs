@@ -9,11 +9,13 @@ SafePermit structured isolation plan installation (slice S, document 77). Window
   inspect       --server <s> --database <d>                                          read only: identity, history, preflight
   apply         --server <s> --database <d> --approval <file> --artifact <folder> --app <folder> --evidence <new folder> --confirm <d>
   verify        --server <s> --database <d> --app <folder> --app-environment <name>   read only, installer identity
-  verify-runtime --server <s> --database <d> --receipt <file> --app <folder> --app-environment <name>   connection from SAFEPERMIT_RUNTIME_CONNECTION
+  verify-runtime --server <s> --database <d> --receipt <file> --app <folder> --app-environment <name> [--r8 require-no-ddl|record-only] [--service-report <file>]
+                connection from SAFEPERMIT_RUNTIME_CONNECTION; five separate blocks (document 78). --r8 is the DBA's open decision and has no default: without it the result is RUNTIME_POLICY_PENDING.
+                --service-report is the output of the application's --report-runtime-identity run by the service (operator-supplied evidence); without it the result is RUNTIME_CONFIG_NOT_ATTESTED.
   snapshot      --server <s> --database <d> --out <new file>                         read only: row hashes
   soft-rollback-check --server <s> --database <d> --snapshot <file> --app <folder> --app-environment <name>
   Add --trust-server-certificate where the server's certificate is not trusted (a decision of the operator).
-There is no rollback, force, repair, clean-up or activation command. Exit codes: 0 done and verified, 1 failed or unverified, 2 refused, nothing executed.
+There is no rollback, force, repair, clean-up or activation command. Exit codes: 0 done and verified, 1 failed, 2 refused (nothing executed), 3 incomplete (required evidence missing or unverifiable; verify-runtime only), 4 policy decision pending (verify-runtime only).
 """;
 
     public static async Task<int> Main(string[] args) => await RunAsync(args, Console.Out, Console.Error);
@@ -64,12 +66,15 @@ There is no rollback, force, repair, clean-up or activation command. Exit codes:
                 }
                 case "verify-runtime":
                 {
-                    Only("server", "database", "receipt", "app", "app-environment");
-                    var target = Where(); var receipt = Json.Read<Receipt>(Path.GetFullPath(Need("receipt")), "RECEIPT");
+                    Only("server", "database", "receipt", "app", "app-environment", "r8", "service-report");
+                    var target = Where(); var receiptPath = Path.GetFullPath(Need("receipt")); var receipt = Json.Read<Receipt>(receiptPath, "RECEIPT");
                     if (!receipt.Database.Equals(target.Database, StringComparison.OrdinalIgnoreCase) || !receipt.Server.Equals(target.Server, StringComparison.OrdinalIgnoreCase)) throw new RefusedException("RECEIPT", "The receipt is of another database.");
+                    var policy = RuntimeVerification.ReadPolicy(options.GetValueOrDefault("r8"));
+                    var service = options.TryGetValue("service-report", out var reportPath) ? RuntimeVerification.ReadServiceReport(Path.GetFullPath(reportPath)) : null;
                     var connection = Environment.GetEnvironmentVariable("SAFEPERMIT_RUNTIME_CONNECTION") ?? throw new RefusedException("RUNTIME_CONNECTION", "Set SAFEPERMIT_RUNTIME_CONNECTION to the connection the service will use.");
-                    var result = await Installer.VerifyRuntimeAsync(target, connection, receipt.InstallerLogin, Path.GetFullPath(Need("app")), Need("app-environment"));
-                    output.WriteLine(Json.Write(result)); return result.Status == Installer.RuntimeVerified ? 0 : 1;
+                    var result = await Installer.VerifyRuntimeAsync(target, connection, RuntimeVerification.ClaimOf(receipt, receiptPath), policy, service, Path.GetFullPath(Need("app")), Need("app-environment"));
+                    output.WriteLine(Json.Write(result));
+                    return result.Category switch { RuntimeVerification.CompleteCategory => 0, RuntimeVerification.Incomplete => 3, RuntimeVerification.PolicyPendingCategory => 4, _ => 1 };
                 }
                 case "snapshot":
                 {

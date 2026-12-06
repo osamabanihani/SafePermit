@@ -189,25 +189,33 @@ public sealed class InstallIdentityTests : IDisposable
         Assert.Equal(Installer.Verified, again.Status);
         Assert.StartsWith("NOT VERIFIED", again.RuntimeVerification);
 
-        var owner = (await TargetReader.ReadAsync(db.Target)).Login;
+        var facts = await TargetReader.ReadAsync(db.Target); var owner = facts.Login;
         var actual = await Retention.ScalarAsync<string>(db.Connection, "SELECT SUSER_SNAME()");
         Assert.Equal(owner, actual);
-        var same = await Installer.VerifyRuntimeAsync(db.Target, db.Connection, owner, _bench.App, "Production");
-        Assert.Equal(Installer.SameIdentity, same.Status); Assert.Equal(actual, same.Login);
-        // A claimed installer name does not change who was checked: the result carries the login the server reported for the connection that was used.
-        var other = await Installer.VerifyRuntimeAsync(db.Target, db.Connection, "someone-else", _bench.App, "Production");
-        Assert.Equal(Installer.RuntimeVerified, other.Status); Assert.Equal(actual, other.Login); Assert.NotEqual("someone-else", other.Login);
-        Assert.Contains(other.Findings, f => f.Contains("can create tables or manage database triggers"));   // and this identity owns the database: it is flagged, not praised
+        var claim = new ReceiptClaim(owner, facts.LoginSid, "hash");
+        var same = await Installer.VerifyRuntimeAsync(db.Target, db.Connection, claim, RuntimeVerification.RequireNoDdl, null, _bench.App, "Production");
+        Assert.Equal(RuntimeVerification.NotSeparate, same.Status); Assert.Equal(actual, same.Login);
+        // A claimed installer name does not change who was checked: the result carries the login the server reported for the connection that was used, and a name that differs is not a separate identity.
+        var other = await Installer.VerifyRuntimeAsync(db.Target, db.Connection, new("someone-else", null, "hash"), RuntimeVerification.RequireNoDdl, null, _bench.App, "Production");
+        Assert.NotEqual(RuntimeVerification.Complete, other.Status); Assert.Equal(actual, other.Login); Assert.NotEqual("someone-else", other.Login);
+        Assert.Equal("DDL_CAPABLE", other.Blocks.Single(b => b.Id == "D").State);   // this identity owns the database: it is recorded and judged by the stated policy, not praised
+        Assert.Contains(RuntimeVerification.PrivilegeNotAccepted, other.AlsoOpen.Append(other.Status));
 
-        // The boundary: a database user acted as with EXECUTE AS reports another login name but keeps the original login. SUSER_SNAME alone would therefore call such a session a different
-        // principal, which is why the tool can only reach RUNTIME_VERIFIED through a connection string that really signs in, and the hook of these tests is not available to verify-runtime.
+        // The boundary: a database user acted as with EXECUTE AS reports another login name but keeps the original login. The observation says so, and the comparison calls it INDETERMINATE:
+        // such a session is not evidence of a separately authenticated identity, and the hook of these tests is not available to verify-runtime.
         await db.CreatePrincipalsAsync();
         await db.AsUserAsync("sp_t_runtime", async connection =>
         {
             await using var command = new SqlCommand("SELECT SUSER_SNAME(), ORIGINAL_LOGIN(), USER_NAME()", connection);
-            await using var reader = await command.ExecuteReaderAsync();
-            Assert.True(await reader.ReadAsync());
-            Assert.NotEqual(owner, reader.GetString(0)); Assert.Equal(owner, reader.GetString(1)); Assert.Equal("sp_t_runtime", reader.GetString(2));
+            await using (var reader = await command.ExecuteReaderAsync())
+            {
+                Assert.True(await reader.ReadAsync());
+                Assert.NotEqual(owner, reader.GetString(0)); Assert.Equal(owner, reader.GetString(1)); Assert.Equal("sp_t_runtime", reader.GetString(2));
+            }
+            var seen = await TargetReader.ObserveAsync(connection);
+            Assert.True(seen.Impersonated); Assert.Equal(owner, seen.OriginalLogin); Assert.Equal("sp_t_runtime", seen.DatabaseUser); Assert.Equal(facts.LoginSid, seen.OriginalSid);
+            var report = RuntimeVerification.Classify(seen, await TargetReader.ObserveAsync(db.Target), claim with { Sid = "0xFFFF" }, "UNVERIFIABLE", RuntimeVerification.RecordOnly, null, db.Name);
+            Assert.Equal("INDETERMINATE", report.Blocks.Single(b => b.Id == "B").State); Assert.NotEqual(RuntimeVerification.Complete, report.Status);
         });
     }
 }

@@ -13,7 +13,15 @@ public sealed record Facts(
     string ServerName, string MachineName, string ProductVersion, int MajorVersion, string Edition, string Database, string DatabaseCreated, string RecoveryModel, int CompatibilityLevel, bool ReadOnly,
     string Login, string DatabaseUser,
     bool CanCreateTable, bool CanAlterSchema, bool CanManageDatabaseTriggers, bool CanViewDefinition, bool CanSeeSessions, int OtherSessions,
-    bool HistoryTable, string[] History, int UserObjects, string[] DatabaseTriggers, SealColumn[] Seals, long PlanRows, string SchemaSha256);
+    bool HistoryTable, string[] History, int UserObjects, string[] DatabaseTriggers, SealColumn[] Seals, long PlanRows, string SchemaSha256, string? LoginSid = null);
+
+/// <summary>
+/// What a connection reports about itself, read on that connection (document 78, blocks A and D). <c>OriginalSid</c> is the SID of the login that authenticated, which stays that of the caller under EXECUTE AS.
+/// A right that SQL Server could not answer is null, never false.
+/// </summary>
+public sealed record ObservedIdentity(
+    string Login, string OriginalLogin, string? OriginalSid, string DatabaseUser, bool Impersonated,
+    bool? CreateTable, bool? AlterSchema, bool? DdlTrigger, bool? Control, bool? DbOwner, bool? DdlAdmin, bool? Sysadmin);
 
 /// <summary>Baseline of one table: the columns it had, and one hash per row over those columns, sorted.</summary>
 public sealed record TableData(string[] Columns, string[] Rows);
@@ -84,7 +92,29 @@ WHERE c.name=N'{SealName}' ORDER BY t.name
         return new Facts(identity[0], identity[1], identity[2], int.Parse(identity[3], CultureInfo.InvariantCulture), identity[4], identity[5], identity[6], identity[7],
             int.Parse(identity[8], CultureInfo.InvariantCulture), identity[9] == "1", identity[10], identity[11],
             identity[12] == "1", identity[13] == "1", identity[14] == "1", identity[15] == "1", identity[16] == "1", sessions,
-            historyTable, history, objects, triggers, seals, planRows, await SchemaSha256Async(c));
+            historyTable, history, objects, triggers, seals, planRows, await SchemaSha256Async(c),
+            (await RowsAsync(c, "SELECT CONVERT(varchar(200),SUSER_SID(ORIGINAL_LOGIN()),1)"))[0][0] is var sid && sid != "∅" ? sid : null);
+    }
+
+    /// <summary>Read only. The identity and rights of the connection as it is now, including an impersonated context if one is active.</summary>
+    internal static async Task<ObservedIdentity> ObserveAsync(SqlConnection connection)
+    {
+        var r = (await RowsAsync(connection, """
+SELECT SUSER_SNAME(), ORIGINAL_LOGIN(), CONVERT(varchar(200),SUSER_SID(ORIGINAL_LOGIN()),1), USER_NAME(),
+       HAS_PERMS_BY_NAME(DB_NAME(),'DATABASE','CREATE TABLE'), HAS_PERMS_BY_NAME('dbo','SCHEMA','ALTER'), HAS_PERMS_BY_NAME(DB_NAME(),'DATABASE','ALTER ANY DATABASE DDL TRIGGER'),
+       HAS_PERMS_BY_NAME(DB_NAME(),'DATABASE','CONTROL'), IS_MEMBER('db_owner'), IS_MEMBER('db_ddladmin'), IS_SRVROLEMEMBER('sysadmin')
+"""))[0];
+        string? Text(int i) => r[i] == "∅" ? null : r[i];
+        bool? Flag(int i) => r[i] == "∅" ? null : r[i] == "1";
+        var login = Text(0) ?? ""; var original = Text(1) ?? "";
+        return new ObservedIdentity(login, original, Text(2), Text(3) ?? "", !login.Equals(original, StringComparison.OrdinalIgnoreCase), Flag(4), Flag(5), Flag(6), Flag(7), Flag(8), Flag(9), Flag(10));
+    }
+
+    /// <summary>The identity this tool itself has on the target at this moment.</summary>
+    public static async Task<ObservedIdentity> ObserveAsync(Target target)
+    {
+        await using var c = await OpenAsync(target);
+        return await ObserveAsync(c);
     }
 
     /// <summary>

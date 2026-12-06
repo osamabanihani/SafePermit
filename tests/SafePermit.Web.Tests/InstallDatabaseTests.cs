@@ -305,21 +305,27 @@ public sealed class InstallDatabaseTests : IDisposable
     }
 
     [Fact]
-    public async Task The_runtime_check_is_separate_and_is_not_claimed_under_the_installer_identity()
+    public async Task The_runtime_check_reports_separate_blocks_and_never_succeeds_under_the_installer_identity()
     {
         await using var db = await InstallDatabase.CreateAsync(11);
-        var login = (await TargetReader.ReadAsync(db.Target)).Login;
-        var same = await Installer.VerifyRuntimeAsync(db.Target, db.Connection, login, _bench.App, "Production");
-        Assert.Equal(Installer.SameIdentity, same.Status);
+        var facts = await TargetReader.ReadAsync(db.Target);
+        Assert.NotNull(facts.LoginSid);
+        var claim = new ReceiptClaim(facts.Login, facts.LoginSid, "hash");
+        var same = await Installer.VerifyRuntimeAsync(db.Target, db.Connection, claim, RuntimeVerification.RecordOnly, null, _bench.App, "Production");
+        Assert.Equal(RuntimeVerification.NotSeparate, same.Status); Assert.Equal(RuntimeVerification.Failed, same.Category);
+        Assert.Equal(["OBSERVED", "SAME", "PASS"], same.Blocks.Take(3).Select(b => b.State));
         Assert.Contains(Installer.GuardLine, same.DeploymentCheck);
-        Assert.DoesNotContain("Integrated Security", same.DeploymentCheck + string.Join(" ", same.Findings));
-        // Only the comparison of the two names: no second principal exists here, and none is created.
-        Assert.Equal(Installer.RuntimeVerified, (await Installer.VerifyRuntimeAsync(db.Target, db.Connection, "another-name", _bench.App, "Production")).Status);
+        Assert.Contains(RuntimeVerification.ConfigNotAttested, same.AlsoOpen);
+        Assert.DoesNotContain("Integrated Security", same.DeploymentCheck + string.Join(" ", same.Blocks.SelectMany(b => b.Notes)));
+        // A different name in the receipt does not change who this tool is: the SID of the connection is the SID of the tool, so the result is still SAME.
+        var renamed = await Installer.VerifyRuntimeAsync(db.Target, db.Connection, new("another-name", null, "hash"), RuntimeVerification.RecordOnly, null, _bench.App, "Production");
+        Assert.Equal(RuntimeVerification.NotSeparate, renamed.Status);
         await db.ExecAsync("DISABLE TRIGGER TR_isolation_plan_retention ON DATABASE");
-        Assert.Equal(Installer.RuntimeFailed, (await Installer.VerifyRuntimeAsync(db.Target, db.Connection, "another-name", _bench.App, "Production")).Status);
+        var disabled = await Installer.VerifyRuntimeAsync(db.Target, db.Connection, new("another-name", null, "hash"), RuntimeVerification.RecordOnly, null, _bench.App, "Production");
+        Assert.Equal("FAIL", disabled.Blocks.Single(b => b.Id == "C").State); Assert.Equal(RuntimeVerification.Failed, disabled.Category);
         Assert.False((await Installer.VerifyAsync(db.Target, _bench.App, "Production")).Ok);
         var elsewhere = new InstallDatabase();
-        Assert.Equal("RUNTIME_TARGET", (await Assert.ThrowsAsync<RefusedException>(() => Installer.VerifyRuntimeAsync(db.Target, elsewhere.Connection, login, _bench.App, "Production"))).Code);
+        Assert.Equal("RUNTIME_TARGET", (await Assert.ThrowsAsync<RefusedException>(() => Installer.VerifyRuntimeAsync(db.Target, elsewhere.Connection, claim, null, null, _bench.App, "Production"))).Code);
     }
 
     [Fact]
@@ -345,7 +351,11 @@ public sealed class InstallDatabaseTests : IDisposable
         try
         {
             Environment.SetEnvironmentVariable("SAFEPERMIT_RUNTIME_CONNECTION", db.Connection);
-            Assert.Contains(Installer.SameIdentity, await Run(1, "verify-runtime", "--receipt", Path.Combine(evidence, "receipt.json"), "--app", _bench.App, "--app-environment", "Production"));
+            var receipt = Path.Combine(evidence, "receipt.json");
+            Assert.Contains(RuntimeVerification.NotSeparate, await Run(1, "verify-runtime", "--receipt", receipt, "--app", _bench.App, "--app-environment", "Production", "--r8", "record-only"));
+            Assert.Contains("--r8 accepts", await Run(2, "verify-runtime", "--receipt", receipt, "--app", _bench.App, "--app-environment", "Production", "--r8", "allow"));
+            Assert.Contains("SERVICE_REPORT", await Run(2, "verify-runtime", "--receipt", receipt, "--app", _bench.App, "--app-environment", "Production", "--service-report", Path.Combine(evidence, "missing.txt")));
+            Assert.Contains("--bogus is not an option", await Run(2, "verify-runtime", "--receipt", receipt, "--app", _bench.App, "--app-environment", "Production", "--bogus", "x"));
         }
         finally { Environment.SetEnvironmentVariable("SAFEPERMIT_RUNTIME_CONNECTION", previous); }
     }

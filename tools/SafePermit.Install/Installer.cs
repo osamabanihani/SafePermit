@@ -8,14 +8,14 @@ public sealed record ProcessResult(int Exit, string Output);
 /// <summary>What was found after an operation. <c>Status</c> is INSTALLED or VERIFIED only when every check passed, whatever any process exit code was.</summary>
 public sealed record Receipt(
     string Status, string[] Problems, string Server, string Database, string Commit, string ScriptSha256, string InstallerLogin,
-    string StartKind, string[] HistoryBefore, string[] HistoryAfter, int? SqlcmdExit, string SchemaSha256, string RuntimeVerification, string Activation, string At);
+    string StartKind, string[] HistoryBefore, string[] HistoryAfter, int? SqlcmdExit, string SchemaSha256, string RuntimeVerification, string Activation, string At, string? InstallerSid = null);
 
 public static class Installer
 {
     public const string Installed = "INSTALLED", Verified = "VERIFIED", Failed = "FAILED";
     public const string StructuredSwitch = "Safety:StructuredIsolation:Enabled", DurableSwitch = "SimopsAdvisory:Durable:Enabled";
     private const string NotActivated = "Not activated. This tool never changes a switch; activation needs its own approval.";
-    private const string RuntimeOpen = "NOT VERIFIED. Run verify-runtime under the identity of the service.";
+    private const string RuntimeOpen = "NOT VERIFIED. Run verify-runtime with the connection of the service, a stated R-8 policy and the service's own identity report (document 78).";
 
     public static string SwitchLine(string key) => $"[PASS] Installation switch {key} is explicitly false.";
     public const string MigrationsLine = "[PASS] All migrations are applied.", GuardLine = "[PASS] The structured isolation plan retention guard is present and verified.";
@@ -73,7 +73,7 @@ public static class Installer
         {
             var seen = await JudgeAsync(target, appDirectory, approval.AppEnvironment, null);
             return Record(evidenceDirectory, new Receipt(seen.Problems.Count == 0 ? Verified : Failed, [.. seen.Problems], target.Server, target.Database, approval.Commit, approval.ScriptSha256, facts.Login,
-                state.Kind.ToString(), facts.History, seen.Facts.History, null, seen.Facts.SchemaSha256, RuntimeOpen, NotActivated, Now()));
+                state.Kind.ToString(), facts.History, seen.Facts.History, null, seen.Facts.SchemaSha256, RuntimeOpen, NotActivated, Now(), facts.LoginSid));
         }
 
         var baseline = await TargetReader.DataAsync(target);
@@ -92,13 +92,13 @@ public static class Installer
         catch (Exception failure) when (failure is SqlException or RefusedException or IOException)
         {
             return Record(evidenceDirectory, new Receipt(Failed, [$"sqlcmd ended with exit code {run.Exit}.", "The result could not be verified: " + failure.Message, "Nothing was rolled back or repaired. Keep both switches off and the application stopped, and inspect the database."],
-                target.Server, target.Database, approval.Commit, approval.ScriptSha256, facts.Login, state.Kind.ToString(), facts.History, [], run.Exit, "", RuntimeOpen, NotActivated, Now()));
+                target.Server, target.Database, approval.Commit, approval.ScriptSha256, facts.Login, state.Kind.ToString(), facts.History, [], run.Exit, "", RuntimeOpen, NotActivated, Now(), facts.LoginSid));
         }
         var problems = after.Problems.ToList();
         if (run.Exit != 0) problems.Insert(0, $"sqlcmd ended with exit code {run.Exit}; see sqlcmd.log.");
         var next = problems.Count == 0 ? [] : new[] { $"History now holds {after.Facts.History.Length} migration(s). Nothing was rolled back or repaired. Keep both switches off and the application stopped, remove the cause, and approve again from the observed state." };
         return Record(evidenceDirectory, new Receipt(problems.Count == 0 ? Installed : Failed, [.. problems, .. next], target.Server, target.Database, approval.Commit, approval.ScriptSha256, facts.Login,
-            state.Kind.ToString(), facts.History, after.Facts.History, run.Exit, after.Facts.SchemaSha256, RuntimeOpen, NotActivated, Now()));
+            state.Kind.ToString(), facts.History, after.Facts.History, run.Exit, after.Facts.SchemaSha256, RuntimeOpen, NotActivated, Now(), facts.LoginSid));
     }
 
     private static string Now() => DateTimeOffset.UtcNow.ToString("O");
@@ -158,38 +158,33 @@ public static class Installer
         return (seen.Problems.Count == 0, [.. seen.Problems], seen.Facts);
     }
 
-    public sealed record RuntimeResult(string Status, string Login, string[] Findings, string DeploymentCheck);
-    public const string RuntimeVerified = "RUNTIME_VERIFIED", SameIdentity = "NOT_A_SEPARATE_IDENTITY", RuntimeFailed = "RUNTIME_CHECK_FAILED";
-
     /// <summary>
-    /// The application's deployment check with the connection the service will use. It is a verification of the service only if that identity is not the installer's.
-    /// The connection string is taken from the caller's environment and is never printed or stored.
+    /// Separate blocks, each with its own provenance (document 78): the identity observed on the runtime connection, its comparison with the installer, the application's schema and guard check under it,
+    /// the privilege assessment against the R-8 policy input, and the operator-supplied service report. The connection string comes from the caller's environment and is never printed or stored.
+    /// Only RUNTIME_CHECKS_COMPLETE is success; it is neither an installation approval nor an independent verification of the service.
     /// </summary>
-    public static async Task<RuntimeResult> VerifyRuntimeAsync(Target target, string runtimeConnection, string installerLogin, string appDirectory, string appEnvironment)
+    public static async Task<RuntimeReport> VerifyRuntimeAsync(Target target, string runtimeConnection, ReceiptClaim claim, string? policy, ServiceEvidence? service, string appDirectory, string appEnvironment)
     {
         var builder = new SqlConnectionStringBuilder(runtimeConnection);
         if (!builder.DataSource.Equals(target.Server, StringComparison.OrdinalIgnoreCase) || !builder.InitialCatalog.Equals(target.Database, StringComparison.OrdinalIgnoreCase))
             throw new RefusedException("RUNTIME_TARGET", "The runtime connection names a different server or database from --server and --database.");
         builder.Pooling = false;
-        string login; bool ddl;
+        ObservedIdentity? runtime = null;
         await using (var connection = new SqlConnection(builder.ConnectionString))
         {
-            try { await connection.OpenAsync(); }
-            catch (SqlException error) { return new RuntimeResult(RuntimeFailed, "unknown", [$"The runtime connection cannot be opened (SQL error {error.Number})."], ""); }
-            await using var command = new SqlCommand("SELECT SUSER_SNAME(), ISNULL(HAS_PERMS_BY_NAME(DB_NAME(),'DATABASE','CREATE TABLE'),0) | ISNULL(HAS_PERMS_BY_NAME(DB_NAME(),'DATABASE','ALTER ANY DATABASE DDL TRIGGER'),0)", connection);
-            await using var reader = await command.ExecuteReaderAsync();
-            await reader.ReadAsync();
-            login = reader.GetString(0); ddl = reader.GetInt32(1) != 0;
+            try { await connection.OpenAsync(); runtime = await TargetReader.ObserveAsync(connection); }
+            catch (SqlException) { runtime = null; }
         }
-        var check = await ApplicationAsync(appDirectory, appEnvironment, builder.ConnectionString, "--verify-deployment");
-        var lines = string.Join("\n", check.Output.Split('\n').Select(l => l.TrimEnd('\r')).Where(l => l.StartsWith('[') || l.StartsWith("RESULT")));
-        var findings = new List<string>();
-        var passed = HasLine(check.Output, MigrationsLine) && HasLine(check.Output, GuardLine);
-        if (!passed) findings.Add("Under this identity the check did not report all migrations applied and the guard verified. Structured plans would stay unavailable to it.");
-        if (ddl) findings.Add("This identity can create tables or manage database triggers; it could remove the guard. Whether the service may hold such rights is an open decision (R-8).");
-        var same = login.Equals(installerLogin, StringComparison.OrdinalIgnoreCase);
-        if (same) findings.Add("This is the installer identity. It is not a verification of the service.");
-        return new RuntimeResult(!passed ? RuntimeFailed : same ? SameIdentity : RuntimeVerified, login, [.. findings], lines);
+        ObservedIdentity? installerNow;
+        try { installerNow = await TargetReader.ObserveAsync(target); }
+        catch (Exception failure) when (failure is SqlException or RefusedException) { installerNow = null; }
+        var deployment = "UNVERIFIABLE"; var output = "";
+        if (runtime is not null)
+        {
+            var check = await ApplicationAsync(appDirectory, appEnvironment, builder.ConnectionString, "--verify-deployment");
+            output = check.Output; deployment = RuntimeVerification.JudgeDeployment(output);
+        }
+        return RuntimeVerification.Classify(runtime, installerNow, claim, deployment, policy, service, target.Database, output);
     }
 
     public sealed record Snapshot(string Server, string Database, string DatabaseCreated, string[] History, string SchemaSha256, SortedDictionary<string, TableData> Tables);

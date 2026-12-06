@@ -11,11 +11,14 @@ namespace SafePermit.Web.Cli;
 ///   dotnet SafePermit.Web.dll --check-config         configuration only, no database needed
 ///   dotnet SafePermit.Web.dll --verify-deployment    configuration, database reachability, pending migrations, roles, first admin, platform owner
 ///   dotnet SafePermit.Web.dll --check-installation-switches   both switches that must be off before structured plans are installed are explicitly false (document 77)
+///   dotnet SafePermit.Web.dll --report-runtime-identity   prints the database identity this process connects as (one RUNTIME-IDENTITY line, no secrets; evidence for document 78, block E)
 /// Exit code 0 when nothing failed (warnings do not fail), 1 otherwise.
 /// </summary>
 public static class DeploymentChecks
 {
-    public static bool IsCheckRun(string[] args) => args.Contains("--check-config") || args.Contains("--verify-deployment") || args.Contains(InstallationSwitches);
+    public static bool IsCheckRun(string[] args) => args.Contains("--check-config") || args.Contains("--verify-deployment") || args.Contains(InstallationSwitches) || args.Contains(ReportRuntimeIdentity);
+
+    public const string ReportRuntimeIdentity = "--report-runtime-identity", IdentityReportPrefix = "RUNTIME-IDENTITY ";
 
     public const string InstallationSwitches = "--check-installation-switches";
     private static readonly string[] MustBeDisabled = [StructuredIsolationOptions.SettingName, "SimopsAdvisory:Durable:Enabled"];
@@ -36,6 +39,29 @@ public static class DeploymentChecks
                 if (bool.TryParse(configuration[key], out var enabled) && !enabled) Line("PASS", $"Installation switch {key} is explicitly false.");
                 else Line("FAIL", $"Installation switch {key} is not explicitly false.");
             }
+
+        if (args.Contains(ReportRuntimeIdentity))
+        {
+            // What the database says about this process's connection. It does not say which account or service runs the process, and it is only as trustworthy as whoever ran it.
+            using var scope = services.CreateScope();
+            var db = scope.ServiceProvider.GetService<SafePermitDbContext>();
+            if (db is null) Line("FAIL", "Database is not configured.");
+            else
+            {
+                try
+                {
+                    var connection = db.Database.GetDbConnection();
+                    if (connection.State != System.Data.ConnectionState.Open) await connection.OpenAsync();
+                    await using var command = connection.CreateCommand();
+                    command.CommandText = "SELECT DB_NAME(), SUSER_SNAME(), ORIGINAL_LOGIN(), CONVERT(varchar(200),SUSER_SID(ORIGINAL_LOGIN()),1), USER_NAME()";
+                    await using var reader = await command.ExecuteReaderAsync();
+                    await reader.ReadAsync();
+                    string? Text(int i) => reader.IsDBNull(i) ? null : reader.GetString(i);
+                    output.WriteLine(IdentityReportPrefix + System.Text.Json.JsonSerializer.Serialize(new { database = Text(0), login = Text(1), originalLogin = Text(2), originalSid = Text(3), databaseUser = Text(4) }));
+                }
+                catch (Exception) { Line("FAIL", "The identity could not be read with the configured connection."); }
+            }
+        }
 
         if (args.Contains("--verify-deployment"))
         {
