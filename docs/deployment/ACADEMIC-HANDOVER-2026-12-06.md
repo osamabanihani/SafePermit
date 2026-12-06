@@ -60,7 +60,38 @@ On a database that holds the six LEGACY migrations, with the default configurati
 
 ## 6. Final acceptance and package
 
-*Recorded after the release-freeze run on the candidate commit that contains this file.*
+Release freeze under `TESTING-POLICY.md` level R: two consecutive complete rounds of the seven groups, `--concurrency 1,1`, automatic retries 0, Release build, on the frozen commit **`b2a45c634e8d6af746ff7db6b6c6fc2886f7e0c8`** (the commit that added this file). Folder `docs/qa/academic-release/acceptance-01` (local evidence, not in git; copied into the package's evidence archive).
+
+* Started 2026-12-06 21:32:57, finished 2026-12-07 00:54:54 (local time); build exit 0, runner exit 0, empty error log.
+* HEAD was `b2a45c6` at the start, at the last step and after the run; no tracked changes and no source changes in `src`, `tests` or `tools` before or after.
+* No other acceptance ran at the same time; the runner's lock was released at the end.
+
+| Group | Round 1 | Round 2 |
+|---|---|---|
+| Frontend (Node) | 588/588 | 588/588 |
+| Server browser | 365/365 | 365/365 |
+| Backend (xUnit) | 923/923 | 923/923 |
+| Recovery | 126/126 | 126/126 |
+| E2E tasks | 13/13 | 13/13 |
+| E2E permits | 40/40 | 40/40 |
+| E2E server mode | 42/42 | 42/42 |
+
+Every group exited 0 with no failure, cancellation, skip or retry. Backend, recovery and E2E counts are read from their logs (the runner leaves the `counts` field empty for them).
+
+A temporary, process-scoped idle-sleep hold ran for the duration: acquired at 21:32:57 (thread state read back as `0x80000001`) and released at 00:54:56 when the launcher exited ("watched process exited"); no helper, launcher or runner process remained. It prevents only idle sleep, not manual sleep, lid closure or shutdown, and no independent Windows request-list check was made (that needs administrator rights). No sleep or wake event was logged during the run.
+
+SHA-256 of the main evidence files:
+
+| File | SHA-256 |
+|---|---|
+| `acceptance-01/results.json` | `d416622290b3edf99959d8a21c4bfefc3c48932bb231286f52e0a15325c4a582` |
+| `runner-01.meta` | `9c57638b8f66af1235f3a0bbdb3f42b499d9e818f0e16eb74180de622abd8b72` |
+| `runner-01.log` | `8c76cad8940b1cf8a6b07a81c999514391bf03fadb8d4a7e267f3853edf1cbda` |
+| `hold-awake-evidence/hold-acceptance-01.log` | `6a6eed640c8355047505a5c7b63cb918c3ad3b27bcdec1a74cfa2dbfb621fdba` |
+
+The full list, with each group log, is in `docs/qa/academic-release/acceptance-01-sha256.txt`. The package is built from the commit that records this section; it differs from `b2a45c6` only under `docs/`, which the packaging step checks. The package path and its checksums are given in the package's own `CHECKSUMS.sha256` and `PACKAGE-VERIFICATION.json`.
+
+This result is test evidence on disposable databases only. It is not A6 sign-off, HSE, DBA or production approval.
 
 ## Run it
 
