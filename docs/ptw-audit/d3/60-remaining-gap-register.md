@@ -296,3 +296,5 @@ Document 77, section 8.5. Owner-approved risk-based policy applied (`docs/deploy
 | S5 golden-contract comparison; S8 on a script-installed database; `INSERT`-only seal test | Not done |
 | Unreadable history gives a failure (exit 1), not a refusal; tool records `SUSER_SNAME` only, not the original login | Observed; tool behaviour unchanged; decision needed if it should change |
 | Old disposable databases (15 `SafePermit_Test_*`, 5 `SafePermit_T_*`, among them `SafePermit_Test_4c1d3c58`) | Not examined or dropped; needs approval |
+
+Document 78 (2026-12-06, documentation only): closure plan for S. `RUNTIME_VERIFIED` is returned with exit 0 even for a DDL-capable identity and is not proof of a separately authenticated service; correction designed, not implemented; `ActAs` is a compiled internal installer member, CLI isolation checked; minimum S5-1/S8-1 possible in the current harness, S8-2 and any real identity need authorization; R-8 stays undecided.

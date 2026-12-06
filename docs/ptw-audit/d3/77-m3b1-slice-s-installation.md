@@ -11,6 +11,7 @@ It replaces, for slice S, the standalone-script idea of document 72 (sections 1.
 | `tools/SafePermit.Install` | Console tool. Commands: `plan`, `artifact`, `inspect`, `apply`, `verify`, `verify-runtime`, `snapshot`, `soft-rollback-check` |
 | Application | One read-only check mode, `--check-installation-switches` |
 | Migrations | **None changed.** The tool installs the existing chain up to #11 from the idempotent script |
+| Installer, internal `Target.ActAs` | A compiled, internal member added after the acceptance of `f8e907e` (section 8.5, document 78 section 3); not reachable from the command line |
 
 The tool has no rollback, force, repair, clean-up, database-creation, permission or activation command. It does not install a subset of the chain and has no standalone SQL.
 
@@ -86,7 +87,7 @@ dotnet run --project tools/SafePermit.Install -c Release --no-build -- apply --s
 $env:SAFEPERMIT_RUNTIME_CONNECTION = '<connection the service will use>'; dotnet run --project tools/SafePermit.Install -c Release --no-build -- verify-runtime --server <server> --database <database> --receipt <evidence>\receipt.json --app <app folder> --app-environment <name>
 ```
 
-`verify-runtime` is a verification of the service only when run so that the connection signs in as the service's identity. The same identity as the installer gives `NOT_A_SEPARATE_IDENTITY`.
+`verify-runtime` is a verification of the service only when run so that the connection signs in as the service's identity. The same identity as the installer gives `NOT_A_SEPARATE_IDENTITY`. **Read `RUNTIME_VERIFIED` narrowly (document 78, section 1):** it means that a connection with a different login name saw all migrations and the guard. It does not prove that the connection is the service's, and it is returned, with exit 0, even when the identity has DDL rights (only a finding is added).
 
 **Activation** is not part of this procedure and needs a separate approval.
 
@@ -99,7 +100,7 @@ $env:SAFEPERMIT_RUNTIME_CONNECTION = '<connection the service will use>'; dotnet
 
 ## 6. Limitations
 
-* Every database test ran under one integrated login that creates, owns and drops disposable databases. **No restricted installer or runtime principal was exercised.** Missing permissions are tested only as constructed facts; that SQL Server reports them so for a real principal is not shown.
+* Every database test ran under one integrated login that creates, owns and drops disposable databases. **No restricted login of the tool or of a service was exercised** (section 8.5 later observed database users without a login through `EXECUTE AS`, which is not that). Missing permissions are tested only as constructed facts; that SQL Server reports them so for a real principal is not shown.
 * The switch check reads the application's configuration **as the process started by the tool sees it** (the files in the application folder and the operator's environment). Settings that only the real service receives are not seen.
 * Other sessions are checked before execution; nothing prevents a connection arriving afterwards.
 * The new-database path was tested on databases created empty by EF. A database created by other means may differ in database options, which are neither compared nor set.
@@ -121,7 +122,7 @@ $env:SAFEPERMIT_RUNTIME_CONNECTION = '<connection the service will use>'; dotnet
 | 6 | Runtime identity: no DDL rights (R-8), and the grant that lets it read the guard (expected `VIEW DEFINITION` on the database; untested) | DBA |
 | 7 | Retention, export and destruction rules for plan and audit history (R-7); row-level protection (R-4) | Owner + DBA + HSE |
 | 8 | Supported previous application build (R-6) | Owner |
-| 9 | Activation, only after a separate-identity `RUNTIME_VERIFIED` result | Owner + HSE |
+| 9 | Activation, only after a separate-identity runtime check that meets the corrected completion rule of document 78, section 2 (the current `RUNTIME_VERIFIED` is not sufficient) | Owner + HSE |
 
 **Undecided, so the tool refuses or does not offer them:** plan rows at an unguarded #10; SQL authentication for the installer; other database-level DDL triggers; other SQL Server versions or compatibility levels.
 
@@ -218,9 +219,9 @@ The first measurement of the schema pins failed on a collation conflict in the c
 
 Authorized by the owner for restricted-identity testing only, inside one new disposable database per test, with database users WITHOUT LOGIN, database-scoped grants and `EXECUTE AS` with `REVERT`. No server login, server role or server-level grant; no existing database; `SafePermit_Test_4c1d3c58` and the other old databases untouched.
 
-**Level (document `docs/deployment/TESTING-POLICY.md`, applied first).** Tests added plus one internal hook in the installer, with no change to production behaviour. Selected T/I: build, the new tests, then the whole backend group **once**, and the documentation checks. No seven-group round and no two rounds were run. The acceptance of section 8.1 covers the installer as of `f8e907e` only; it does not cover this code.
+**Level (document `docs/deployment/TESTING-POLICY.md`, applied first).** Tests added plus one **compiled internal change to the installer assembly** (the hook below), with no change to behaviour when it is unset; it is not literally "tests only". Selected T/I: build, the new tests, then the whole backend group **once**, and the documentation checks. No seven-group round and no two rounds were run. The acceptance of section 8.1 covers the installer as of `f8e907e` only; it does not cover this code.
 
-**Hook.** `Target.ActAs` is internal, visible to the test project only, and not reachable from the command line. The connection then runs `EXECUTE AS USER` before reading. It only lowers rights; it is refused unless the database name starts with `SafePermit_Test_` and the user name matches `sp_t_*`. It adds no grant, retry or escalation.
+**Hook.** `Target.ActAs` is compiled into `SafePermit.Install.dll` as an internal member, visible to the test project through `InternalsVisibleTo`, and not reachable from the command line (checked in document 78, section 3). The connection then runs `EXECUTE AS USER` before reading. It only lowers rights; it is refused unless the database name starts with `SafePermit_Test_` and the user name matches `sp_t_*`. It adds no grant, retry or escalation.
 
 | Principal (no login) | Rights in the database |
 |---|---|
@@ -241,7 +242,7 @@ Authorized by the owner for restricted-identity testing only, inside one new dis
 | Verified script without the rights | Run as `sp_t_runtime` it stops before the first migration (history stays at #6); as `sp_t_ddl_notrigger` it stops at #10, nothing of #11 remains and the state is the recognised unsealed #10, which the owner completes with the recovery approval. This tests the script under reduced rights, not the tool's own execution |
 | Runtime identity without DDL | `sp_t_runtime`, `sp_t_runtime_view`, `sp_t_runtime_deny` are denied create, alter and drop of tables, disable and drop of the guard and creation of database triggers; data reads and writes still work; the guard, history and catalog are unchanged. `sp_t_ddl` can disable and re-enable the guard; `sp_t_ddl_notrigger` cannot |
 | Guard visibility versus missing protection | The application's own check on a connection acting as each user: intact guard: data roles only `GUARD:UNVERIFIABLE`, with `VIEW DEFINITION` verified, with `DENY` unverifiable and never `GUARD:MISSING`. Guard disabled: `GUARD:DISABLED` for those who can see it, unverifiable for the others. Guard dropped: `GUARD:MISSING` only for those who can see definitions, unverifiable for the others |
-| Installer success is not runtime verification | Both the `INSTALLED` and the `VERIFIED` receipts say `NOT VERIFIED`; `verify-runtime` with the installer's own connection is `NOT_A_SEPARATE_IDENTITY`, and the login it reports is the one the server returned for that connection, not the name supplied as the installer's |
+| Installer success is not runtime verification | Both the `INSTALLED` and the `VERIFIED` receipts say `NOT VERIFIED`; `verify-runtime` with the installer's own connection is `NOT_A_SEPARATE_IDENTITY`, and the login it reports is the one the server returned for that connection, not the name supplied as the installer's. `RUNTIME_VERIFIED` itself was obtained by supplying `"someone-else"` as the installer name for the same connection: that tests the comparison and the output, **not a separately authenticated identity** (document 78, section 1) |
 | Identity binding | The tool records `SUSER_SNAME()`. Under `EXECUTE AS USER` without a login that returns a SID-like name different from the original login while `ORIGINAL_LOGIN()` stays the owner. The tool does not record the original login. A connection string cannot impersonate, so `verify-runtime` cannot be given an impersonated session; this is shown as a fact of SQL Server, not as a test of the tool |
 
 **What this does not show.** A user without a login reached by `EXECUTE AS` is not proof that a separately launched application, `sqlcmd` or command line authenticated as that user, so **full service-identity verification is not claimed**. The server-level right to see sessions cannot be held by such a user, so no principal here passes the session check and a successful run by an installer with exactly the sufficient rights was not shown. `RUNTIME_VERIFIED` was reached only by supplying a different name for the same connection. Metadata that a user cannot see may make a database look empty to the preflight (`sp_t_nothing`, `sp_t_runtime_deny`), always together with missing-right refusals.
