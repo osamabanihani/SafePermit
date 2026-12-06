@@ -12,6 +12,12 @@ public sealed class RefusedException(string code, string message) : Exception(me
 /// <summary>One server and one database, both named by the operator. There is no default for either, and some names are refused before any connection is opened.</summary>
 public sealed record Target(string Server, string Database, bool TrustServerCertificate)
 {
+    /// <summary>
+    /// For the disposable-database tests only (document 77, section 8.5): the connection acts as this database user that has no login, so that the real preflight and refusals can be observed with restricted rights.
+    /// It can only lower rights, it is not reachable from the command line, and it is refused for any database that is not named SafePermit_Test_*.
+    /// </summary>
+    internal string? ActAs { get; init; }
+
     private static readonly string[] Refused = ["SafePermit_Dev", "master", "model", "msdb", "tempdb"];
 
     public static Target Create(string? server, string? database, bool trustServerCertificate)

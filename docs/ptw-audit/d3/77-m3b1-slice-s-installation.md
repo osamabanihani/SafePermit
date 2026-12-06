@@ -125,7 +125,7 @@ $env:SAFEPERMIT_RUNTIME_CONNECTION = '<connection the service will use>'; dotnet
 
 **Undecided, so the tool refuses or does not offer them:** plan rows at an unguarded #10; SQL authentication for the installer; other database-level DDL triggers; other SQL Server versions or compatibility levels.
 
-### 7.1 Proposed least-privilege testing — not authorized, not done
+### 7.1 Least-privilege testing — authorized later and done in part (section 8.5)
 
 Scope proposed, **inside one harness-created `SafePermit_Test_*` database only, dropped with it**:
 
@@ -207,9 +207,56 @@ The first measurement of the schema pins failed on a collation conflict in the c
 |---|---|
 | S1 | Covered: empty and #6–#9 with synthetic LEGACY data, through `sqlcmd`; rerun changes nothing |
 | S2 | Covered: injected failure in each of #7–#11 from #6, then completion |
-| S3 | **Not done** with a restricted principal. A blocking trigger stands in for the missing permission at #11 |
-| S4 | **Not done** (needs the scope of section 7.1) |
+| S3 | Partly (section 8.5): the verified script run as a user denied the trigger right stops at #10 with nothing of #11 left, and the owner then completes it. Not a real login or service |
+| S4 | Partly (section 8.5): the application's own guard check under data roles, with `VIEW DEFINITION` and with `DENY`, and with the guard intact, disabled and missing. Through `EXECUTE AS` only |
 | S5 | Partly: after installation from #6 the application serves the isolation and permit lists with both switches off and writes no feature rows. The golden contract comparison was not repeated against that database |
 | S6 | Covered for the refused states listed in the tests |
-| S7 | **Not done** for a second identity |
+| S7 | **Not done**: no separately authenticated identity exists in this environment |
 | S8 | Not repeated on a script-installed database. The script has no rollback; the installed schema and guard are required to match the pins taken from EF-built ones |
+
+### 8.5 Restricted identities (2026-12-06)
+
+Authorized by the owner for restricted-identity testing only, inside one new disposable database per test, with database users WITHOUT LOGIN, database-scoped grants and `EXECUTE AS` with `REVERT`. No server login, server role or server-level grant; no existing database; `SafePermit_Test_4c1d3c58` and the other old databases untouched.
+
+**Level (document `docs/deployment/TESTING-POLICY.md`, applied first).** Tests added plus one internal hook in the installer, with no change to production behaviour. Selected T/I: build, the new tests, then the whole backend group **once**, and the documentation checks. No seven-group round and no two rounds were run. The acceptance of section 8.1 covers the installer as of `f8e907e` only; it does not cover this code.
+
+**Hook.** `Target.ActAs` is internal, visible to the test project only, and not reachable from the command line. The connection then runs `EXECUTE AS USER` before reading. It only lowers rights; it is refused unless the database name starts with `SafePermit_Test_` and the user name matches `sp_t_*`. It adds no grant, retry or escalation.
+
+| Principal (no login) | Rights in the database |
+|---|---|
+| `sp_t_nothing` | none |
+| `sp_t_runtime` | `db_datareader`, `db_datawriter` |
+| `sp_t_runtime_view` | the same, `GRANT VIEW DEFINITION` |
+| `sp_t_runtime_deny` | the same, `DENY VIEW DEFINITION` |
+| `sp_t_ddl` | `db_ddladmin`, data roles |
+| `sp_t_ddl_notrigger` | the same, `DENY ALTER ANY DATABASE DDL TRIGGER` |
+| `sp_t_ddl_only` | `db_ddladmin` only (added to the proposal: it cannot read the history) |
+
+**Results (six tests, all passed).**
+
+| Question | Result |
+|---|---|
+| Missing installer rights refused without partial change | The real `inspect` preflight and the real `apply`, acting as each principal, report exactly the missing rights and refuse before any execution: nothing, runtime and deny lack schema, trigger and definition rights and the session right; the view user lacks schema and trigger rights; `sp_t_ddl` lacks `VIEW DEFINITION`; `sp_t_ddl_notrigger` lacks the trigger right and `VIEW DEFINITION`. No evidence folder; history, catalog hash and the retention manifest unchanged after every refusal. The harness owner lacks none (it is an instance administrator) |
+| Unreadable history | `sp_t_ddl_only` cannot read `__EFMigrationsHistory`: `apply` ends with SQL error 229 before execution. This is an **exit 1 failure, not a refusal**; nothing was executed. Not changed |
+| Verified script without the rights | Run as `sp_t_runtime` it stops before the first migration (history stays at #6); as `sp_t_ddl_notrigger` it stops at #10, nothing of #11 remains and the state is the recognised unsealed #10, which the owner completes with the recovery approval. This tests the script under reduced rights, not the tool's own execution |
+| Runtime identity without DDL | `sp_t_runtime`, `sp_t_runtime_view`, `sp_t_runtime_deny` are denied create, alter and drop of tables, disable and drop of the guard and creation of database triggers; data reads and writes still work; the guard, history and catalog are unchanged. `sp_t_ddl` can disable and re-enable the guard; `sp_t_ddl_notrigger` cannot |
+| Guard visibility versus missing protection | The application's own check on a connection acting as each user: intact guard: data roles only `GUARD:UNVERIFIABLE`, with `VIEW DEFINITION` verified, with `DENY` unverifiable and never `GUARD:MISSING`. Guard disabled: `GUARD:DISABLED` for those who can see it, unverifiable for the others. Guard dropped: `GUARD:MISSING` only for those who can see definitions, unverifiable for the others |
+| Installer success is not runtime verification | Both the `INSTALLED` and the `VERIFIED` receipts say `NOT VERIFIED`; `verify-runtime` with the installer's own connection is `NOT_A_SEPARATE_IDENTITY`, and the login it reports is the one the server returned for that connection, not the name supplied as the installer's |
+| Identity binding | The tool records `SUSER_SNAME()`. Under `EXECUTE AS USER` without a login that returns a SID-like name different from the original login while `ORIGINAL_LOGIN()` stays the owner. The tool does not record the original login. A connection string cannot impersonate, so `verify-runtime` cannot be given an impersonated session; this is shown as a fact of SQL Server, not as a test of the tool |
+
+**What this does not show.** A user without a login reached by `EXECUTE AS` is not proof that a separately launched application, `sqlcmd` or command line authenticated as that user, so **full service-identity verification is not claimed**. The server-level right to see sessions cannot be held by such a user, so no principal here passes the session check and a successful run by an installer with exactly the sufficient rights was not shown. `RUNTIME_VERIFIED` was reached only by supplying a different name for the same connection. Metadata that a user cannot see may make a database look empty to the preflight (`sp_t_nothing`, `sp_t_runtime_deny`), always together with missing-right refusals.
+
+**Remaining S5 and S8 gaps.** S5: the LEGACY contract after installation was exercised through two lists and the absence of feature rows; it was not compared with the golden baseline. S8: the seal and the insert that names it were not repeated on a database installed from the script, and the `INSERT`-only principal of the original proposal (`sp_t_insert`) was not created, so the seal defect is still reproduced only under the harness identity.
+
+**Runs.** `identity-targeted-1` (one of six failed: it assumed the owner lacks the session right), `-2` (failed: it assumed `db_ddladmin` includes `VIEW DEFINITION`), `-3` (passed); both were mistakes of expectation, corrected from measurement without relaxing any check. The whole backend group then ran once on the Release build: 909 passed, 0 failed (903 before, plus these six); build 0 warnings and 0 errors; documentation checks 99 of 99. The measurement test (`identity-probe.txt`) was temporary and is not committed. Fifteen `SafePermit_Test_*` and five `SafePermit_T_*` databases exist on the instance, among them `SafePermit_Test_4c1d3c58`; none was examined or dropped.
+
+| Evidence file | SHA-256 |
+|---|---|
+| `identity-probe.txt` | `3d80b20945d153689540f50198711aada4002c1e32fa76c7b48c1a5e5a25966d` |
+| `identity-probe-run-1.log` | `5999030c6cd707178f640923f4bbc555efb72e25168a002cca12aca9674fb6ae` |
+| `identity-targeted-1.log` | `c8f8d7d776b1b79900444afb05529581bb195e9005b2954877cda20818ec3793` |
+| `identity-targeted-2.log` | `d9bfcc214e3987f46f242ce768690624e86ee619f6b82a40f16dc3542e6c40a8` |
+| `identity-targeted-3.log` | `5cd5833f98545ba46142622c2ca0670bdb421e00338cc5dff9696bcf1cd1d7a7` |
+| `identity-build.log` | `8f5042a8f55c3c47b49b89c09ad2c6c728a0f11e10c35d9c9c07e196002dbb7e` |
+| `identity-backend-full.log` | `bd1053b309c106705c65ec60685e240a6abd41cbc09de6c9351c2131265268c1` |
+| `identity-docs.log` | `db01d5d704b8b0abc24ce788a9929a3e1f9aadc750938fdb02d7b1bfe24a2bcf` |

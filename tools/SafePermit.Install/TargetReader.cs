@@ -43,6 +43,15 @@ public static class TargetReader
             await connection.DisposeAsync();
             throw new RefusedException("WRONG_DATABASE", $"The connection reached {name}, not {target.Database}.");
         }
+        if (target.ActAs is { } user)
+        {
+            if (!target.Database.StartsWith("SafePermit_Test_", StringComparison.Ordinal) || !Regex.IsMatch(user, @"\Asp_t_[a-z0-9_]{1,40}\z"))
+            {
+                await connection.DisposeAsync();
+                throw new RefusedException("ACT_AS", "Acting as another database user is only for disposable test databases.");
+            }
+            await RowsAsync(connection, $"EXECUTE AS USER = N'{user}'; SELECT 1");   // lasts until this unpooled connection is closed
+        }
         return connection;
     }
 

@@ -36,6 +36,40 @@ internal sealed class InstallDatabase : IAsyncDisposable
 
     public Task ExecAsync(string sql) => Retention.ExecAsync(Connection, sql);
     public Task<int> CountAsync(string sql) => Retention.ScalarAsync<int>(Connection, sql);
+    /// <summary>
+    /// Database users without a login, created inside this one disposable database and dropped with it. Document 77, section 8.5: they are a way to observe restricted rights through
+    /// EXECUTE AS; they do not show that a separately launched process authenticated as them.
+    /// </summary>
+    public const string PrincipalsSql = """
+CREATE USER sp_t_nothing WITHOUT LOGIN;
+CREATE USER sp_t_runtime WITHOUT LOGIN; ALTER ROLE db_datareader ADD MEMBER sp_t_runtime; ALTER ROLE db_datawriter ADD MEMBER sp_t_runtime;
+CREATE USER sp_t_runtime_view WITHOUT LOGIN; ALTER ROLE db_datareader ADD MEMBER sp_t_runtime_view; ALTER ROLE db_datawriter ADD MEMBER sp_t_runtime_view; GRANT VIEW DEFINITION TO sp_t_runtime_view;
+CREATE USER sp_t_runtime_deny WITHOUT LOGIN; ALTER ROLE db_datareader ADD MEMBER sp_t_runtime_deny; ALTER ROLE db_datawriter ADD MEMBER sp_t_runtime_deny; DENY VIEW DEFINITION TO sp_t_runtime_deny;
+CREATE USER sp_t_ddl WITHOUT LOGIN; ALTER ROLE db_ddladmin ADD MEMBER sp_t_ddl; ALTER ROLE db_datareader ADD MEMBER sp_t_ddl; ALTER ROLE db_datawriter ADD MEMBER sp_t_ddl;
+CREATE USER sp_t_ddl_notrigger WITHOUT LOGIN; ALTER ROLE db_ddladmin ADD MEMBER sp_t_ddl_notrigger; ALTER ROLE db_datareader ADD MEMBER sp_t_ddl_notrigger; ALTER ROLE db_datawriter ADD MEMBER sp_t_ddl_notrigger; DENY ALTER ANY DATABASE DDL TRIGGER TO sp_t_ddl_notrigger;
+CREATE USER sp_t_ddl_only WITHOUT LOGIN; ALTER ROLE db_ddladmin ADD MEMBER sp_t_ddl_only;
+""";
+
+    public Task CreatePrincipalsAsync() { Assert.StartsWith("SafePermit_Test_", Name, StringComparison.Ordinal); return ExecAsync(PrincipalsSql); }
+
+    /// <summary>Runs the work on one connection of this database that acts as the given user, and always reverts before the connection is closed.</summary>
+    public async Task AsUserAsync(string user, Func<SqlConnection, Task> work)
+    {
+        Assert.StartsWith("SafePermit_Test_", Name, StringComparison.Ordinal);
+        await using var connection = new SqlConnection(Connection);
+        await connection.OpenAsync();
+        await Retention.ExecAsync(connection, $"EXECUTE AS USER = N'{user}'");
+        try { await work(connection); }
+        finally { await Retention.ExecAsync(connection, "REVERT"); }
+    }
+
+    /// <summary>Null when the statement was allowed, otherwise the SQL Server error number.</summary>
+    public static async Task<int?> TryAsync(SqlConnection connection, string sql)
+    {
+        try { await Retention.ExecAsync(connection, sql); return null; }
+        catch (SqlException error) { return error.Number; }
+    }
+
     public async Task<string[]> HistoryAsync() => (await TargetReader.ReadAsync(Target)).History;
 
     /// <summary>

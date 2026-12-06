@@ -284,3 +284,15 @@ Document 77. Authorized for engineering and disposable-database testing only. **
 | Plan rows at an unguarded #10; SQL authentication for the installer; other SQL Server versions | No decision; refused or not offered |
 | Leftover disposable database `SafePermit_Test_4c1d3c58` from a stopped probe | Not dropped; needs approval |
 | Seal and guard limits, stale class summary in #11, DBA and HSE approval | Unchanged |
+
+### Slice S - restricted identities and testing policy (2026-12-06) - local commit; backend group once, no full rounds
+
+Document 77, section 8.5. Owner-approved risk-based policy applied (`docs/deployment/TESTING-POLICY.md`, linked from AGENTS and README); this change was verified at level T/I: new tests plus the whole backend group once (909 passed) and documentation checks (99 of 99). Not covered by the acceptance of `f8e907e`.
+
+| Open | State |
+|---|---|
+| Real service identity (application, `sqlcmd`, command line authenticated as a restricted login) | Not tested; users without login and `EXECUTE AS` do not prove it; server logins are outside the authorization |
+| Server-level right to see sessions; an installer with exactly sufficient rights | Not shown; no database user can hold it |
+| S5 golden-contract comparison; S8 on a script-installed database; `INSERT`-only seal test | Not done |
+| Unreadable history gives a failure (exit 1), not a refusal; tool records `SUSER_SNAME` only, not the original login | Observed; tool behaviour unchanged; decision needed if it should change |
+| Old disposable databases (15 `SafePermit_Test_*`, 5 `SafePermit_T_*`, among them `SafePermit_Test_4c1d3c58`) | Not examined or dropped; needs approval |
