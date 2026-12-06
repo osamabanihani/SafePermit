@@ -268,6 +268,10 @@ $env:Configuration = "Release"; node --test tests/server/a2-demo-disclosure.test
 
 A browser test that is skipped or unable to launch does **not** count as a verified run.
 
+### Select verification by risk
+
+The owner-approved [risk-based testing policy](docs/deployment/TESTING-POLICY.md) governs future changes: documentation checks for prose-only edits; focused regressions for bounded slices; affected groups and journeys at integration checkpoints; one complete seven-group round at a stable high-risk milestone; two complete rounds at the final release freeze. Do not run two whole-project rounds after every intermediate code commit, or the complete frontend group after every documentation edit. Record the selected level, affected coverage and outstanding acceptance honestly. Tests, assertions, safety coverage and failed evidence remain intact. Do not interrupt an already-running acceptance to change policy.
+
 ### The acceptance runner
 
 `tools/test-acceptance.cjs` runs the whole suite in a fixed order, one group at a time, with **no retries and no skips**. A round is seven groups: front end, server/browser, backend, recovery, and the three end-to-end scripts. The backend and recovery groups run with `--no-build --no-restore`, so **build Release first**.
@@ -279,7 +283,7 @@ node tools/test-acceptance.cjs --out docs/qa/<name>/acceptance-01 --concurrency 
 
 - `--out` must be a **new** folder inside `docs/qa`; the runner refuses to reuse one. `docs/qa/*` is git-ignored, so evidence is never committed (only `docs/qa/phase4/source-inventory.json` is tracked and must stay).
 - `--concurrency` gives the browser-file concurrency (1 or 2) of each round, comma-separated: `1,1` is two rounds at concurrency 1. The default is `1,2`. A single value runs one round.
-- Plan about 100 minutes for two rounds at `1,1` on the project machine. Keep the computer awake: a machine that sleeps mid-run produces an interrupted run.
+- Full acceptance is expensive and duration depends on the current suite and machine; recent runs can take several hours. Use the risk-based policy to select when it is required. Keep the computer awake: a machine that sleeps mid-run produces an interrupted run.
 - Only one runner may run at a time. It holds the lock `safepermit-qa-acceptance.lock.json` in your temporary folder (`%TEMP%`) and refuses to start while that file exists.
 
 **What it writes into the `--out` folder**
