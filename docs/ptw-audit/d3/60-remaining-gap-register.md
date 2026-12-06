@@ -293,8 +293,20 @@ Document 77, section 8.5. Owner-approved risk-based policy applied (`docs/deploy
 |---|---|
 | Real service identity (application, `sqlcmd`, command line authenticated as a restricted login) | Not tested; users without login and `EXECUTE AS` do not prove it; server logins are outside the authorization |
 | Server-level right to see sessions; an installer with exactly sufficient rights | Not shown; no database user can hold it |
-| S5 golden-contract comparison; S8 on a script-installed database; `INSERT`-only seal test | Not done |
+| S5 golden-contract comparison; S8 on a script-installed database; `INSERT`-only seal test | S5-1 and S8-1 done in the closure slice (below); `INSERT`-only seal test (S8-2) not done |
 | Unreadable history gives a failure (exit 1), not a refusal; tool records `SUSER_SNAME` only, not the original login | Observed; tool behaviour unchanged; decision needed if it should change |
 | Old disposable databases (15 `SafePermit_Test_*`, 5 `SafePermit_T_*`, among them `SafePermit_Test_4c1d3c58`) | Not examined or dropped; needs approval |
 
-Document 78 (2026-12-06, documentation only): closure plan for S. `RUNTIME_VERIFIED` is returned with exit 0 even for a DDL-capable identity and is not proof of a separately authenticated service; correction designed, not implemented; `ActAs` is a compiled internal installer member, CLI isolation checked; minimum S5-1/S8-1 possible in the current harness, S8-2 and any real identity need authorization; R-8 stays undecided.
+Document 78 (2026-12-06, documentation only): closure plan for S. `RUNTIME_VERIFIED` is returned with exit 0 even for a DDL-capable identity and is not proof of a separately authenticated service; correction designed, then implemented in the closure slice below; `ActAs` is a compiled internal installer member, CLI isolation checked; minimum S5-1/S8-1 possible in the current harness, S8-2 and any real identity need authorization; R-8 stays undecided.
+
+### Slice S - closure (2026-12-06) - one complete round on 9401c6b; disposable databases only
+
+Documents 77 (section 8.6) and 78. `6e7590f` separates `verify-runtime` into five blocks with an explicit `--r8` input that has no default and an operator-supplied `--service-report`; missing policy or evidence can no longer end in exit 0 (new exits 3 incomplete and 4 policy pending); `RUNTIME_VERIFIED` and `NOT_A_SEPARATE_IDENTITY` are retired. S5-1 (golden LEGACY contract after installation by the tool) and S8-1 (seal on a tool-installed database, including correctly formatted `SqlBulkCopy`) done. `acceptance-03` on `6e7590f` failed (backend 922 of 923, session-count timing in a test helper, fixed in `9401c6b`, test code only); `acceptance-04` on `9401c6b` was interrupted by a system sleep (lid or button) and is not evidence either way. `acceptance-05` on `9401c6b`: **one round under the risk-based policy, runner exit 0**; frontend 588, server browser 365, backend 923, recovery 126, E2E 13/40/42; no failure, cancellation or skip. A temporary process-scoped idle-sleep hold was used for that run and released. Nothing installed or activated.
+
+| Open | State |
+|---|---|
+| R-8 runtime-DDL policy | Undecided (DBA); without it `verify-runtime` can never complete (at best `RUNTIME_POLICY_PENDING`, exit 4) |
+| Real separately authenticated service identity; block E against a real service | Not tested; needs a server login or account, not authorized. `RUNTIME_CHECKS_COMPLETE` never reached here |
+| S5-2 (production-sized or real database), S8-2 (`INSERT`-only principal), S8-3 (real login or separate process) | Not done; each needs separate authorization |
+| Approvals of document 77, section 7 (DBA, owner, HSE) | Not given; no installation or activation |
+| Old disposable databases, including `SafePermit_Test_4c1d3c58` | Not examined or dropped; needs approval |
