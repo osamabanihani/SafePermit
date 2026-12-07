@@ -147,6 +147,7 @@ test('account security page: status, new codes, replacement, unknown outcomes, l
     await click('newCodes');
     await b.until(() => document.activeElement?.textContent === 'Confirm it is you', 'focus on the step heading');
     assert.match(await b.eval(() => document.querySelector('#account-security .sp-account-security__warn').textContent), /stop working/);
+    await shot('a-reauth-en-light');
     await b.key('Tab');
     assert.equal(await b.eval(() => document.activeElement.id), 'spSecPassword', 'Tab reaches the password');
     await b.key('Tab');
@@ -218,20 +219,21 @@ test('account security page: status, new codes, replacement, unknown outcomes, l
     await intercept([{ url: '/api/auth/mfa/recovery-codes', method: 'POST', stage: 'Response', action: 'fail', times: 1 }]);
     await click('newCodes');
     await reauth(ADA_PASSWORD, await adaApp.next());
-    await untilMessage(/could not be shown and cannot be retrieved/, 'saved but not shown');
+    await untilMessage(/recovery codes on your account were replaced after this request was sent/, 'changed, codes not shown');
     await stopIntercepting();
     assert.equal(posts['recovery-codes'], 1, 'not repeated');
     assert.notEqual((await status()).data.recoveryCodesSetAt, s0.recoveryCodesSetAt, 'the state shows the codes were replaced');
     assert.equal(await b.eval(() => !!document.querySelector('.sp-account-security__after [data-sec-text="newCodes"]')), true, 'a new set is offered, not made');
     await shot('c1-codes-saved-not-shown');
 
-    // C2. Server reports an unknown outcome for a request that never reached it: not saved.
+    // C2. Server reports an unknown outcome for a request that never reached it: unchanged state is only "not confirmed", never "not saved".
     s0 = (await status()).data;
     resetPosts();
     await intercept([{ url: '/api/auth/mfa/recovery-codes', method: 'POST', stage: 'Request', action: 'fulfill', status: 500, body: unconfirmed, times: 1 }]);
     await click('newCodes');
     await reauth(ADA_PASSWORD, '123456');
-    await untilMessage(/was not saved/, 'not saved');
+    await untilMessage(/has not confirmed this change/, 'not confirmed');
+    assert.equal(await b.eval(() => !!document.querySelector('.sp-account-security__after [data-sec-text="checkAgain"]')), true, 'only a check is offered');
     await stopIntercepting();
     assert.equal(posts['recovery-codes'], 1, 'not repeated');
     assert.equal((await status()).data.recoveryCodesSetAt, s0.recoveryCodesSetAt);
@@ -249,7 +251,7 @@ test('account security page: status, new codes, replacement, unknown outcomes, l
     await stopIntercepting();
     assert.equal(posts['recovery-codes'], 1, 'not repeated');
     await b.eval(() => document.querySelector('.sp-account-security__after [data-sec-text="checkAgain"]').click());
-    await untilMessage(/was not saved/, 'check again resolves it');
+    await untilMessage(/has not confirmed this change/, 'check again still cannot confirm an unchanged state');
     assert.equal(posts['recovery-codes'], 1, 'checking again sent no change');
 
     // C4. Replacement saved, the answer replaced by "unconfirmed", and the re-issued sign-in cookie never arrives (deleted while the answer
@@ -285,7 +287,7 @@ test('account security page: status, new codes, replacement, unknown outcomes, l
     await intercept([{ url: '/api/auth/mfa/authenticator/confirm', method: 'POST', stage: 'Response', action: 'fulfill', status: 500, body: unconfirmed, keepHeaders: true, times: 1 }]);
     const stepD = stepNow();
     await confirmNew(totp(base32(keyD), stepD));
-    await untilMessage(/new authenticator app was saved, but its recovery codes could not be shown/, 'factor saved, codes not shown');
+    await untilMessage(/authenticator app on your account was replaced after this request was sent/, 'factor changed, codes not shown');
     await stopIntercepting();
     assert.equal(posts['authenticator/confirm'], 1, 'not repeated');
     assert.notEqual((await status()).data.factorSetAt, s0.factorSetAt);
@@ -296,6 +298,46 @@ test('account security page: status, new codes, replacement, unknown outcomes, l
     await b.until(() => document.querySelectorAll('.sp-account-security__codes code').length === 10, 'codes after the saved-but-unshown replacement');
     secrets.push(...await shownCodes());
     await finishCodes();
+    await ready();
+
+    // C6. The answer is lost while the original request is still on its way: the status read finishes before the change commits.
+    //     The page must say "not confirmed", and a later check must find the change. The request is taken out of the browser, failed for
+    //     the page, and delivered to the server afterwards with the same cookies and antiforgery header, as a slow network would.
+    resetPosts();
+    let held = null;
+    await intercept([{ url: '/api/auth/mfa/recovery-codes', method: 'POST', stage: 'Request', action: 'fail', times: 1, onHit: () => { held = 'pending'; } }]);
+    b.on('Fetch.requestPaused', msg => { if (held === 'pending' && msg.params.request.url.endsWith('/api/auth/mfa/recovery-codes')) held = msg.params.request; });
+    s0 = (await status()).data;
+    await click('newCodes');
+    await reauth(ADA_PASSWORD, await adaApp.next());
+    await untilMessage(/has not confirmed this change/, 'not confirmed while the request is still travelling');
+    await stopIntercepting();
+    assert.ok(held && held.postData, 'the held request');
+    const jar = (await b.command('Network.getCookies', { urls: [host.origin + '/'] })).cookies.map(c => c.name + '=' + c.value).join('; ');
+    const csrfHeader = Object.entries(held.headers).find(([k]) => k.toLowerCase() === 'x-csrf-token')[1];
+    const late = await fetch(held.url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfHeader, Cookie: jar }, body: held.postData });
+    assert.equal(late.status, 200, 'the late request was accepted by the server');
+    await late.arrayBuffer();
+    assert.notEqual((await status()).data.recoveryCodesSetAt, s0.recoveryCodesSetAt);
+    await b.eval(() => document.querySelector('.sp-account-security__after [data-sec-text="checkAgain"]').click());
+    await untilMessage(/recovery codes on your account were replaced after this request was sent/, 'a later check finds the change');
+    assert.equal(posts['recovery-codes'], 1, 'the page never resent it');
+
+    // C7. Another signed-in device changes the codes while this page's request is lost (and never arrives): the page must not claim the
+    //     change as its own beyond "unless you did this on another device".
+    const other = session(host.origin);
+    assert.equal((await other.call('POST', '/api/auth/login', { email: 'ada@t.test', password: ADA_PASSWORD })).mfa, 'CODE_REQUIRED');
+    await other.call('POST', '/api/auth/mfa/challenge', { code: await adaApp.next() });
+    resetPosts();
+    const otherCode = await adaApp.next();
+    await intercept([{ url: '/api/auth/mfa/recovery-codes', method: 'POST', stage: 'Request', action: 'fail', times: 1,
+      onHit: async () => { await other.call('POST', '/api/auth/mfa/recovery-codes', { currentPassword: ADA_PASSWORD, code: otherCode }); } }]);
+    await ready();
+    await click('newCodes');
+    await reauth(ADA_PASSWORD, '123456'); // never reaches the server
+    await untilMessage(/Unless you created new codes on another device at the same time/, 'a concurrent change is reported conservatively');
+    await stopIntercepting();
+    assert.equal(posts['recovery-codes'], 1, 'not repeated');
     await ready();
 
     // ============================================================ D. Expired session, lockout and limiter answers
@@ -342,6 +384,7 @@ test('account security page: status, new codes, replacement, unknown outcomes, l
     await shot('e-status-ar-dark-phone');
     await click('add');
     assert.equal(await b.eval(() => document.getElementById('spSecCode')), null, 'no current code is asked when there is no factor');
+    await shot('e-reauth-ar-dark-phone');
     await reauth(WAEL_PASSWORD);
     await b.until(() => !!document.querySelector('.sp-account-security__key code')?.textContent, 'worker key');
     assert.equal(await b.eval(() => document.querySelector('.sp-account-security__key code').dir), 'ltr');

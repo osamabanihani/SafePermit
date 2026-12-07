@@ -7,7 +7,9 @@
  *
  * Unknown outcomes. A change whose answer is lost (network failure) or that the server reports as MFA_CHANGE_UNCONFIRMED is never sent
  * again by this page. It reads GET /api/auth/mfa instead and compares factorSetAt / recoveryCodesSetAt with the values read just before
- * the change was sent: they change only when a change is saved. Being signed in (/api/auth/me) is not used as proof of anything here.
+ * the change was sent: they change only when a change is saved. Unchanged is reported as "not confirmed yet" (the request may still be
+ * completing), changed as "changed after this request was sent" (another device could have made it). Being signed in (/api/auth/me) is
+ * not used as proof of anything here.
  * Recovery codes that could not be shown are gone; the page says so and offers to create a new set, which the user must start.
  *
  * Contract:
@@ -85,9 +87,9 @@
     failed: ["Something went wrong. Reload the page and try again.", "حدث خطأ. أعد تحميل الصفحة وحاول مجددًا."],
     unavailable: ["Your two-step sign-in settings could not be loaded. Reload the page to try again.", "تعذّر تحميل إعدادات الدخول بخطوتين. أعد تحميل الصفحة للمحاولة مجددًا."],
     checking: ["Checking whether the change was saved…", "جارٍ التحقق مما إذا حُفظ التغيير…"],
-    notSaved: ["The change was not saved. Your current authenticator app and recovery codes still work. You can start again when you are ready.", "لم يُحفظ التغيير. تطبيق المصادقة الحالي ورموز الاسترداد ما زالت تعمل. يمكنك البدء من جديد عندما تكون جاهزًا."],
-    factorSavedNoCodes: ["The new authenticator app was saved, but its recovery codes could not be shown and cannot be retrieved. Your old recovery codes no longer work. Create new recovery codes now.", "حُفظ تطبيق المصادقة الجديد، لكن تعذّر عرض رموز الاسترداد الخاصة به ولا يمكن استرجاعها. رموز الاسترداد القديمة لم تعد تعمل. أنشئ رموز استرداد جديدة الآن."],
-    codesSavedNotShown: ["New recovery codes were created, but they could not be shown and cannot be retrieved. Your earlier codes no longer work. Create another new set and save it.", "أُنشئت رموز استرداد جديدة، لكن تعذّر عرضها ولا يمكن استرجاعها. رموزك السابقة لم تعد تعمل. أنشئ مجموعة جديدة أخرى واحفظها."],
+    notConfirmed: ["SafePermit has not confirmed this change. It may not have been saved, or it may still be completing. Do not repeat it yet: wait a minute, then select Check again. Until a check shows the change, keep using your current authenticator app and keep your saved recovery codes.", "لم يؤكّد SafePermit هذا التغيير. ربما لم يُحفظ، وربما ما زال قيد الإتمام. لا تكرّره الآن: انتظر دقيقة ثم اختر «تحقّق مجددًا». إلى أن يُظهر التحقق التغيير، استمر في استخدام تطبيق المصادقة الحالي واحتفظ برموز الاسترداد المحفوظة."],
+    factorChanged: ["The authenticator app on your account was replaced after this request was sent. Unless you replaced it on another device at the same time, this was your change. Recovery codes made with it could not be shown here and cannot be retrieved, and earlier recovery codes no longer work. Create new recovery codes now.", "استُبدل تطبيق المصادقة في حسابك بعد إرسال هذا الطلب. ما لم تكن قد استبدلته من جهاز آخر في الوقت نفسه، فهذا تغييرك. تعذّر عرض رموز الاسترداد التي أُنشئت معه هنا ولا يمكن استرجاعها، ورموز الاسترداد السابقة لم تعد تعمل. أنشئ رموز استرداد جديدة الآن."],
+    codesChanged: ["The recovery codes on your account were replaced after this request was sent. Unless you created new codes on another device at the same time, this was your change. Codes that were not shown here cannot be retrieved, and earlier codes no longer work. Create a new set and save it.", "استُبدلت رموز الاسترداد في حسابك بعد إرسال هذا الطلب. ما لم تكن قد أنشأت رموزًا جديدة من جهاز آخر في الوقت نفسه، فهذا تغييرك. لا يمكن استرجاع الرموز التي لم تُعرض هنا، والرموز السابقة لم تعد تعمل. أنشئ مجموعة جديدة واحفظها."],
     endedAfterReplace: ["Your session ended. This usually means the new authenticator app was saved, because saving it signs out every session, but SafePermit cannot confirm that from here. Sign in again and try a code from the new app first; if it is refused, use the old app or a recovery code. Then come back to this page to check the dates and create new recovery codes.", "انتهت جلستك. يعني ذلك عادةً أن تطبيق المصادقة الجديد قد حُفظ، لأن حفظه يُنهي كل الجلسات، لكن SafePermit لا يستطيع تأكيد ذلك من هنا. ادخل مجددًا وجرّب رمزًا من التطبيق الجديد أولًا؛ وإذا رُفض فاستخدم التطبيق القديم أو رمز استرداد. ثم عُد إلى هذه الصفحة للتحقق من التواريخ وإنشاء رموز استرداد جديدة."],
     endedAfterCodes: ["Your session ended, so SafePermit cannot tell whether new recovery codes were created. Sign in again and check the date shown for your recovery codes on this page. Keep your saved codes until you have saved a new set.", "انتهت جلستك، لذلك لا يستطيع SafePermit معرفة ما إذا أُنشئت رموز استرداد جديدة. ادخل مجددًا وتحقّق من تاريخ رموز الاسترداد في هذه الصفحة. احتفظ برموزك المحفوظة حتى تحفظ مجموعة جديدة."],
     cannotCheck: ["SafePermit could not confirm whether the change was saved and cannot check right now. Do not repeat the change. When your connection works, select Check again to see the current state.", "تعذّر على SafePermit تأكيد ما إذا حُفظ التغيير، ولا يمكنه التحقق الآن. لا تكرّر التغيير. عندما يعمل الاتصال، اختر «تحقّق مجددًا» لرؤية الحالة الحالية."],
@@ -413,26 +415,27 @@
     }
 
     // ---------------------------------------------------------------- unknown outcomes: read, compare, never repeat
+    // A lost answer does not mean the request has finished: it may still reach the database after any read made here. So an unchanged
+    // marker is never "not saved", only "not confirmed yet", and the page offers to look again, never to resend. A changed marker proves the
+    // account's factor or code set changed after the request was sent; with another signed-in device it might not be this request, so the
+    // wording says so. Everything it states (unshown codes are gone, earlier codes stop working) is true whoever made the change.
+    function offerCheck(kind, before) {
+      const again = button("checkAgain", true);
+      again.addEventListener("click", () => { if (!busy) once(again, () => resolve(kind, before)); });
+      actions.append(again);
+    }
     async function resolve(kind, before) {
       clearFlow();
       say("checking", "progress");
       const after = await readStatus();
       if (destroyed) return;
       if (after.status === 401) { sessionEnded(kind === "factor" ? "endedAfterReplace" : "endedAfterCodes"); return; }
-      if (after.status !== 200 || !after.data) {
-        say("cannotCheck", "error");
-        const again = button("checkAgain", true);
-        again.addEventListener("click", () => { if (!busy) once(again, () => resolve(kind, before)); });
-        actions.append(again);
-        focusMessage();
-        return;
-      }
+      if (after.status !== 200 || !after.data) { say("cannotCheck", "error"); offerCheck(kind, before); focusMessage(); return; }
       const marker = kind === "factor" ? "factorSetAt" : "recoveryCodesSetAt";
-      const saved = (after.data[marker] || null) !== (before[marker] || null);
+      const changed = (after.data[marker] || null) !== (before[marker] || null);
       overview(after.data);
-      if (!saved) { say("notSaved", "error"); focusMessage(); return; }
-      // Saved, but the codes made by that change were never shown: they cannot be retrieved. The user decides to create a new set.
-      say(kind === "factor" ? "factorSavedNoCodes" : "codesSavedNotShown", "error");
+      if (!changed) { say("notConfirmed", "error"); offerCheck(kind, before); focusMessage(); return; }
+      say(kind === "factor" ? "factorChanged" : "codesChanged", "error");
       const again = button("newCodes", true);
       again.addEventListener("click", () => { if (!busy) { actions.replaceChildren(); reauth("codes"); } });
       actions.append(again);

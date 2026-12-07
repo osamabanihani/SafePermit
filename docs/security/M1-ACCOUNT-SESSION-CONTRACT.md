@@ -50,10 +50,13 @@ Scope: milestone 1 of the next release (account and session security). Keeps the
    with the same save-and-acknowledge display as at sign-in. The panel hides itself where the switch is off.
 14. **Outcome of a lost answer is read, not guessed.** `GET /api/auth/mfa` returns `factorSetAt` and `recoveryCodesSetAt`, written in the
    same transaction as the change. When the answer to a change is lost or is `MFA_CHANGE_UNCONFIRMED`, the page never sends the change
-   again: it compares those values with the ones read just before sending. Changed means saved, and the codes made by that change are gone
-   (the page says so and offers a new set, which the user must start). Unchanged means not saved. A 401 after a replacement means the
-   session ended, which usually but not provably means it was saved; the page says exactly that and sends the user to sign in. If the
-   state cannot be read, the page says so and offers only "Check again". At sign-in, a lost confirmation counts as saved only when a
+   again: it compares those values with the ones read just before sending. A lost answer does not mean the request has finished, so an
+   unchanged value means only "not confirmed yet": the page says so, tells the user to keep the current app and saved codes, and offers
+   "Check again" (a read), never a resend. A changed value proves the account's factor or code set changed after the request was sent;
+   because another signed-in device could have made that change, the page says "unless you did this on another device, this was your
+   change". Everything it then states (codes not shown here are gone, earlier codes no longer work) is true whoever made the change, and
+   it offers a new set that the user must start. A 401 after a replacement means the session ended, which usually but not provably means
+   it was saved; the page says exactly that. If the state cannot be read, the page says so and offers only "Check again". At sign-in, a lost confirmation counts as saved only when a
    session exists and the status reports an enrolled factor.
 
 Still to be specified and built in later M1 slices (not done): admin reset of a lost factor (policy draft awaiting owner decisions:
