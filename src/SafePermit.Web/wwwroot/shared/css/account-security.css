@@ -22,7 +22,7 @@
 .sp-account-security__facts dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
 .sp-account-security__facts dd.is-on { color: var(--color-success-text); }
 .sp-account-security__facts dd.is-off, .sp-account-security__facts dd.is-low { color: var(--color-danger-text); }
-.sp-account-security__warn { padding: 10px 12px; border-inline-start: 3px solid var(--color-danger-text); background: var(--color-surface-raised); border-radius: var(--radius-control); }
+.sp-account-security__warn { padding: 10px 12px; border: 1px solid var(--color-line-strong); background: var(--color-surface-raised); border-radius: var(--radius-control); }
 
 .sp-account-security__tools { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0 0; }
 .sp-account-security__field { display: grid; gap: 8px; margin: 16px 0; }
