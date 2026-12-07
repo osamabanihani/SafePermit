@@ -43,7 +43,7 @@ Scope: milestone 1 of the next release (account and session security). Keeps the
    failure after a confirmation checks `/api/auth/me` before saying anything: signed in means saved. RememberMe from the password form is
    sent to the server and kept through the step.
 
-Still to be specified and built in later M1 slices (not done): admin reset of a lost factor (policy first); a signed-in security panel to
+Still to be specified and built in later M1 slices (not done): admin reset of a lost factor (policy draft awaiting owner decisions: `M1-MFA-ADMIN-RECOVERY-POLICY.md`); a signed-in security panel to
 replace the factor and regenerate recovery codes (the API exists; no page yet); turning MFA off; session registry on the existing
 `sessions` table (list and revoke, absolute lifetime); idle timeout that polling cannot keep alive, with an expiry warning that protects
 typed input; recent-authentication for other sensitive operations.
