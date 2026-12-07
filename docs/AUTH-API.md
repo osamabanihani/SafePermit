@@ -38,7 +38,7 @@ Contract, limits and open items: `docs/security/M1-ACCOUNT-SESSION-CONTRACT.md`.
 |---|---|
 | `POST /api/auth/mfa/challenge` | Partial sign-in, `CODE_REQUIRED`. `{ code }` or `{ recoveryCode }`. 200 = `/me` body and the session cookie (RememberMe as chosen at the password step). 401 `MFA_CODE_INVALID` (wrong, replayed or used), 401 `MFA_SIGN_IN_EXPIRED`, 423 `ACCOUNT_LOCKED`. |
 | `POST /api/auth/mfa/setup/start` | Partial sign-in, `SETUP_REQUIRED`. `{ sharedKey, authenticatorUri }` (`no-store`). |
-| `POST /api/auth/mfa/setup/confirm` | `{ code }` from the new secret. 200 `{ me, recoveryCodes[10] }` (shown once, `no-store`) and the session cookie. |
+| `POST /api/auth/mfa/setup/confirm` | `{ code }` from the new secret. 200 `{ me, recoveryCodes[10] }` (shown once, `no-store`) and the session cookie. `500 MFA_CHANGE_UNCONFIRMED`: outcome unknown — do not repeat; restart sign-in (`SETUP_REQUIRED` = not saved, `CODE_REQUIRED` = saved). The same code applies to the two signed-in factor and recovery-code changes below (session still valid = not saved). |
 | `GET /api/auth/mfa` | Signed in. `{ enrolled, required, recoveryCodesLeft }`. |
 | `POST /api/auth/mfa/authenticator/start` / `confirm` | Signed in. Add or replace the factor: `{ currentPassword, code }` (code of the current factor if one exists), then `{ code }` of the new one. Ends every other session of the account. |
 | `POST /api/auth/mfa/recovery-codes` | Signed in, enrolled. `{ currentPassword, code }`. Replaces all recovery codes. |

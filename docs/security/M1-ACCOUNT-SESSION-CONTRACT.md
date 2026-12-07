@@ -17,8 +17,8 @@ Scope: milestone 1 of the next release (account and session security). Keeps the
    if a factor exists).
 4. **Codes are single-use.** The last accepted time step is advanced by one conditional SQL update; a replayed or older code is refused, the
    enrolment code included. ±1 step of clock drift.
-5. **Recovery codes.** 10 per enrolment, shown once (`Cache-Control: no-store`), stored only as SHA-256(userId:code), redeemed by a single
-   delete (two parallel uses: exactly one succeeds). Regeneration needs the password and the current code and replaces all old codes.
+5. **Recovery codes.** 10 per enrolment, 16 symbols each (80 random bits), shown once (`Cache-Control: no-store`), stored only as
+   SHA-256(userId:code), redeemed by a single delete (two parallel uses: exactly one succeeds). Regeneration needs the password and the current code and replaces all old codes.
 6. **Attempts are bounded.** Every wrong code counts towards the Identity lockout (5 → 15 min, configurable), counted in SQL so parallel
    guesses all count; plus a per-IP limiter `mfa` (`Auth:MfaRateLimitPerMinute`, default 10).
 7. **Stamp changes end things.** A password reset, disabled account or other security-stamp change ends a waiting partial sign-in. Replacing
@@ -26,6 +26,12 @@ Scope: milestone 1 of the next release (account and session security). Keeps the
 8. **Secrets.** Authenticator secrets are Data Protection–protected in `AspNetUserTokens` (existing table; no migration). No code, secret or
    hash appears in a response, log or audit record.
 9. **No privilege from MFA.** The factor grants no role and bypasses no lifecycle, status or first-login rule.
+10. **Changes and their audit records are one transaction.** Enrolment, factor replacement and new recovery codes commit together with
+   `MFA_ENROLLED` / `MFA_FACTOR_REPLACED` / `MFA_RECOVERY_CODES_REPLACED`, or not at all. A confirmation claims exactly the pending secret
+   it validated; a newer start in between makes it fail without installing anything.
+11. **Unknown outcomes are reported as unknown.** `500 MFA_CHANGE_UNCONFIRMED` means "do not repeat blindly". For a factor change the
+   client checks instead: a saved change ends the current sign-in or session (stamp changed, next request 401 or `MFA_SIGN_IN_EXPIRED`),
+   an unsaved one leaves it working. Repeating a recovery-code regeneration is harmless (it replaces all codes again).
 
 Still to be specified and built in later M1 slices (not done): browser UI for both sign-in pages (EN/AR); admin reset of a lost factor;
 turning MFA off; session registry on the existing `sessions` table (list and revoke, absolute lifetime); idle timeout that polling cannot
@@ -35,17 +41,39 @@ sensitive operations.
 **Do not set `Auth:Mfa:Enabled=true` on any installation before the UI slice and the admin factor reset exist.** Today's sign-in pages do not
 understand the `mfa` answer, and an account that loses both its phone and its recovery codes has no way back in.
 
+## Why the factor is not built on Identity's authenticator and recovery-code APIs
+
+This is a fit-to-requirements decision, not a finding against ASP.NET Core Identity (10.0, as referenced by this project). We reuse
+Identity for the password, lockout, security stamp, the `TwoFactorUserIdScheme` partial cookie and the `AspNetUserTokens` table. We do not
+use `AuthenticatorTokenProvider` / `IUserTwoFactorRecoveryCodeStore` because the contract needs things their API does not expose:
+- **Replay refusal (item 4)** needs the time step that matched. The provider's validation answers only true/false, so a last-used-step
+  record cannot be kept on top of it.
+- **Per-code, single-statement redemption (item 5)** independent of the user row: the recovery-code store keeps the code set as one token
+  value, redeemed through a user update. We did not measure how that behaves under parallel use and make no claim about it.
+- **Our own at-rest protection (item 8)** with a purpose-specific Data Protection key, regardless of the store's personal-data options.
+We did not review Identity's implementation in depth; these are differences in contract, not established vulnerabilities.
+
+## Recovery codes: threat model and decision
+
+Online guessing is bounded by the lockout and the per-address limiter. The case the storage format matters for is someone holding a copy
+of `AspNetUserTokens` (backup, leaked database). A hash does not stop that person from trying every possible code; only the size of the
+code space does. Decision: 16 symbols from a 32-symbol alphabet (80 bits, no 0/o/1/l), hashed with SHA-256 over user id and code (the user
+id stops one precomputed table from serving all accounts). 2^80 candidates per account is out of reach for offline guessing at current
+hardware speeds; the earlier 10-symbol format (50 bits) was not, so it was replaced before any installation used it. Not claimed: that
+hashing alone protects the codes, or that a database copy is otherwise harmless (it also holds password hashes and protected secrets
+whose keys may be stored elsewhere). A keyed hash would add protection only if its key is kept apart from the database; not done.
+
 ## Progress
 
 | Date | Slice | Commit | Evidence |
 |---|---|---|---|
 | 2026-12-07 | MFA server core (contract items 1–9; API only, switch off by default) | see `git log -- docs/security/M1-ACCOUNT-SESSION-CONTRACT.md` | Release, throwaway databases: full web project 944/944 (before the last test was added); then `TotpTests`, `MfaTests`, `MfaSwitchedOffTests` 22/22 in two rounds, including parallel use of one code and one recovery code, and parallel wrong codes |
 
-Residual risks recorded for this slice:
-- The password step still uses Identity's own failure counter (read-modify-write); parallel wrong passwords may be under-counted. Pre-existing; the per-IP login limiter still applies.
+Residual risks (current):
+- The password step uses Identity's `CheckPasswordSignInAsync`, which stores the failure count through a user update guarded by the
+  concurrency stamp. Whether parallel wrong passwords are all counted was not measured; the per-address login limiter still applies.
+  (The second-factor failure count is stored in SQL and was measured: 5 parallel wrong codes lock the account.)
 - A password reset clears the shared lockout counter, so it also clears second-factor failures. Accepted: reset mails are limited to 3 per hour per account.
-- The per-IP `mfa` limiter is configured but not exercised by a test (the tests raise it).
-- Audit records of enrolment, factor replacement and regenerated codes are written after the factor change commits, not in the same transaction; if that write fails the change stands without its record (the client sees 500 and, for enrolment, has not seen the recovery codes; it can regenerate them after signing in).
-- Recovery codes are hashed with SHA-256 over user id and code (about 50 bits of entropy), not with a keyed hash; whoever holds a copy of the database could guess them offline. Identity's own store keeps them in plain text; a keyed hash is a possible later improvement.
-- An ambiguous commit during enrolment (committed, but reported as failed and retried) leaves the factor enrolled while the request answers 401; the next sign-in asks for a code.
+- The unknown-outcome path after a retried commit is reviewed in code, not provoked by a test (it needs a transient failure during commit).
+- After a saved enrolment whose `LOGIN_SUCCEEDED` write then fails, the factor is kept (with its audit record) but no session starts; the next sign-in asks for a code.
 - A used code or recovery code stays used if the session cannot then be created (fails safe, costs the user one code).

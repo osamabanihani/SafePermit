@@ -2,7 +2,10 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
+using System.Collections.Concurrent;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -82,7 +85,68 @@ public sealed class MfaFixture : AppFixture
     {
         base.ConfigureWebHost(builder);
         builder.UseSetting("Auth:Mfa:Enabled", "true");
-        builder.UseSetting("Auth:MfaRateLimitPerMinute", "100000"); // the per-address limiter is not what these tests measure
+        builder.UseSetting("Auth:MfaRateLimitPerMinute", "100000"); // measured by MfaRateLimitTests with its own host
+        builder.ConfigureTestServices(services => services.ConfigureDbContext<SafePermitDbContext>(o => o.AddInterceptors(new AuditFailureInjector())));
+    }
+}
+
+/// <summary>
+/// Fails a save that would write the named audit action for the named account, the way a lost connection or a full log would, so a test can
+/// prove that the security change and its audit record are kept or lost together. Only accounts a test arms are affected.
+/// </summary>
+public sealed class AuditFailureInjector : SaveChangesInterceptor
+{
+    public static readonly ConcurrentDictionary<string, string> Armed = new(); // userId -> audit action
+
+    private static void Check(DbContext? context)
+    {
+        if (context is null) return;
+        foreach (var row in context.ChangeTracker.Entries<AuditLog>().Where(e => e.State == EntityState.Added).Select(e => e.Entity))
+            if (row.ActorUserId is { } id && Armed.TryGetValue(id, out var action) && action == row.Action)
+                throw new DbUpdateException("Injected audit write failure for " + action);
+    }
+
+    public override InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result)
+    {
+        Check(eventData.Context);
+        return result;
+    }
+
+    public override ValueTask<InterceptionResult<int>> SavingChangesAsync(DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+    {
+        Check(eventData.Context);
+        return ValueTask.FromResult(result);
+    }
+}
+
+/// <summary>The per-address limiter on the second-factor steps, with a limit low enough to reach.</summary>
+public sealed class MfaRateLimitFixture : AppFixture
+{
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        base.ConfigureWebHost(builder);
+        builder.UseSetting("Auth:Mfa:Enabled", "true");
+        builder.UseSetting("Auth:MfaRateLimitPerMinute", "3");
+    }
+}
+
+[Collection("disposable-database")]
+public sealed class MfaRateLimitTests(MfaRateLimitFixture app) : IClassFixture<MfaRateLimitFixture>
+{
+    [Fact]
+    public async Task The_second_factor_steps_are_limited_per_address_and_the_password_step_is_not_counted_with_them()
+    {
+        using var client = app.NewClient();
+        // A fixed one-minute window: 7 requests cross at most one window edge, so at most 6 can pass and at least one must be refused.
+        var statuses = new List<HttpStatusCode>();
+        for (var i = 0; i < 7; i++) statuses.Add((await client.PostJsonAsync("/api/auth/mfa/challenge", new { code = "123456" })).StatusCode);
+        Assert.Contains(HttpStatusCode.TooManyRequests, statuses);
+        Assert.True(statuses.Count(s => s != HttpStatusCode.TooManyRequests) <= 6, string.Join(",", statuses.Select(s => (int)s)));
+        Assert.All(statuses, s => Assert.True(s is HttpStatusCode.TooManyRequests or HttpStatusCode.Unauthorized, ((int)s).ToString()));
+        // The setup steps share the same limit, and the password step has its own.
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await client.PostJsonAsync("/api/auth/mfa/setup/confirm", new { code = "123456" })).StatusCode);
+        var worker = await app.CreateUserAsync($"mfa-limit-{Guid.NewGuid():N}@example.test", RoleKeys.Worker);
+        Assert.Equal(HttpStatusCode.OK, (await client.LoginAsync(worker.Email!)).StatusCode);
     }
 }
 
@@ -211,7 +275,7 @@ public sealed class MfaTests(MfaFixture app) : IClassFixture<MfaFixture>
         var codes = body.GetProperty("recoveryCodes").EnumerateArray().Select(c => c.GetString()!).ToArray();
         Assert.Equal(10, codes.Length);
         Assert.Equal(10, codes.Distinct().Count());
-        Assert.All(codes, c => Assert.Matches("^[a-z2-9]{5}-[a-z2-9]{5}$", c));
+        Assert.All(codes, c => Assert.Matches("^[a-z2-9]{4}(-[a-z2-9]{4}){3}$", c)); // 16 symbols of 32: 80 bits
         Assert.Equal(admin.Id, body.GetProperty("me").GetProperty("id").GetString());
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/auth/me")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/auth/workspace/admin")).StatusCode);
@@ -479,6 +543,161 @@ public sealed class MfaTests(MfaFixture app) : IClassFixture<MfaFixture>
         Assert.Equal("CODE_REQUIRED", await PasswordStepAsync(client, admin.Email!));
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostJsonAsync("/api/auth/mfa/challenge", new { recoveryCode = enrolled.RecoveryCodes[1] })).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await client.PostJsonAsync("/api/auth/mfa/challenge", new { recoveryCode = codes[1] })).StatusCode);
+    }
+
+    private async Task<(string Stamp, bool TwoFactor, string? Key, string[] RecoveryRows, string? Pending, int Audits)> SnapshotAsync(string userId, string action)
+    {
+        using var scope = app.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<SafePermitDbContext>();
+        var user = await db.Users.AsNoTracking().SingleAsync(u => u.Id == userId);
+        var tokens = await db.AspNetUserTokens.AsNoTracking().Where(t => t.UserId == userId && t.LoginProvider == MfaService.Provider).ToListAsync();
+        return (user.SecurityStamp!, user.TwoFactorEnabled, tokens.SingleOrDefault(t => t.Name == "Key")?.Value,
+            tokens.Where(t => t.Name.StartsWith("RC:")).Select(t => t.Name).Order().ToArray(), tokens.SingleOrDefault(t => t.Name == "PendingKey")?.Value,
+            await db.AuditLogs.CountAsync(a => a.ActorUserId == userId && a.Action == action));
+    }
+
+    [Fact]
+    public async Task If_the_enrolment_audit_cannot_be_written_the_enrolment_is_not_kept_and_can_be_repeated()
+    {
+        var admin = await app.CreateUserAsync(Email("audit-enrol"), RoleKeys.Admin);
+        using var client = app.NewClient();
+        Assert.Equal("SETUP_REQUIRED", await PasswordStepAsync(client, admin.Email!));
+        var key = Base32.Decode((await JsonAsync(await client.PostJsonAsync("/api/auth/mfa/setup/start"))).GetProperty("sharedKey").GetString()!.Replace(" ", ""));
+        var before = await SnapshotAsync(admin.Id, "MFA_ENROLLED");
+        var code = Totp.Code(key, Totp.StepAt(DateTimeOffset.UtcNow));
+        AuditFailureInjector.Armed[admin.Id] = "MFA_ENROLLED";
+        try
+        {
+            var failed = await client.PostJsonAsync("/api/auth/mfa/setup/confirm", new { code });
+            Assert.Equal(HttpStatusCode.InternalServerError, failed.StatusCode);
+            Assert.Equal("MFA_CHANGE_UNCONFIRMED", await failed.ErrorCodeAsync());
+            Assert.False(Sets(failed, "safepermit.auth"));
+            var body = await failed.Content.ReadAsStringAsync();
+            Assert.DoesNotContain(code, body);
+            Assert.DoesNotContain("Injected", body);
+        }
+        finally { AuditFailureInjector.Armed.TryRemove(admin.Id, out _); }
+        var after = await SnapshotAsync(admin.Id, "MFA_ENROLLED");
+        Assert.Equal(before.Stamp, after.Stamp);
+        Assert.False(after.TwoFactor);
+        Assert.Null(after.Key);
+        Assert.Empty(after.RecoveryRows);
+        Assert.Equal(before.Pending, after.Pending); // the claim was rolled back too
+        Assert.Equal(0, after.Audits);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/auth/me")).StatusCode);
+        // Nothing was kept, so the same partial sign-in and even the same code complete it now.
+        var retry = await client.PostJsonAsync("/api/auth/mfa/setup/confirm", new { code });
+        Assert.Equal(HttpStatusCode.OK, retry.StatusCode);
+        Assert.Equal(1, (await SnapshotAsync(admin.Id, "MFA_ENROLLED")).Audits);
+    }
+
+    [Fact]
+    public async Task If_the_replacement_audit_cannot_be_written_the_old_factor_codes_and_session_stay()
+    {
+        var admin = await app.CreateUserAsync(Email("audit-replace"), RoleKeys.Admin);
+        using var client = app.NewClient();
+        var enrolled = await EnrolAtSignInAsync(client, admin.Email!);
+        var start = await client.PostJsonAsync("/api/auth/mfa/authenticator/start", new { currentPassword = AppFixture.StrongPassword, code = Totp.Code(enrolled.Key, enrolled.Step + 1) });
+        var newKey = Base32.Decode((await JsonAsync(start)).GetProperty("sharedKey").GetString()!.Replace(" ", ""));
+        var before = await SnapshotAsync(admin.Id, "MFA_FACTOR_REPLACED");
+        AuditFailureInjector.Armed[admin.Id] = "MFA_FACTOR_REPLACED";
+        try
+        {
+            var failed = await client.PostJsonAsync("/api/auth/mfa/authenticator/confirm", new { code = Totp.Code(newKey, Totp.StepAt(DateTimeOffset.UtcNow)) });
+            Assert.Equal(HttpStatusCode.InternalServerError, failed.StatusCode);
+            Assert.Equal("MFA_CHANGE_UNCONFIRMED", await failed.ErrorCodeAsync());
+        }
+        finally { AuditFailureInjector.Armed.TryRemove(admin.Id, out _); }
+        var after = await SnapshotAsync(admin.Id, "MFA_FACTOR_REPLACED");
+        Assert.Equal(before.Stamp, after.Stamp);
+        Assert.Equal(before.Key, after.Key);
+        Assert.Equal(before.RecoveryRows, after.RecoveryRows);
+        Assert.Equal(0, after.Audits);
+        // The signal the UI uses instead of repeating the change: an unsaved change leaves the session working.
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/auth/me")).StatusCode);
+        using var other = app.NewClient();
+        Assert.Equal("CODE_REQUIRED", await PasswordStepAsync(other, admin.Email!));
+        Assert.Equal(HttpStatusCode.OK, (await other.PostJsonAsync("/api/auth/mfa/challenge", new { recoveryCode = enrolled.RecoveryCodes[2] })).StatusCode);
+    }
+
+    [Fact]
+    public async Task If_the_regeneration_audit_cannot_be_written_the_old_recovery_codes_stay_valid()
+    {
+        var admin = await app.CreateUserAsync(Email("audit-regen"), RoleKeys.SystemAdmin);
+        using var client = app.NewClient();
+        var enrolled = await EnrolAtSignInAsync(client, admin.Email!);
+        var before = await SnapshotAsync(admin.Id, "MFA_RECOVERY_CODES_REPLACED");
+        AuditFailureInjector.Armed[admin.Id] = "MFA_RECOVERY_CODES_REPLACED";
+        try
+        {
+            var failed = await client.PostJsonAsync("/api/auth/mfa/recovery-codes", new { currentPassword = AppFixture.StrongPassword, code = Totp.Code(enrolled.Key, enrolled.Step + 1) });
+            Assert.Equal(HttpStatusCode.InternalServerError, failed.StatusCode);
+            Assert.Equal("MFA_CHANGE_UNCONFIRMED", await failed.ErrorCodeAsync());
+            Assert.DoesNotContain("recoveryCodes", await failed.Content.ReadAsStringAsync());
+        }
+        finally { AuditFailureInjector.Armed.TryRemove(admin.Id, out _); }
+        var after = await SnapshotAsync(admin.Id, "MFA_RECOVERY_CODES_REPLACED");
+        Assert.Equal(before.RecoveryRows, after.RecoveryRows);
+        Assert.Equal(0, after.Audits);
+        await client.PostJsonAsync("/api/auth/logout");
+        Assert.Equal("CODE_REQUIRED", await PasswordStepAsync(client, admin.Email!));
+        Assert.Equal(HttpStatusCode.OK, (await client.PostJsonAsync("/api/auth/mfa/challenge", new { recoveryCode = enrolled.RecoveryCodes[7] })).StatusCode);
+    }
+
+    [Fact]
+    public async Task Two_setup_starts_at_once_both_answer_and_only_the_secret_that_was_kept_can_be_confirmed()
+    {
+        var admin = await app.CreateUserAsync(Email("double-start"), RoleKeys.Admin);
+        using var client = app.NewClient();
+        Assert.Equal("SETUP_REQUIRED", await PasswordStepAsync(client, admin.Email!));
+        var starts = await Task.WhenAll(client.PostJsonAsync("/api/auth/mfa/setup/start"), client.PostJsonAsync("/api/auth/mfa/setup/start"));
+        Assert.All(starts, r => Assert.Equal(HttpStatusCode.OK, r.StatusCode));
+        var keys = new List<byte[]>();
+        foreach (var r in starts) keys.Add(Base32.Decode((await JsonAsync(r)).GetProperty("sharedKey").GetString()!.Replace(" ", "")));
+        Assert.NotEqual(keys[0], keys[1]);
+        var step = Totp.StepAt(DateTimeOffset.UtcNow);
+        var first = await client.PostJsonAsync("/api/auth/mfa/setup/confirm", new { code = Totp.Code(keys[0], step) });
+        var outcomes = new List<HttpStatusCode> { first.StatusCode };
+        if (first.StatusCode != HttpStatusCode.OK)
+            outcomes.Add((await client.PostJsonAsync("/api/auth/mfa/setup/confirm", new { code = Totp.Code(keys[1], step) })).StatusCode);
+        Assert.Equal(1, outcomes.Count(s => s == HttpStatusCode.OK));
+        Assert.Equal(1, (await SnapshotAsync(admin.Id, "MFA_ENROLLED")).Audits);
+    }
+
+    [Fact]
+    public async Task A_confirmation_racing_a_new_start_installs_only_the_secret_it_validated()
+    {
+        for (var round = 0; round < 6; round++)
+        {
+            var admin = await app.CreateUserAsync(Email($"race-{round}"), RoleKeys.Admin);
+            using var client = app.NewClient();
+            Assert.Equal("SETUP_REQUIRED", await PasswordStepAsync(client, admin.Email!));
+            var keyA = Base32.Decode((await JsonAsync(await client.PostJsonAsync("/api/auth/mfa/setup/start"))).GetProperty("sharedKey").GetString()!.Replace(" ", ""));
+            var step = Totp.StepAt(DateTimeOffset.UtcNow);
+            var confirmTask = client.PostJsonAsync("/api/auth/mfa/setup/confirm", new { code = Totp.Code(keyA, step) });
+            var startTask = client.PostJsonAsync("/api/auth/mfa/setup/start");
+            await Task.WhenAll(confirmTask, startTask);
+            var confirm = confirmTask.Result;
+            using var check = app.NewClient();
+            if (confirm.StatusCode == HttpStatusCode.OK)
+            {
+                // Enrolled with A: the next code from A signs in.
+                await client.PostJsonAsync("/api/auth/logout");
+                Assert.Equal("CODE_REQUIRED", await PasswordStepAsync(check, admin.Email!));
+                Assert.Equal(HttpStatusCode.OK, (await check.PostJsonAsync("/api/auth/mfa/challenge", new { code = Totp.Code(keyA, step + 1) })).StatusCode);
+            }
+            else
+            {
+                // Not enrolled, and nothing of A was installed: only the newer secret can be confirmed.
+                Assert.Equal(HttpStatusCode.Unauthorized, confirm.StatusCode);
+                var snapshot = await SnapshotAsync(admin.Id, "MFA_ENROLLED");
+                Assert.Null(snapshot.Key);
+                Assert.Equal(0, snapshot.Audits);
+                Assert.Equal(HttpStatusCode.OK, startTask.Result.StatusCode);
+                var keyB = Base32.Decode((await JsonAsync(startTask.Result)).GetProperty("sharedKey").GetString()!.Replace(" ", ""));
+                Assert.Equal(HttpStatusCode.OK, (await client.PostJsonAsync("/api/auth/mfa/setup/confirm", new { code = Totp.Code(keyB, Totp.StepAt(DateTimeOffset.UtcNow)) })).StatusCode);
+            }
+        }
     }
 
     [Fact]

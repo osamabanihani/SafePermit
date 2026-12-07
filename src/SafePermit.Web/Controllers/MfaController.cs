@@ -37,11 +37,17 @@ public sealed class MfaController(
     MfaService mfa,
     AccessContext access,
     SafePermitDbContext db,
-    AuditWriter audit) : ControllerBase
+    AuditWriter audit,
+    ILogger<MfaController> logger) : ControllerBase
 {
     internal const string UserIdClaim = "sp:mfa:uid", StampClaim = "sp:mfa:stamp", RememberClaim = "sp:mfa:remember", SetupClaim = "sp:mfa:setup";
     private static readonly ErrorResponse NotPending = new("MFA_SIGN_IN_EXPIRED", "Sign in again to continue.");
     private static readonly ErrorResponse BadCode = new("MFA_CODE_INVALID", "The code is not correct or was already used.");
+    /// <summary>
+    /// The change may or may not have been stored (for example the database answered after the commit was sent). Clients must not repeat it
+    /// blindly: a saved factor change ends this sign-in or session (the security stamp changed), an unsaved one leaves it working.
+    /// </summary>
+    internal static readonly ErrorResponse Unconfirmed = new("MFA_CHANGE_UNCONFIRMED", "The change could not be confirmed. Check your sign-in before trying again.");
 
     /// <summary>Starts the partial sign-in. Called by AuthController.Login after the password was accepted.</summary>
     internal static async Task BeginAsync(HttpContext http, SignInManager<User> signIn, UserManager<User> users, User user, bool rememberMe, bool setup)
@@ -97,9 +103,10 @@ public sealed class MfaController(
         if (pending is null || !pending.Value.Setup) return Unauthorized(NotPending);
         var user = pending.Value.User;
         if (await LockedNowAsync(user.Id, cancel)) return await LockedAsync(user);
-        var codes = await mfa.ConfirmEnrollmentAsync(user, request.Code, cancel);
+        IReadOnlyList<string>? codes;
+        try { codes = await mfa.ConfirmEnrollmentAsync(user, request.Code, () => audit.Add("MFA_ENROLLED", user.Id, "user", user.Id), cancel); }
+        catch (Exception error) when (error is not OperationCanceledException) { return ChangeUnconfirmed(error, "MFA_ENROLLED"); }
         if (codes is null) return await FailedAsync(user, cancel);
-        audit.Add("MFA_ENROLLED", user.Id, "user", user.Id);
         var me = await CompleteAsync(user, pending.Value.Remember, "enrolment", cancel);
         NoStore();
         return Ok(new { me, recoveryCodes = codes });
@@ -145,10 +152,11 @@ public sealed class MfaController(
         var user = await users.GetUserAsync(User);
         if (user is null) return Unauthorized();
         var replacing = await mfa.EnrolledAsync(user.Id, cancel);
-        var codes = await mfa.ConfirmEnrollmentAsync(user, request.Code, cancel);
+        var action = replacing ? "MFA_FACTOR_REPLACED" : "MFA_ENROLLED";
+        IReadOnlyList<string>? codes;
+        try { codes = await mfa.ConfirmEnrollmentAsync(user, request.Code, () => audit.Add(action, user.Id, "user", user.Id), cancel); }
+        catch (Exception error) when (error is not OperationCanceledException) { return ChangeUnconfirmed(error, action); }
         if (codes is null) return await FailedAsync(user, cancel, endPartial: false);
-        audit.Add(replacing ? "MFA_FACTOR_REPLACED" : "MFA_ENROLLED", user.Id, "user", user.Id);
-        await db.SaveChangesAsync(cancel);
         // The stamp changed, so every other session of the account has ended; this one is re-issued.
         await signIn.RefreshSignInAsync(user);
         NoStore();
@@ -165,9 +173,9 @@ public sealed class MfaController(
         if (user is null) return Unauthorized();
         if (!await mfa.EnrolledAsync(user.Id, cancel)) return Conflict(new ErrorResponse("MFA_NOT_ENROLLED", "Add an authenticator app first."));
         if (await ReauthenticateAsync(user, request, cancel) is { } refused) return refused;
-        var codes = await mfa.RegenerateRecoveryCodesAsync(user, cancel);
-        audit.Add("MFA_RECOVERY_CODES_REPLACED", user.Id, "user", user.Id);
-        await db.SaveChangesAsync(cancel);
+        IReadOnlyList<string> codes;
+        try { codes = await mfa.RegenerateRecoveryCodesAsync(user, () => audit.Add("MFA_RECOVERY_CODES_REPLACED", user.Id, "user", user.Id), cancel); }
+        catch (Exception error) when (error is not OperationCanceledException) { return ChangeUnconfirmed(error, "MFA_RECOVERY_CODES_REPLACED"); }
         NoStore();
         return Ok(new { recoveryCodes = codes });
     }
@@ -247,6 +255,14 @@ public sealed class MfaController(
         await db.SaveChangesAsync();
         if (endPartial) await HttpContext.SignOutAsync(IdentityConstants.TwoFactorUserIdScheme);
         return StatusCode(StatusCodes.Status423Locked, new ErrorResponse("ACCOUNT_LOCKED", "Too many attempts. Try again later."));
+    }
+
+    private IActionResult ChangeUnconfirmed(Exception error, string action)
+    {
+        // The exception type and the action only: no code, secret or request body reaches the log.
+        logger.LogError("Second-factor change {Action} could not be confirmed: {ErrorType}", action, error.GetType().Name);
+        NoStore();
+        return StatusCode(StatusCodes.Status500InternalServerError, Unconfirmed);
     }
 
     private void NoStore() => Response.Headers.CacheControl = "no-store";
