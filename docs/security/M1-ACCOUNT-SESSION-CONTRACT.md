@@ -57,7 +57,7 @@ Scope: milestone 1 of the next release (account and session security). Keeps the
    session exists and the status reports an enrolled factor.
 
 Still to be specified and built in later M1 slices (not done): admin reset of a lost factor (policy draft awaiting owner decisions:
-`M1-MFA-ADMIN-RECOVERY-POLICY.md`); turning MFA off; session registry on the existing
+`M1-MFA-ADMIN-RECOVERY-POLICY.md`); turning MFA off; session management (design and open decisions A–E: `M1-SESSION-MANAGEMENT-DESIGN.md`): session registry on the existing
 `sessions` table (list and revoke, absolute lifetime); idle timeout that polling cannot keep alive, with an expiry warning that protects
 typed input; recent-authentication for other sensitive operations.
 
