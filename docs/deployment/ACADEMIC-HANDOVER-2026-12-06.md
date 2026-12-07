@@ -26,11 +26,11 @@ The chain has eleven migrations: #1 to #6 are LEGACY; #7 `AddInertPtwPolicies` (
 
 | Feature | Requires | State |
 |---|---|---|
-| S4 / S5 policy and readiness foundation | #7, #8 | Not installed anywhere outside disposable databases |
+| S4 / S5 policy and readiness foundation | #7, #8 | Installed only on disposable test databases; no installation on the existing database was performed or approved in this work, and its current state is not verified |
 | Durable SIMOPS notices (M2) | #9 | **`SimopsAdvisory:Durable:Enabled` defaults to `true`.** Without the tables the page reports the capability as not installed; once the tables exist the first start can begin processing. Set it to `false` before any installation; install and activate only under separate approval (documents 68, 69) |
 | Structured isolation plan (M3-b1) | #10, #11, `Safety:StructuredIsolation:Enabled` (default `false`) | Installation only by the verified tool after the approvals of document 77, section 7; activation needs `verify-runtime` to reach `RUNTIME_CHECKS_COMPLETE` for a really separate service identity under the DBA's R-8 decision. Never reached here |
 
-Nothing in this package installs, migrates or activates any of these. **M2 and M3-b1 are not installed or activated anywhere.**
+Nothing in this package installs, migrates or activates any of these. **No installation or activation of M2 or M3-b1 was performed or approved in this work**, outside disposable test databases. Whether anything beyond the six LEGACY migrations is present on the existing database is **not verified**, because that database was not inspected; nothing here should be read as evidence that M2 or M3-b1 is installed or active there.
 
 ## 3. Available for the committee demonstration
 
