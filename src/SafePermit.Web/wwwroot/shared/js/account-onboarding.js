@@ -49,14 +49,20 @@
     try { body = await response.json(); } catch (_) { /* no JSON body */ }
     return passwordError((body && body.message) || fallback, (body && body.code) || "ERROR");
   }
-  async function serverSignIn(email, password) {
+  async function serverSignIn(email, password, rememberMe) {
     let response;
-    try { response = await serverPost("login", { email, password, rememberMe: false }); } catch (_) { return { ok: false, reason: "error" }; }
+    try { response = await serverPost("login", { email, password, rememberMe: rememberMe === true }); } catch (_) { return { ok: false, reason: "error" }; }
     if (response.status === 401) return { ok: false, reason: "invalid-credentials" };
     if (response.status === 429) return { ok: false, reason: "rate-limited" };
     if (!response.ok) return { ok: false, reason: "error" };
-    const me = await response.json();
-    const workspace = (me.workspaces || [])[0];
+    const body = await response.json();
+    // Password accepted, second factor still owed: no session exists yet (the server set only its short partial cookie).
+    if (body && (body.mfa === "CODE_REQUIRED" || body.mfa === "SETUP_REQUIRED")) return { ok: false, reason: "mfa", mfa: body.mfa };
+    return routeFor(body);
+  }
+  /** Where a signed-in account goes, from the /api/auth/me body (also used after the second sign-in step). */
+  function routeFor(me) {
+    const workspace = ((me && me.workspaces) || [])[0];
     if (!workspace) return { ok: false, reason: "no-workspace" };
     return { ok: true, role: workspace, requiresPasswordChange: me.mustChangePassword === true,
       route: me.mustChangePassword === true ? url("auth/reset-password/?mode=first-login") : url(workspace + "/dashboard/") };
@@ -131,8 +137,8 @@
     return { ...account, workspaceRole: roles[account.role] };
   }
 
-  async function signIn(email, password) {
-    if (serverMode) return serverSignIn(email, password);
+  async function signIn(email, password, rememberMe) {
+    if (serverMode) return serverSignIn(email, password, rememberMe);
     const account = listUsers().find(user => normalize(user.email) === normalize(email));
     if (!account) {
       // A retired real-account address must not fall through to role-word sample sign-in.
@@ -326,7 +332,7 @@
     for (const id of ["profileAvatarText","sidebarAvatarText","picturePreviewText","profileInitials"]) text(root.document.getElementById(id), initials(name));
     root.document.querySelectorAll("#profileImage,#profileAvatarImage,#sidebarAvatarImage,#picturePreviewImage").forEach(image => {image.removeAttribute("data-i18n-alt");image.alt = name;});
   }
-  root.SafePermitAccounts = Object.freeze({ listUsers, signIn, sessionAccount, completePasswordSetup, changePassword, createCredential,
+  root.SafePermitAccounts = Object.freeze({ listUsers, signIn, routeFor, sessionAccount, completePasswordSetup, changePassword, createCredential,
     generateInitialPassword, validatePassword, validateEmail, changeEmail, clearSession, guardWorkspace, profileKey, profileData, profileInitials, applyIdentity });
   root.document.addEventListener("safepermit:signout", function (event) {
     if (serverMode) { event.preventDefault(); serverSignOut(); return; } // cancelling lets the call finish before leaving the page

@@ -20,6 +20,7 @@
   const forgotPasswordButton = document.getElementById("forgotPasswordButton");
   const submitButton = form.querySelector(".auth-submit");
   const capsLockWarning = document.getElementById("capsLockWarning");
+  const rememberMe = document.getElementById("rememberMe");
   const auth = window.SafePermitSignIn;
   const noop = function () {};
   const scene = Object.assign({ focusField: noop, blurField: noop, flagField: noop, setProcessing: noop, setState: noop, reset: noop }, window.SafePermitLoginScene || {});
@@ -237,6 +238,39 @@
     }
   }
 
+  // Second sign-in step (shared/js/mfa-step.js). The password form steps aside; nothing opens until the server accepts the factor.
+  let mfaPanel = null;
+  function startSecondStep(mfaState) {
+    if (!window.SafePermitMfa) { failed("error"); return; }
+    setBusy(false);
+    setState("second-factor");
+    passwordInput.value = ""; // the password is not needed again in this attempt
+    form.hidden = true;
+    const holder = document.createElement("div");
+    holder.className = "sp-mfa-host";
+    form.after(holder);
+    mfaPanel = window.SafePermitMfa.run({
+      container: holder, state: mfaState,
+      onDone: function (me) {
+        holder.remove(); mfaPanel = null; form.hidden = false;
+        const next = auth.routeFor ? auth.routeFor(me) : { ok: false, reason: "error" };
+        if (next.ok) { scene.setProcessing(false); openWorkspace(next.route, next.requiresPasswordChange); return; }
+        failed(next.reason);
+      },
+      onRestart: function (reason) {
+        holder.remove(); mfaPanel = null; form.hidden = false;
+        setBusy(false);
+        setState("editing");
+        if (reason) {
+          // Already bilingual: shown as is, not through the English runtime map.
+          message.className = "auth-message is-error";
+          message.textContent = document.documentElement.lang === "ar" ? reason.ar : reason.en;
+        } else showMessage("", "");
+        passwordInput.focus();
+      },
+    });
+  }
+
   form.addEventListener("submit", function (event) {
     event.preventDefault();
     if (locked() || submitButton.disabled) return;
@@ -264,8 +298,9 @@
     setState("submitting");
     setBusy(true);
     Promise.resolve()
-      .then(function () { return auth.signIn(emailInput.value.trim(), passwordInput.value); })
+      .then(function () { return auth.signIn(emailInput.value.trim(), passwordInput.value, !!(rememberMe && rememberMe.checked)); })
       .then(function (result) {
+        if (result && result.reason === "mfa") { startSecondStep(result.mfa); return; }
         if (result && result.ok && result.route) {
           scene.setProcessing(false);
           openWorkspace(result.route, result.requiresPasswordChange);
@@ -294,6 +329,7 @@
   // Coming back with the browser's Back button may restore this page from the cache mid-handoff.
   window.addEventListener("pageshow", function (event) {
     if (!event.persisted) return;
+    if (mfaPanel) { mfaPanel.close(); mfaPanel = null; document.querySelectorAll(".sp-mfa-host").forEach(function (n) { n.remove(); }); form.hidden = false; }
     navigated = false;
     setBusy(false);
     showMessage("", "");

@@ -192,6 +192,9 @@ public sealed class MfaTests(MfaFixture app) : IClassFixture<MfaFixture>
         Assert.StartsWith("otpauth://totp/SafePermit%3A", uri); // "issuer:account", colon URL-encoded as the key URI format allows
         Assert.Contains("issuer=SafePermit", uri);
         Assert.Contains("secret=" + Base32.Encode(key), uri);
+        var qr = enrollment.GetProperty("qrSvg").GetString()!;
+        Assert.StartsWith("<svg", qr.TrimStart());
+        Assert.DoesNotContain("<script", qr, StringComparison.OrdinalIgnoreCase);
         var step = Totp.StepAt(DateTimeOffset.UtcNow);
         var confirm = await client.PostJsonAsync("/api/auth/mfa/setup/confirm", new { code = Totp.Code(key, step) });
         Assert.Equal(HttpStatusCode.OK, confirm.StatusCode);

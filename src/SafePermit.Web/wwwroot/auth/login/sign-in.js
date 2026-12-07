@@ -3,14 +3,18 @@
  * is a visual handoff, never evidence of authentication, authorization or permit/safety approval.
  *
  * Contract:
- *   signIn(email, password) → Promise<{ ok: true, role, route } | { ok: false, reason }>
+ *   signIn(email, password, rememberMe) → Promise<{ ok: true, role, route } | { ok: false, reason: "mfa", mfa } | { ok: false, reason }>
+ *   routeFor(me) → { ok: true, role, route } | { ok: false, reason }   (after the second sign-in step)
  */
 (function (root) {
   "use strict";
   if (root.SafePermitSignIn) return;
   root.SafePermitSignIn = Object.freeze({
-    signIn: function (email, password) {
-      return root.SafePermitAccounts ? root.SafePermitAccounts.signIn(email, password) : Promise.resolve({ ok: false, reason: "error" });
+    signIn: function (email, password, rememberMe) {
+      return root.SafePermitAccounts ? root.SafePermitAccounts.signIn(email, password, rememberMe === true) : Promise.resolve({ ok: false, reason: "error" });
+    },
+    routeFor: function (me) {
+      return root.SafePermitAccounts && root.SafePermitAccounts.routeFor ? root.SafePermitAccounts.routeFor(me) : { ok: false, reason: "error" };
     }
   });
 })(typeof window !== "undefined" ? window : globalThis);

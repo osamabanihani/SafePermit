@@ -57,7 +57,8 @@ public sealed class MfaService(SafePermitDbContext db, UserManager<User> users, 
     public Task<int> RecoveryCodesLeftAsync(string userId, CancellationToken cancel) =>
         db.AspNetUserTokens.AsNoTracking().CountAsync(t => t.UserId == userId && t.LoginProvider == Provider && t.Name.StartsWith(RecoveryPrefix), cancel);
 
-    public sealed record Enrollment(string SharedKey, string AuthenticatorUri);
+    /// <summary>The pending secret for the authenticator app: grouped text, the otpauth URI, and the same URI as a QR code (SVG, made on the server).</summary>
+    public sealed record Enrollment(string SharedKey, string AuthenticatorUri, string QrSvg);
 
     /// <summary>Creates a new secret and keeps it pending. Nothing changes for sign-in until a code from it is confirmed.</summary>
     public async Task<Enrollment> StartEnrollmentAsync(User user, CancellationToken cancel)
@@ -78,7 +79,7 @@ public sealed class MfaService(SafePermitDbContext db, UserManager<User> users, 
         }
         var label = Uri.EscapeDataString($"{Issuer}:{user.Email}");
         var uri = $"otpauth://totp/{label}?secret={secret}&issuer={Uri.EscapeDataString(Issuer)}&digits={Totp.Digits}&period={Totp.StepSeconds}";
-        return new Enrollment(FormatKey(secret), uri);
+        return new Enrollment(FormatKey(secret), uri, SafePermit.Web.Permits.PermitQrService.Svg(uri));
     }
 
     /// <summary>

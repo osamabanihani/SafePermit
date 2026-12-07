@@ -73,11 +73,18 @@ function loadLogin(result){
 
 test('sign-in adapter: a thin, frozen contract that only asks the account service',async()=>{
  const seen=[];
- const ctx=loadAuth({signIn:async(e,p)=>{seen.push([e,p]);return {ok:true,role:'worker',route:'../../worker/dashboard/'};}}),A=ctx.SafePermitSignIn;
+ const routed=[];
+ const ctx=loadAuth({signIn:async(e,p,r)=>{seen.push([e,p,r]);return {ok:true,role:'worker',route:'../../worker/dashboard/'};},routeFor:me=>{routed.push(me);return {ok:true,role:'worker',route:'../../worker/dashboard/'};}}),A=ctx.SafePermitSignIn;
  assert.ok(Object.isFrozen(A));
- assert.deepEqual(Object.keys(A),['signIn']);
+ assert.deepEqual(Object.keys(A),['signIn','routeFor']);
  assert.deepEqual(plain(await A.signIn('a@b.co','secret1')),{ok:true,role:'worker',route:'../../worker/dashboard/'});
- assert.deepEqual(seen,[['a@b.co','secret1']]);
+ await A.signIn('a@b.co','secret1',true);
+ await A.signIn('a@b.co','secret1','yes');
+ assert.deepEqual(seen,[['a@b.co','secret1',false],['a@b.co','secret1',true],['a@b.co','secret1',false]],'RememberMe is passed on only when it is exactly true');
+ // After the second sign-in step the route comes from the account service too, never from the adapter.
+ assert.deepEqual(plain(A.routeFor({workspaces:['worker']})),{ok:true,role:'worker',route:'../../worker/dashboard/'});
+ assert.deepEqual(plain(routed),[{workspaces:['worker']}]);
+ assert.deepEqual(plain(loadAuth().SafePermitSignIn.routeFor({workspaces:['admin']})),{ok:false,reason:'error'},'without the account service no route');
  assert.deepEqual(plain(await loadAuth().SafePermitSignIn.signIn('a@b.co','secret1')),{ok:false,reason:'error'},'without the account service nobody is signed in');
  assert.deepEqual([...ctx.localStorage.m.values()],[],'nothing is stored by the adapter');
  const src=read('auth/login/sign-in.js');

@@ -13,6 +13,11 @@
    if(!response.ok)throw Object.assign(failWith((data&&data.code)||'REQUEST_FAILED',response.status),{message:(data&&data.message)||'The request failed.'});
    return data;
   }
+  async function ownerSessionOrSignOut(){
+   const session=await getSession();
+   if(!session){try{await call('POST','auth/logout');}catch(_){/* already signed out */}throw failWith('NOT_OWNER',403);}
+   return session;
+  }
   async function getSession(){
    const response=await root.fetch(base+'owner/session',{credentials:'same-origin',headers:{Accept:'application/json'}});
    if(response.status===401||response.status===403)return null;
@@ -21,11 +26,13 @@
   }
   root.SafePermitOwnerAccess=Object.freeze({mode:'server',getSession,
    async signIn(email,password){
-    try{await call('POST','auth/login',{email,password,rememberMe:false});}catch(e){throw e.status===401?failWith('INVALID_CREDENTIALS',401):e;}
-    const session=await getSession();
-    if(!session){try{await call('POST','auth/logout');}catch(_){/* already signed out */}throw failWith('NOT_OWNER',403);}
-    return session;
+    let answer;
+    try{answer=await call('POST','auth/login',{email,password,rememberMe:false});}catch(e){throw e.status===401?failWith('INVALID_CREDENTIALS',401):e;}
+    // Password accepted, second factor still owed: no session yet. The page runs the second step (shared/js/mfa-step.js), then completeSignIn().
+    if(answer&&(answer.mfa==='CODE_REQUIRED'||answer.mfa==='SETUP_REQUIRED'))throw Object.assign(failWith('MFA_REQUIRED',200),{mfa:answer.mfa});
+    return ownerSessionOrSignOut();
    },
+   completeSignIn:()=>ownerSessionOrSignOut(),
    async signOut(){try{await call('DELETE','owner/session');}catch(_){/* the cookie is gone either way */}},
    async updateProfile(payload){await call('PATCH','owner/profile',{displayName:payload.displayName});},
    async changePassword(payload){await call('POST','owner/password',{currentPassword:payload.currentPassword,newPassword:payload.newPassword});}
