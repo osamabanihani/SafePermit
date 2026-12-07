@@ -193,7 +193,7 @@ public sealed class MfaTests(MfaFixture app) : IClassFixture<MfaFixture>
         return (await JsonAsync(login)).GetProperty("mfa").GetString()!;
     }
 
-    private sealed record Enrolled(byte[] Key, long Step, string[] RecoveryCodes);
+    private sealed record Enrolled(byte[] Key, long Step, string[] RecoveryCodes, string AuthCookie);
 
     /// <summary>Signs a required account in for the first time, enrolling the authenticator on the way. Leaves the client fully signed in.</summary>
     private static async Task<Enrolled> EnrolAtSignInAsync(HttpClient client, string email, bool rememberMe = false)
@@ -217,7 +217,8 @@ public sealed class MfaTests(MfaFixture app) : IClassFixture<MfaFixture>
         Assert.Equal(HttpStatusCode.OK, confirm.StatusCode);
         Assert.True(Sets(confirm, "safepermit.auth"));
         var codes = (await JsonAsync(confirm)).GetProperty("recoveryCodes").EnumerateArray().Select(c => c.GetString()!).ToArray();
-        return new Enrolled(key, step, codes);
+        var auth = Cookies(confirm).First(c => c.StartsWith("safepermit.auth=")).Split(';')[0]["safepermit.auth=".Length..];
+        return new Enrolled(key, step, codes, auth);
     }
 
     private async Task<string> CountAuditAsync(string userId, string action)
@@ -536,6 +537,11 @@ public sealed class MfaTests(MfaFixture app) : IClassFixture<MfaFixture>
 
         Assert.Equal(HttpStatusCode.OK, (await laptop.GetAsync("/api/auth/me")).StatusCode); // this session was re-issued
         Assert.Equal(HttpStatusCode.Unauthorized, (await phone.GetAsync("/api/auth/me")).StatusCode); // the other one ended
+        // A copy of this session's cookie from before the replacement is refused (measured for the session design, step 1).
+        using var replay = app.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions { AllowAutoRedirect = false, HandleCookies = false });
+        var stale = new HttpRequestMessage(HttpMethod.Get, "/api/auth/me");
+        stale.Headers.Add("Cookie", "safepermit.auth=" + enrolled.AuthCookie);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await replay.SendAsync(stale)).StatusCode);
 
         // Old recovery codes are gone with the old factor.
         using var later = app.NewClient();
