@@ -2,7 +2,9 @@
 
 Supersedes `ACADEMIC-HANDOVER-2026-12-02.md` (kept unchanged as history). Local source only: branch `main`, not pushed, not deployed. The exact tested commit, the release-freeze acceptance and the package checksums are recorded in section 6 after the run.
 
-This is an **academic hand-over** of the current local build. It is **not** A6 sign-off (that is the owner's decision and is not granted here), **not** HSE approval, **not** DBA approval, **not** production readiness and **not** an installation or activation of anything. No existing database, including `SafePermit_Dev` and the owner's demonstration database, was opened, inspected, migrated or changed to prepare it.
+**Update 2026-12-07:** the owner approved A6 for the non-operational academic release only; see [A6-SIGN-OFF-2026-12-07](A6-SIGN-OFF-2026-12-07.md).
+
+This is an **academic hand-over** of the current local build. This hand-over is **not** itself A6 sign-off (that is the owner's decision, recorded separately), **not** HSE approval, **not** DBA approval, **not** production readiness and **not** an installation or activation of anything. No existing database, including `SafePermit_Dev` and the owner's demonstration database, was opened, inspected, migrated or changed to prepare it.
 
 ## 1. Implemented and tested code (in the source; tested on disposable databases only)
 
@@ -40,7 +42,7 @@ On a database that holds the six LEGACY migrations, with the default configurati
 
 | Item | Status (unchanged by this hand-over) |
 |---|---|
-| A6 sign-off | **Not granted.** Owner's decision; a release requirement, not an optional item |
+| A6 sign-off | **Granted by the owner on 2026-12-07 for the non-operational academic release only** (package `SafePermit-Academic-20261207-6adf426`); see [A6-SIGN-OFF-2026-12-07](A6-SIGN-OFF-2026-12-07.md). It authorizes no industrial use, installation, migration, activation, cleanup, push or deployment |
 | Screen-reader pass; independent Arabic review | Deferred by the owner's decision (document 60, V1; `FINAL-HANDOFF.ar.md` section 9). The owner accepted the current wording for the local demonstration only; texts added since (G02 prompt, SIMOPS, M3-a, M3-b1, installer) are not independently reviewed |
 | Phone camera QR scan and printing; Firefox and Safari; a real 8-hour session lapse | **Not done**; recorded as unverified, not as passed |
 | HSE decisions G02 (who may allow NA), G03 (task hazards), G04 (readings, limits), G05, G06 | Open; interim owner rules are not HSE approval |
