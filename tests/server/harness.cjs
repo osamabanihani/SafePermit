@@ -104,7 +104,7 @@ async function startHost({ port = 5301, env: extraEnv = {}, migrateTo } = {}) { 
     throw error;
   }
 
-  const host_ = { origin, database, repo, pid: host.pid, evidenceFile: host.evidenceFile, child: host.child, session: () => session(origin) };
+  const host_ = { origin, database, repo, pid: host.pid, evidenceFile: host.evidenceFile, logFile: host.logFile, child: host.child, session: () => session(origin) };
 
   /** The platform owner (commercial workspace) through the real installer command. */
   host_.createOwner = ({ email = 'owner@t.test', password = 'Owner-Pass-1', name = 'Pat Owner' } = {}) => {

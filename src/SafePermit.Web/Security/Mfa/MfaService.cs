@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
@@ -31,6 +32,9 @@ public sealed class MfaService(SafePermitDbContext db, UserManager<User> users, 
     public const string Issuer = "SafePermit";
     public const int RecoveryCodeCount = 10, RecoveryCodeLength = 16;
     private const string KeyName = "Key", PendingName = "PendingKey", LastStepName = "LastStep", RecoveryPrefix = "RC:";
+    // When the current factor and the current recovery-code set were stored. Not secret; written in the same transaction as the change, so
+    // a client that lost the answer to a change can tell from GET /api/auth/mfa whether it was saved.
+    private const string FactorSetName = "FactorSetAt", CodesSetName = "RecoveryCodesSetAt";
     private static readonly TimeSpan PendingLifetime = TimeSpan.FromMinutes(15);
 
     private IDataProtector KeyProtector => protection.CreateProtector("SafePermit.Mfa.AuthenticatorKey.v1");
@@ -104,12 +108,14 @@ public sealed class MfaService(SafePermitDbContext db, UserManager<User> users, 
                 .Where(t => t.UserId == user.Id && t.LoginProvider == Provider && t.Name == PendingName && t.Value == pending.Value)
                 .ExecuteDeleteAsync(cancel);
             if (claimed != 1) return null;
-            await db.AspNetUserTokens.Where(t => t.UserId == user.Id && t.LoginProvider == Provider && (t.Name == KeyName || t.Name == LastStepName || t.Name.StartsWith(RecoveryPrefix)))
+            await db.AspNetUserTokens.Where(t => t.UserId == user.Id && t.LoginProvider == Provider && (t.Name == KeyName || t.Name == LastStepName || t.Name == FactorSetName || t.Name == CodesSetName || t.Name.StartsWith(RecoveryPrefix)))
                 .ExecuteDeleteAsync(cancel);
             db.AspNetUserTokens.Add(new AspNetUserToken { UserId = user.Id, LoginProvider = Provider, Name = KeyName, Value = KeyProtector.Protect(secret) });
             // The confirming code counts as used: it cannot also be used to sign in.
             db.AspNetUserTokens.Add(new AspNetUserToken { UserId = user.Id, LoginProvider = Provider, Name = LastStepName, Value = Pad(step.Value) });
             var codes = AddRecoveryCodes(user.Id);
+            AddSetAt(user.Id, FactorSetName);
+            AddSetAt(user.Id, CodesSetName);
             record(recordAudit);
             await db.SaveChangesAsync(cancel);
             user.TwoFactorEnabled = true;
@@ -152,8 +158,9 @@ public sealed class MfaService(SafePermitDbContext db, UserManager<User> users, 
     public async Task<IReadOnlyList<string>> RegenerateRecoveryCodesAsync(User user, Action recordAudit, CancellationToken cancel) =>
         (await AtomicAsync<IReadOnlyList<string>>(async record =>
         {
-            await db.AspNetUserTokens.Where(t => t.UserId == user.Id && t.LoginProvider == Provider && t.Name.StartsWith(RecoveryPrefix)).ExecuteDeleteAsync(cancel);
+            await db.AspNetUserTokens.Where(t => t.UserId == user.Id && t.LoginProvider == Provider && (t.Name.StartsWith(RecoveryPrefix) || t.Name == CodesSetName)).ExecuteDeleteAsync(cancel);
             var codes = AddRecoveryCodes(user.Id);
+            AddSetAt(user.Id, CodesSetName);
             record(recordAudit);
             await db.SaveChangesAsync(cancel);
             return codes;
@@ -196,6 +203,26 @@ public sealed class MfaService(SafePermitDbContext db, UserManager<User> users, 
     private Task<int> SetPendingAsync(string userId, string value, CancellationToken cancel) =>
         db.AspNetUserTokens.Where(t => t.UserId == userId && t.LoginProvider == Provider && t.Name == PendingName)
             .ExecuteUpdateAsync(u => u.SetProperty(t => t.Value, value), cancel);
+
+    public sealed record State(bool Enrolled, int RecoveryCodesLeft, DateTimeOffset? FactorSetAt, DateTimeOffset? RecoveryCodesSetAt);
+
+    /// <summary>The account's factor state for the account itself: never the secret, a code or a hash.</summary>
+    public async Task<State> StateAsync(string userId, CancellationToken cancel)
+    {
+        var rows = await db.AspNetUserTokens.AsNoTracking()
+            .Where(t => t.UserId == userId && t.LoginProvider == Provider && (t.Name == KeyName || t.Name == FactorSetName || t.Name == CodesSetName || t.Name.StartsWith(RecoveryPrefix)))
+            .Select(t => new { t.Name, Value = t.Name == FactorSetName || t.Name == CodesSetName ? t.Value : null })
+            .ToListAsync(cancel);
+        var enrolled = rows.Any(r => r.Name == KeyName);
+        DateTimeOffset? At(string name) =>
+            rows.SingleOrDefault(r => r.Name == name)?.Value is { } v && DateTimeOffset.TryParse(v, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var at) ? at : null;
+        return enrolled
+            ? new State(true, rows.Count(r => r.Name.StartsWith(RecoveryPrefix)), At(FactorSetName), At(CodesSetName))
+            : new State(false, 0, null, null);
+    }
+
+    private void AddSetAt(string userId, string name) =>
+        db.AspNetUserTokens.Add(new AspNetUserToken { UserId = userId, LoginProvider = Provider, Name = name, Value = clock.GetUtcNow().ToString("O", CultureInfo.InvariantCulture) });
 
     private List<string> AddRecoveryCodes(string userId)
     {

@@ -120,12 +120,17 @@ public sealed class MfaController(
         if (!mfa.Enabled) return NotFound();
         var user = await users.GetUserAsync(User);
         if (user is null) return Unauthorized();
-        var enrolled = await mfa.EnrolledAsync(user.Id, cancel);
+        var state = await mfa.StateAsync(user.Id, cancel);
+        NoStore();
+        // factorSetAt / recoveryCodesSetAt change only when a factor or recovery-code change is saved: a client that lost the answer to such
+        // a change compares them with the values it read before, instead of repeating the change.
         return Ok(new
         {
-            enrolled,
+            enrolled = state.Enrolled,
             required = await mfa.RequiredForAsync(user, access, cancel),
-            recoveryCodesLeft = enrolled ? await mfa.RecoveryCodesLeftAsync(user.Id, cancel) : 0,
+            recoveryCodesLeft = state.RecoveryCodesLeft,
+            factorSetAt = state.FactorSetAt,
+            recoveryCodesSetAt = state.RecoveryCodesSetAt,
         });
     }
 

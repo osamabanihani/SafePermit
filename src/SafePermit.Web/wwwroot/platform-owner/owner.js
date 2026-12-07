@@ -26,6 +26,7 @@
  }
  function translate(){const sidebar=document.getElementById('ownerSidebar');if(sidebar)sidebar.setAttribute('aria-label',say('Platform owner navigation','التنقل في مساحة مالك المنصة'));['ownerMenuClose','ownerBackdrop'].forEach(id=>document.getElementById(id)?.setAttribute('aria-label',say('Close navigation','إغلاق التنقل')));document.querySelectorAll('[data-owner-en]').forEach(n=>n.textContent=arabic()?n.dataset.ownerAr:n.dataset.ownerEn);if(message){feedback.textContent=say(message.en,message.ar);}if(data&&!busy){const values=[...content.querySelectorAll('form')].map(f=>({id:f.id,dirty:f.dataset.dirty,fields:[...f.elements].filter(n=>n.name).map(n=>({name:n.name,value:n.value,checked:n.checked,error:n.dataset.ownerErrorId?n.validationMessage:null}))}));render();values.forEach(v=>{const f=document.getElementById(v.id);if(f){f.dataset.dirty=v.dirty||'false';v.fields.forEach(p=>{const n=f.elements[p.name];if(n){n.value=p.value;if(n.type==='checkbox')n.checked=p.checked;if(p.error)applyFieldErrors(f,{fieldErrors:{[p.name]:p.error}},false);}});}});}}
  function section(title){const s=E('section',undefined,'sp-owner__section');s.append(E('h2',title));content.append(s);return s;}
+ let ownerSecurity = null;
  function profileView() {
   const preview = false; // there is no browser-only owner preview any more
   const role = say('Platform owner', 'مالك المنصة');
@@ -73,6 +74,12 @@
   endSession.type = 'button';
   endSession.addEventListener('click', () => document.getElementById('ownerSignOut').click());
   security.append(endSession);
+  // Two-step sign-in: one panel for the life of the page, re-attached on every render (a language change re-renders this view) so an
+  // open flow or the one-time recovery codes are never lost to a re-render. It hides itself where the switch is off.
+  if (!preview && root.SafePermitAccountSecurity) {
+   ownerSecurity = ownerSecurity || root.SafePermitAccountSecurity.create({signInUrl: new URL('../login/', location.href).href});
+   content.append(ownerSecurity.element);
+  }
   if (preview || typeof access.changePassword !== 'function') return;
   security.append(E('h3', say('Change password', 'تغيير كلمة المرور')));
   const passwordForm = profileForm(security, 'password', 'changePassword', ['Change password', 'تغيير كلمة المرور'], ['Password updated.', 'تم تحديث كلمة المرور.'], f => {

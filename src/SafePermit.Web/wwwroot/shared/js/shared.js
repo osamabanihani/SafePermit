@@ -581,7 +581,10 @@
       ensureSessionSidebar();
       if (/\/(?:profile)\/(?:index\.html)?$/.test(window.location.pathname)) {
         Promise.all([stylesheet("profile-password.css"), javascript("profile-password.js", "SafePermitProfilePassword"), javascript("account-settings.js", "SafePermitAccountSettings").then(() => javascript("profile-email.js", "SafePermitProfileEmail"))])
-          .catch(error => console.error("Password settings unavailable", error));
+          .catch(error => console.error("Password settings unavailable", error))
+          // Two-step sign-in comes after the password section; it shows nothing where the installation has it switched off.
+          .then(() => Promise.all([stylesheet("account-security.css"), javascript("account-security.js", "SafePermitAccountSecurity")]))
+          .catch(error => console.error("Two-step sign-in settings unavailable", error));
       }
       // Read-only contextual actions and URL-backed list preferences; no safety mutations.
       Promise.all([

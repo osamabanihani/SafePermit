@@ -43,14 +43,26 @@ Scope: milestone 1 of the next release (account and session security). Keeps the
    failure after a confirmation checks `/api/auth/me` before saying anything: signed in means saved. RememberMe from the password form is
    sent to the server and kept through the step.
 
-Still to be specified and built in later M1 slices (not done): admin reset of a lost factor (policy draft awaiting owner decisions: `M1-MFA-ADMIN-RECOVERY-POLICY.md`); a signed-in security panel to
-replace the factor and regenerate recovery codes (the API exists; no page yet); turning MFA off; session registry on the existing
+13. **Account security page.** Every role profile page and the platform owner's profile show "Two-step sign-in"
+   (`shared/js/account-security.js`): status, whether it is required, when the app was added, recovery codes left and when they were
+   made. The user can add or replace the authenticator and create new recovery codes, each after the password and current code; the
+   page says beforehand what stops working. The current secret is never shown (the server never returns it). New codes are shown once,
+   with the same save-and-acknowledge display as at sign-in. The panel hides itself where the switch is off.
+14. **Outcome of a lost answer is read, not guessed.** `GET /api/auth/mfa` returns `factorSetAt` and `recoveryCodesSetAt`, written in the
+   same transaction as the change. When the answer to a change is lost or is `MFA_CHANGE_UNCONFIRMED`, the page never sends the change
+   again: it compares those values with the ones read just before sending. Changed means saved, and the codes made by that change are gone
+   (the page says so and offers a new set, which the user must start). Unchanged means not saved. A 401 after a replacement means the
+   session ended, which usually but not provably means it was saved; the page says exactly that and sends the user to sign in. If the
+   state cannot be read, the page says so and offers only "Check again". At sign-in, a lost confirmation counts as saved only when a
+   session exists and the status reports an enrolled factor.
+
+Still to be specified and built in later M1 slices (not done): admin reset of a lost factor (policy draft awaiting owner decisions:
+`M1-MFA-ADMIN-RECOVERY-POLICY.md`); turning MFA off; session registry on the existing
 `sessions` table (list and revoke, absolute lifetime); idle timeout that polling cannot keep alive, with an expiry warning that protects
 typed input; recent-authentication for other sensitive operations.
 
 **Do not set `Auth:Mfa:Enabled=true` on any installation before the admin factor reset exists.** An account that loses both its phone and
-its recovery codes has no way back in, and a user who lost the recovery-code display (network failure after a saved enrolment) cannot yet
-regenerate them from a page.
+its recovery codes has no way back in.
 
 ## Why the factor is not built on Identity's authenticator and recovery-code APIs
 
@@ -81,6 +93,7 @@ whose keys may be stored elsewhere). A keyed hash would add protection only if i
 | 2026-12-07 | MFA server core (contract items 1–9; API only, switch off by default) | see `git log -- docs/security/M1-ACCOUNT-SESSION-CONTRACT.md` | Release, throwaway databases: full web project 944/944 (before the last test was added); then `TotpTests`, `MfaTests`, `MfaSwitchedOffTests` 22/22 in two rounds, including parallel use of one code and one recovery code, and parallel wrong codes |
 | 2026-12-08 | Core hardening (items 10–11, 80-bit recovery codes) | 9ba2104 | MFA 28/28 in two rounds with audit-failure injection, start/confirm races and the per-address limiter at a reachable limit; auth/email regressions 55/55; the audit-failure tests fail against the previous ordering |
 | 2026-12-08 | Browser sign-in step (item 12) | see `git log -- src/SafePermit.Web/wwwroot/shared/js/mfa-step.js` | Release, throwaway databases, real headless browser: `tests/server/mfa-signin-ui.test.cjs` (both pages, EN/AR, light/dark, wrong/replayed code, triple submit = 1 request, expired step, lockout, offline then retry, RememberMe persistent vs session cookie, no secret in URL or storage, 403 on the workspace before setup); with CSP, first-login, owner/commercial and access-UX suites 19/19; C# MFA 28/28; affected static front-end tests pass |
+| 2026-12-08 | Account security page (items 13–14) | see `git log -- src/SafePermit.Web/wwwroot/shared/js/account-security.js` | Release, throwaway databases: C# MFA 32/32 (new: status markers and no secret, cross-account, CSRF and session, signed-in limiter); real browser `tests/server/account-security-ui.test.cjs` 1/1 (regeneration, replacement ending another session, wrong password/code, triple submit = 1 request, expired session, locked/limited answers, five unknown-outcome cases by request interception with no repeated change, switch-off, EN/AR, light/dark, Tab order, 375 px, owner re-render, no secret in URL, storage or server log); affected static 66/66 and server UI 22/22 |
 
 Residual risks (current):
 - The password step uses Identity's `CheckPasswordSignInAsync`, which stores the failure count through a user update guarded by the

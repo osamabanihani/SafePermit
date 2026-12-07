@@ -56,7 +56,7 @@
     limited: ["Too many attempts from this connection. Wait a minute and try again.", "محاولات كثيرة من هذا الاتصال. انتظر دقيقة ثم حاول مجددًا."],
     unconfirmed: ["Setup could not be confirmed. Sign in again: if SafePermit then asks for a code, setup was saved; if it asks you to set up again, it was not.", "تعذّر تأكيد الإعداد. ادخل مجددًا: إذا طلب SafePermit رمزًا فقد حُفظ الإعداد، وإذا طلب الإعداد من جديد فلم يُحفظ."],
     offline: ["Could not reach SafePermit. Check your connection and try again.", "تعذّر الوصول إلى SafePermit. تحقّق من الاتصال وحاول مجددًا."],
-    savedNoCodes: ["Two-step sign-in is set up, but the recovery codes could not be shown. Until you create new recovery codes, your authenticator app is the only way to sign in: keep it safe.", "تم إعداد الدخول بخطوتين، لكن تعذّر عرض رموز الاسترداد. إلى أن تنشئ رموز استرداد جديدة، يبقى تطبيق المصادقة الطريقة الوحيدة للدخول: حافظ عليه."],
+    savedNoCodes: ["Two-step sign-in is set up, but the recovery codes could not be shown and cannot be retrieved. Create new recovery codes now under Two-step sign-in on your profile page; until then your authenticator app is the only way to sign in.", "تم إعداد الدخول بخطوتين، لكن تعذّر عرض رموز الاسترداد ولا يمكن استرجاعها. أنشئ رموز استرداد جديدة الآن من قسم «الدخول بخطوتين» في صفحة ملفك الشخصي؛ وإلى ذلك الحين يبقى تطبيق المصادقة الطريقة الوحيدة للدخول."],
     failed: ["Something went wrong. Try again.", "حدث خطأ. حاول مجددًا."],
     leave: ["Your recovery codes are shown only once. Leave anyway?", "تظهر رموز الاسترداد مرة واحدة فقط. هل تغادر على أي حال؟"],
   };
@@ -82,6 +82,13 @@
     let data = null;
     try { data = await response.json(); } catch (_) { /* no body */ }
     return { status: response.status, data };
+  }
+  /** True only when the server reports an enrolled factor for the signed-in account; false when it says otherwise or cannot be read. */
+  async function enrolledNow() {
+    try {
+      const response = await root.fetch(api + "mfa", { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" } });
+      return response.ok && (await response.json()).enrolled === true;
+    } catch (_) { return false; }
   }
   async function signedInAs() {
     try {
@@ -321,9 +328,10 @@
         let result;
         try { result = await post("mfa/setup/confirm", payload); }
         catch (_) {
-          // Unknown outcome: never send the change again blindly. A saved setup has started the session.
+          // Unknown outcome: never send the change again blindly. The session starts only after the enrolment was stored, and the factor
+          // state must say so too; anything less is reported as unconfirmed and the user signs in again.
           const me = await signedInAs();
-          if (me) { body.replaceChildren(); say("savedNoCodes", "error"); guardLeave = false; const go = el("button", "sp-btn sp-btn--primary auth-submit", "continue"); go.type = "button"; go.addEventListener("click", () => done(me)); body.append(go); restart.hidden = true; return; }
+          if (me && await enrolledNow()) { body.replaceChildren(); say("savedNoCodes", "error"); guardLeave = false; const go = el("button", "sp-btn sp-btn--primary auth-submit", "continue"); go.type = "button"; go.addEventListener("click", () => done(me)); body.append(go); restart.hidden = true; return; }
           restartWith("unconfirmed");
           return;
         }

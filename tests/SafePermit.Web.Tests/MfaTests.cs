@@ -148,6 +148,23 @@ public sealed class MfaRateLimitTests(MfaRateLimitFixture app) : IClassFixture<M
         var worker = await app.CreateUserAsync($"mfa-limit-{Guid.NewGuid():N}@example.test", RoleKeys.Worker);
         Assert.Equal(HttpStatusCode.OK, (await client.LoginAsync(worker.Email!)).StatusCode);
     }
+
+    [Fact]
+    public async Task The_signed_in_factor_changes_share_the_same_limit()
+    {
+        var worker = await app.CreateUserAsync($"mfa-limit-in-{Guid.NewGuid():N}@example.test", RoleKeys.Worker);
+        using var client = app.NewClient();
+        Assert.Equal(HttpStatusCode.OK, (await client.LoginAsync(worker.Email!)).StatusCode);
+        // Not enrolled: the action answers 409 without reading the password, so only the limiter can refuse.
+        var statuses = new List<HttpStatusCode>();
+        for (var i = 0; i < 7; i++) statuses.Add((await client.PostJsonAsync("/api/auth/mfa/recovery-codes", new { currentPassword = "x" })).StatusCode);
+        Assert.Contains(HttpStatusCode.TooManyRequests, statuses);
+        Assert.True(statuses.Count(s => s != HttpStatusCode.TooManyRequests) <= 6, string.Join(",", statuses.Select(s => (int)s)));
+        Assert.All(statuses, s => Assert.True(s is HttpStatusCode.TooManyRequests or HttpStatusCode.Conflict, ((int)s).ToString()));
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await client.PostJsonAsync("/api/auth/mfa/authenticator/start", new { currentPassword = "x" })).StatusCode);
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await client.PostJsonAsync("/api/auth/mfa/authenticator/confirm", new { code = "123456" })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/auth/mfa")).StatusCode); // reading the state is not limited
+    }
 }
 
 [Collection("disposable-database")]
@@ -712,5 +729,121 @@ public sealed class MfaTests(MfaFixture app) : IClassFixture<MfaFixture>
         foreach (var workspace in new[] { "platform-owner", "worker", "supervisor", "safety" })
             Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync($"/api/auth/workspace/{workspace}")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/api/owner/commercial-snapshot")).StatusCode);
+    }
+
+    private static async Task<JsonElement> StatusAsync(HttpClient client)
+    {
+        var response = await client.GetAsync("/api/auth/mfa");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("no-store", response.Headers.CacheControl?.ToString());
+        return await JsonAsync(response);
+    }
+
+    private static string Fingerprint((string Stamp, bool TwoFactor, string? Key, string[] RecoveryRows, string? Pending, int Audits) s) =>
+        $"{s.Stamp}|{s.TwoFactor}|{s.Key}|{string.Join(',', s.RecoveryRows)}|{s.Pending}|{s.Audits}";
+
+    private static string? At(JsonElement status, string name) =>
+        status.GetProperty(name).ValueKind == JsonValueKind.Null ? null : status.GetProperty(name).GetString();
+
+    [Fact]
+    public async Task The_status_tells_when_the_factor_and_the_codes_were_set_and_never_returns_a_secret()
+    {
+        var admin = await app.CreateUserAsync(Email("status"), RoleKeys.Admin);
+        using var client = app.NewClient();
+        var enrolled = await EnrolAtSignInAsync(client, admin.Email!);
+        var first = await StatusAsync(client);
+        Assert.Equal(new[] { "enrolled", "factorSetAt", "recoveryCodesLeft", "recoveryCodesSetAt", "required" }, first.EnumerateObject().Select(p => p.Name).Order().ToArray());
+        Assert.True(first.GetProperty("enrolled").GetBoolean());
+        Assert.True(first.GetProperty("required").GetBoolean());
+        Assert.Equal(10, first.GetProperty("recoveryCodesLeft").GetInt32());
+        Assert.NotNull(At(first, "factorSetAt"));
+        Assert.NotNull(At(first, "recoveryCodesSetAt"));
+
+        // Using a recovery code lowers the count but is not a change of the set.
+        await client.PostJsonAsync("/api/auth/logout");
+        Assert.Equal("CODE_REQUIRED", await PasswordStepAsync(client, admin.Email!));
+        Assert.Equal(HttpStatusCode.OK, (await client.PostJsonAsync("/api/auth/mfa/challenge", new { recoveryCode = enrolled.RecoveryCodes[0] })).StatusCode);
+        var used = await StatusAsync(client);
+        Assert.Equal(9, used.GetProperty("recoveryCodesLeft").GetInt32());
+        Assert.Equal(At(first, "recoveryCodesSetAt"), At(used, "recoveryCodesSetAt"));
+
+        // A started, unconfirmed replacement changes nothing; a confirmed one changes both markers.
+        var start = await client.PostJsonAsync("/api/auth/mfa/authenticator/start", new { currentPassword = AppFixture.StrongPassword, code = Totp.Code(enrolled.Key, enrolled.Step + 1) });
+        Assert.Equal(HttpStatusCode.OK, start.StatusCode);
+        var newKey = Base32.Decode((await JsonAsync(start)).GetProperty("sharedKey").GetString()!.Replace(" ", ""));
+        var pending = await StatusAsync(client);
+        Assert.Equal(At(used, "factorSetAt"), At(pending, "factorSetAt"));
+        Assert.Equal(At(used, "recoveryCodesSetAt"), At(pending, "recoveryCodesSetAt"));
+        var newStep = Totp.StepAt(DateTimeOffset.UtcNow);
+        Assert.Equal(HttpStatusCode.OK, (await client.PostJsonAsync("/api/auth/mfa/authenticator/confirm", new { code = Totp.Code(newKey, newStep) })).StatusCode);
+        var replaced = await StatusAsync(client);
+        Assert.NotEqual(At(used, "factorSetAt"), At(replaced, "factorSetAt"));
+        Assert.NotEqual(At(used, "recoveryCodesSetAt"), At(replaced, "recoveryCodesSetAt"));
+
+        // New recovery codes change only the code marker.
+        var regen = await client.PostJsonAsync("/api/auth/mfa/recovery-codes", new { currentPassword = AppFixture.StrongPassword, code = Totp.Code(newKey, newStep + 1) });
+        Assert.Equal(HttpStatusCode.OK, regen.StatusCode);
+        var afterCodes = await StatusAsync(client);
+        Assert.Equal(10, afterCodes.GetProperty("recoveryCodesLeft").GetInt32());
+        Assert.Equal(At(replaced, "factorSetAt"), At(afterCodes, "factorSetAt"));
+        Assert.NotEqual(At(replaced, "recoveryCodesSetAt"), At(afterCodes, "recoveryCodesSetAt"));
+        var raw = await (await client.GetAsync("/api/auth/mfa")).Content.ReadAsStringAsync();
+        Assert.DoesNotContain(Base32.Encode(newKey), raw);
+        Assert.DoesNotContain("RC:", raw);
+    }
+
+    [Fact]
+    public async Task A_signed_in_factor_change_reaches_only_the_signed_in_account_whatever_the_request_names()
+    {
+        var a = await app.CreateUserAsync(Email("cross-a"), RoleKeys.Admin);
+        var b = await app.CreateUserAsync(Email("cross-b"), RoleKeys.Admin);
+        using var clientA = app.NewClient();
+        using var clientB = app.NewClient();
+        var enrolledA = await EnrolAtSignInAsync(clientA, a.Email!);
+        var enrolledB = await EnrolAtSignInAsync(clientB, b.Email!);
+        var beforeB = await StatusAsync(clientB);
+        var snapshotB = await SnapshotAsync(b.Id, "MFA_RECOVERY_CODES_REPLACED");
+
+        // Extra fields naming the other account are not part of the contract and change nothing.
+        var start = await clientA.PostJsonAsync("/api/auth/mfa/authenticator/start", new { currentPassword = AppFixture.StrongPassword, code = Totp.Code(enrolledA.Key, enrolledA.Step + 1), userId = b.Id });
+        Assert.Equal(HttpStatusCode.OK, start.StatusCode);
+        var newKey = Base32.Decode((await JsonAsync(start)).GetProperty("sharedKey").GetString()!.Replace(" ", ""));
+        var newStep = Totp.StepAt(DateTimeOffset.UtcNow);
+        Assert.Equal(HttpStatusCode.OK, (await clientA.PostJsonAsync("/api/auth/mfa/authenticator/confirm", new { code = Totp.Code(newKey, newStep), userId = b.Id })).StatusCode);
+        var regen = await clientA.PostJsonAsync("/api/auth/mfa/recovery-codes", new { currentPassword = AppFixture.StrongPassword, code = Totp.Code(newKey, newStep + 1), userId = b.Id, email = b.Email });
+        Assert.Equal(HttpStatusCode.OK, regen.StatusCode);
+        // B's own codes cannot be used to reauthenticate A.
+        Assert.Equal(HttpStatusCode.Unauthorized, (await clientA.PostJsonAsync("/api/auth/mfa/recovery-codes", new { currentPassword = AppFixture.StrongPassword, code = Totp.Code(enrolledB.Key, enrolledB.Step + 3) })).StatusCode);
+
+        Assert.Equal(Fingerprint(snapshotB), Fingerprint(await SnapshotAsync(b.Id, "MFA_RECOVERY_CODES_REPLACED")));
+        Assert.Equal(beforeB.ToString(), (await StatusAsync(clientB)).ToString()); // B's session and state are untouched
+        using var laterB = app.NewClient();
+        Assert.Equal("CODE_REQUIRED", await PasswordStepAsync(laterB, b.Email!));
+        Assert.Equal(HttpStatusCode.OK, (await laterB.PostJsonAsync("/api/auth/mfa/challenge", new { recoveryCode = enrolledB.RecoveryCodes[2] })).StatusCode);
+    }
+
+    [Fact]
+    public async Task Signed_in_factor_changes_need_a_session_and_the_antiforgery_token()
+    {
+        var admin = await app.CreateUserAsync(Email("csrf"), RoleKeys.Admin);
+        using var client = app.NewClient();
+        var enrolled = await EnrolAtSignInAsync(client, admin.Email!);
+        var before = await SnapshotAsync(admin.Id, "MFA_RECOVERY_CODES_REPLACED");
+        var body = new { currentPassword = AppFixture.StrongPassword, code = Totp.Code(enrolled.Key, enrolled.Step + 1) };
+        foreach (var path in new[] { "/api/auth/mfa/recovery-codes", "/api/auth/mfa/authenticator/start", "/api/auth/mfa/authenticator/confirm" })
+        {
+            var noToken = await client.PostAsJsonAsync(path, body); // session cookie, no X-CSRF-TOKEN header
+            Assert.Equal(HttpStatusCode.BadRequest, noToken.StatusCode);
+        }
+        Assert.Equal(Fingerprint(before), Fingerprint(await SnapshotAsync(admin.Id, "MFA_RECOVERY_CODES_REPLACED")));
+
+        using var visitor = app.NewClient();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await visitor.GetAsync("/api/auth/mfa")).StatusCode);
+        foreach (var path in new[] { "/api/auth/mfa/recovery-codes", "/api/auth/mfa/authenticator/start", "/api/auth/mfa/authenticator/confirm" })
+            Assert.Equal(HttpStatusCode.Unauthorized, (await visitor.PostJsonAsync(path, body)).StatusCode);
+        // A session that has ended (signed out) is refused the same way.
+        await client.PostJsonAsync("/api/auth/logout");
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostJsonAsync("/api/auth/mfa/recovery-codes", body)).StatusCode);
+        Assert.Equal(Fingerprint(before), Fingerprint(await SnapshotAsync(admin.Id, "MFA_RECOVERY_CODES_REPLACED")));
     }
 }
