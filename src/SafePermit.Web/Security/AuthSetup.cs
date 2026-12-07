@@ -1,5 +1,6 @@
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Authorization.Policy;
 using Microsoft.AspNetCore.DataProtection;
@@ -9,6 +10,7 @@ using Microsoft.AspNetCore.RateLimiting;
 using SafePermit.Data;
 using SafePermit.Data.Entities;
 using SafePermit.Data.ReferenceData;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace SafePermit.Web.Security;
 
@@ -18,6 +20,7 @@ public static class AuthSetup
     public const string ContactRateLimit = "contact";
     public const string VerifyRateLimit = "verify";
     public const string RecoveryRateLimit = "recovery";
+    public const string MfaRateLimit = "mfa";
 
     public static IServiceCollection AddSafePermitAuth(this IServiceCollection services, IConfiguration configuration, IHostEnvironment environment)
     {
@@ -65,6 +68,17 @@ public static class AuthSetup
             options.Events.OnRedirectToAccessDenied = context => Respond(context.Response, context.Request, StatusCodes.Status403Forbidden, () => context.Response.Redirect(context.RedirectUri));
         });
 
+        // The partial sign-in between a correct password and the second factor (see MfaController). It is not the session cookie: no policy accepts it.
+        services.Configure<CookieAuthenticationOptions>(IdentityConstants.TwoFactorUserIdScheme, options =>
+        {
+            options.Cookie.Name = "safepermit.mfa";
+            options.Cookie.HttpOnly = true;
+            options.Cookie.SameSite = SameSiteMode.Strict;
+            options.Cookie.SecurePolicy = environment.IsDevelopment() ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
+            options.ExpireTimeSpan = TimeSpan.FromMinutes(5);
+            options.SlidingExpiration = false;
+        });
+
         services.AddAntiforgery(options =>
         {
             options.HeaderName = "X-CSRF-TOKEN";
@@ -82,6 +96,8 @@ public static class AuthSetup
         services.AddScoped<IAuthorizationHandler, AccessHandler>();
         services.AddScoped<ReferenceDataSeeder>();
         services.AddScoped<AuditWriter>();
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddScoped<SafePermit.Web.Security.Mfa.MfaService>();
         services.AddScoped<SafePermit.Web.Permits.PermitConfiguration>();
         services.AddScoped<SafePermit.Web.Permits.AuditWriterForPermits>();
         services.AddScoped<SafePermit.Web.Permits.PermitService>();
@@ -141,6 +157,10 @@ public static class AuthSetup
             options.AddPolicy(RecoveryRateLimit, httpContext => RateLimitPartition.GetFixedWindowLimiter(
                 httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
                 _ => new FixedWindowRateLimiterOptions { PermitLimit = configuration.GetValue("Auth:RecoveryRateLimitPerMinute", 5), Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+            // Second-factor codes: 6 digits means guessing must stay slow; Identity lockout also counts every wrong code.
+            options.AddPolicy(MfaRateLimit, httpContext => RateLimitPartition.GetFixedWindowLimiter(
+                httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                _ => new FixedWindowRateLimiterOptions { PermitLimit = configuration.GetValue("Auth:MfaRateLimitPerMinute", 10), Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
             // Public QR scans: generous for a crew at a gate, still bounded per address.
             options.AddPolicy(VerifyRateLimit, httpContext => RateLimitPartition.GetFixedWindowLimiter(
                 httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",

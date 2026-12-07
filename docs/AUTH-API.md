@@ -27,6 +27,22 @@ dotnet run --project src/SafePermit.Web -- --create-first-admin      # asks for 
 
 Every `POST` needs the `X-CSRF-TOKEN` header (otherwise 400). `/api/*` never redirects: it answers 401/403. The cookie is `safepermit.auth`, HttpOnly, SameSite=Lax, `Secure` outside development, 8 hours sliding (14 days with "remember me").
 
+### Second factor (TOTP) — `Auth:Mfa:Enabled`, default off
+
+Off (the default and every existing installation): login is unchanged and every `/api/auth/mfa*` endpoint answers 404. On: an account with
+`ORG_ADMIN`, `SYSTEM_ADMIN` or `PLATFORM_OWNER` (`Auth:Mfa:RequiredRoles`), or any enrolled account, gets from a correct password only
+`200 { "mfa": "SETUP_REQUIRED" | "CODE_REQUIRED" }` and the 5-minute partial cookie `safepermit.mfa` — no session; every protected API stays 401.
+Contract, limits and open items: `docs/security/M1-ACCOUNT-SESSION-CONTRACT.md`. Do not switch it on before the sign-in UI and admin factor reset exist.
+
+| Method and path | Purpose |
+|---|---|
+| `POST /api/auth/mfa/challenge` | Partial sign-in, `CODE_REQUIRED`. `{ code }` or `{ recoveryCode }`. 200 = `/me` body and the session cookie (RememberMe as chosen at the password step). 401 `MFA_CODE_INVALID` (wrong, replayed or used), 401 `MFA_SIGN_IN_EXPIRED`, 423 `ACCOUNT_LOCKED`. |
+| `POST /api/auth/mfa/setup/start` | Partial sign-in, `SETUP_REQUIRED`. `{ sharedKey, authenticatorUri }` (`no-store`). |
+| `POST /api/auth/mfa/setup/confirm` | `{ code }` from the new secret. 200 `{ me, recoveryCodes[10] }` (shown once, `no-store`) and the session cookie. |
+| `GET /api/auth/mfa` | Signed in. `{ enrolled, required, recoveryCodesLeft }`. |
+| `POST /api/auth/mfa/authenticator/start` / `confirm` | Signed in. Add or replace the factor: `{ currentPassword, code }` (code of the current factor if one exists), then `{ code }` of the new one. Ends every other session of the account. |
+| `POST /api/auth/mfa/recovery-codes` | Signed in, enrolled. `{ currentPassword, code }`. Replaces all recovery codes. |
+
 ## Who can open what
 
 | Workspace | Role keys accepted | Grant source |

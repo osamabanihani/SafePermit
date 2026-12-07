@@ -10,6 +10,7 @@ using SafePermit.Data;
 using SafePermit.Data.Entities;
 using SafePermit.Data.ReferenceData;
 using SafePermit.Web.Security;
+using SafePermit.Web.Security.Mfa;
 
 namespace SafePermit.Web.Controllers;
 
@@ -33,7 +34,8 @@ public sealed class AuthController(
     IAntiforgery antiforgery,
     AccessContext access,
     SafePermitDbContext db,
-    AuditWriter audit) : ControllerBase
+    AuditWriter audit,
+    MfaService mfa) : ControllerBase
 {
     private static readonly ErrorResponse BadCredentials = new("INVALID_CREDENTIALS", "The email or password is not correct.");
 
@@ -73,12 +75,22 @@ public sealed class AuthController(
             await db.SaveChangesAsync(cancel);
             return Unauthorized(BadCredentials);
         }
+        if (await mfa.RequiredForAsync(user, access, cancel))
+        {
+            // Password accepted, second factor still owed: only the short partial cookie is issued, never the session cookie.
+            var setup = !await mfa.EnrolledAsync(user.Id, cancel);
+            await MfaController.BeginAsync(HttpContext, signIn, users, user, request.RememberMe, setup);
+            audit.Add("LOGIN_PASSWORD_ACCEPTED_MFA_PENDING", user.Id, "user", user.Id);
+            await db.SaveChangesAsync(cancel);
+            Response.Headers.CacheControl = "no-store";
+            return Ok(new { mfa = setup ? "SETUP_REQUIRED" : "CODE_REQUIRED" });
+        }
         user.LastLoginAt = DateTime.UtcNow;
         user.UpdatedAt = DateTime.UtcNow;
         await users.UpdateAsync(user);
         audit.Add("LOGIN_SUCCEEDED", user.Id, "user", user.Id);
         await db.SaveChangesAsync(cancel);
-        await signIn.SignInAsync(user, new AuthenticationProperties { IsPersistent = request.RememberMe, ExpiresUtc = request.RememberMe ? DateTimeOffset.UtcNow.AddDays(14) : null });
+        await signIn.SignInAsync(user, SessionProperties(request.RememberMe));
         var me = await MeAsync(user, cancel);
         IdentityCookie.Write(Response, me);
         return Ok(me);
@@ -192,7 +204,13 @@ public sealed class AuthController(
         _ => [RoleKeys.Admin, RoleKeys.SystemAdmin],
     };
 
-    private async Task<MeResponse> MeAsync(User user, CancellationToken cancel)
+    /// <summary>The session cookie's properties: browser-session cookie by default, 14 days when RememberMe was asked for.</summary>
+    internal static AuthenticationProperties SessionProperties(bool rememberMe) =>
+        new() { IsPersistent = rememberMe, ExpiresUtc = rememberMe ? DateTimeOffset.UtcNow.AddDays(14) : null };
+
+    private Task<MeResponse> MeAsync(User user, CancellationToken cancel) => BuildMeAsync(access, user, cancel);
+
+    internal static async Task<MeResponse> BuildMeAsync(AccessContext access, User user, CancellationToken cancel)
     {
         var grants = await access.GrantsAsync(user.Id, cancel);
         var roles = grants.Select(g => g.RoleKey).Distinct().Where(RoleKeys.Labels.ContainsKey)
