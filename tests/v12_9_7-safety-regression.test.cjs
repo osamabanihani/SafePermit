@@ -4,7 +4,7 @@ const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
 const {decision,safety}=require('./qa-evidence-fixtures.cjs');
-const root=path.resolve(__dirname,'..');
+const root=path.resolve(__dirname,'../src/SafePermit.Web/wwwroot');
 const read=name=>fs.readFileSync(path.join(root,name),'utf8');
 const activeSource=read('admin/active-permits/active-permits.js');
 const qrSource=read('permit-verify/permit-verify.js');
@@ -15,7 +15,7 @@ function environment(withSafety=true){
    getItem:key=>store.has(key)?store.get(key):null,setItem:(key,value)=>store.set(key,String(value)),
    removeItem:key=>store.delete(key)}};
  ctx.window=ctx;ctx.document={documentElement:{lang:'en'}};
- vm.createContext(ctx);vm.runInContext(read('shared/js/data-adapter.js'),ctx);
+ vm.createContext(ctx);vm.runInContext(read('shared/js/permit-status-display.js'),ctx);vm.runInContext(read('shared/js/data-adapter.js'),ctx);
  if(withSafety){vm.runInContext(read('shared/js/safety-suite-store.js'),ctx);vm.runInContext(read('shared/js/safety-workflow.js'),ctx);}
  return {ctx,store,events,data:ctx.SafePermitData};
 }
@@ -40,7 +40,7 @@ function qrView(query,records=[],legacy={}){
  const flatten=(n)=>String(n.textContent||'')+(n.children||[]).map(flatten).join(' ');
  return {id:idEl.textContent,text:flatten(details)};
 }
-const normalizeFn=vm.runInNewContext(activeSource.slice(activeSource.indexOf('  function normalize('),activeSource.indexOf('  function escapeText('))+';normalize;');
+const normalizeFn=vm.runInContext(activeSource.slice(activeSource.indexOf('  function normalize('),activeSource.indexOf('  function escapeText('))+';normalize;',environment(false).ctx);
 
 test('approval evidence: all 3 genuine decision shapes accepted in a demo',()=>{
  const {data}=environment();const p=record();for(const role of ['supervisor','safety','admin'])assert.equal(data.hasApprovalEvidence(p,role),true);
@@ -154,7 +154,8 @@ test('a pending resume request prevents integrated clearance',async()=>{
  assert.match((await e.ctx.SafePermitWorkflow.getReview(p.id)).blockers.join(' '),/resumption/i);
 });
 test('QR differentiates expired Active and stored status',()=>{
- const display=qrView('?id=PTW-1039');assert.match(display.text,/Active/);
+ const expired=record('PTW-QA','Active');expired.basicInfo={...expired.basicInfo,endDate:'2020-01-01',endTime:'10:00'};
+ const display=qrView('?id=PTW-QA',[expired]);assert.match(display.text,/Active/);
  assert.match(display.text,/NOT AUTHORIZED — expired or unverifiable expiration/);
  assert.match(display.text,/UNVERIFIED/);
 });
@@ -180,6 +181,7 @@ test('QR refuses unknown and invalid input',()=>{
 function lifecycle(e,displayRows){
  const begin=activeSource.indexOf('  function readJson(');
  const end=activeSource.indexOf('  function isExpiring(',begin);
+ e.ctx.listEl={querySelector:()=>null};e.ctx.reasonDrafts=new Map();e.ctx.CSS={escape:String};
  const save=activeSource.slice(activeSource.indexOf('  async function saveStatus('),
   activeSource.indexOf('  listEl.addEventListener(',activeSource.indexOf('  async function saveStatus(')));
  vm.runInContext('const demo=[];const visibleStatuses=new Set(["Approved","Active","Closed","Stopped"]);'+

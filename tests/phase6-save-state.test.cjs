@@ -2,7 +2,7 @@ const test = require('node:test'), assert = require('node:assert/strict');
 const path = require('node:path');
 const {launch} = require('./helpers/browser.cjs');
 test('Phase 6 Risk and Checklist truthful persistence states', {timeout:120000}, async t => {
-  const b = await launch(path.resolve(__dirname, '..'));
+  const b = await launch(path.resolve(__dirname,'../src/SafePermit.Web/wwwroot'));
   let allowNavigation = true, unloads = 0;
   b.on('Page.javascriptDialogOpening',event => {if(event.params.type==='beforeunload')unloads++;b.command('Page.handleJavaScriptDialog',{accept:allowNavigation}).catch(()=>{});});
   try {

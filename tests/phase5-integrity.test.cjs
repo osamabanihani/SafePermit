@@ -1,5 +1,5 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
-const root=path.resolve(__dirname,'..');
+const root=path.resolve(__dirname,'../src/SafePermit.Web/wwwroot');
 const source=fs.readFileSync(path.join(root,'shared/js/data-adapter.js'),'utf8');
 function environment(store=new Map(),locks){
  const ctx={console,Date,Math:Object.create(Math),JSON,Promise,Map,Set,navigator:{locks},CustomEvent:class{},dispatchEvent(){},localStorage:{getItem:k=>store.has(k)?store.get(k):null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)}};

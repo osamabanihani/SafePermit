@@ -11,7 +11,7 @@ function contrast(a,b) {const [dark,light]=[luminance(a),luminance(b)].sort((a,b
 
 test('Phase 1: real-browser accessibility and safety-preservation regressions', {timeout:180000}, async t=>{
   if(typeof WebSocket==='undefined'||!executable()) {t.skip('Requires Node 22+ and installed Chrome/Edge (or CHROME_PATH).');return;}
-  const b=await launch(path.resolve(__dirname,'..'));
+  const b=await launch(path.resolve(__dirname,'../src/SafePermit.Web/wwwroot'));
   try {
     await b.goto('/auth/login/');
     async function preferences(lang='en',theme='light',width=1440) {
@@ -214,22 +214,6 @@ test('Phase 1: real-browser accessibility and safety-preservation regressions', 
       assert.deepEqual(b.errors,[]);
     });
 
-    await t.test('Basic Info: chronology and worker-count blockers retained, valid data still continues',async()=>{
-      await preferences();await b.goto('/worker/create-permit/basic-info/');
-      await b.eval(()=>{
-        const values={permitType:'electrical',workTitle:'QA panel inspection',description:'Inspect isolated panel',site:'factory-a',
-          startDate:'2026-10-20',startTime:'08:00',endDate:'2026-10-20',endTime:'07:00',supervisor:'sup-001',workerCount:'51'};
-        for(const [id,value] of Object.entries(values)){document.getElementById(id).value=value;document.getElementById(id).dispatchEvent(new Event('change'));}
-        document.getElementById('area').value='electrical-room';document.getElementById('basicInfoForm').requestSubmit();
-      });
-      assert.equal(await b.eval(()=>document.activeElement.id),'endDate');
-      for(const id of ['endDate','endTime','workerCount']) assert.equal(await b.eval(id=>document.getElementById(id).getAttribute('aria-invalid'),id),'true');
-      assert.equal(await b.eval(()=>localStorage.getItem('safePermitDraftBasicInfo')),null);
-      await b.eval(()=>{document.getElementById('endTime').value='12:00';document.getElementById('workerCount').value='1';document.getElementById('basicInfoForm').requestSubmit();});
-      assert.equal(await b.eval(()=>document.getElementById('validationSummary').hidden),true);
-      assert.equal(await b.eval(()=>JSON.parse(localStorage.getItem('safePermitDraftBasicInfo')).workTitle),'QA panel inspection');
-      await b.delay(650);assert.match(await b.eval(()=>location.pathname),/\/risk-assessment\/$/);
-      assert.deepEqual(b.errors,[]);
-    });
+    // P9-B 1: authenticated replacements / retirement are traced in docs/ptw-audit/d3/28-p9-b-test-coverage-modernization.md.
   } finally {await b.close();}
 });

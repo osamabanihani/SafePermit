@@ -4,8 +4,8 @@ const fs=require('node:fs');
 const path=require('node:path');
 const {launch,executable}=require('./helpers/browser.cjs');
 const {decision,safety}=require('./qa-evidence-fixtures.cjs');
-const root=path.resolve(__dirname,'..');
-const manifest=JSON.parse(fs.readFileSync(path.join(root,'docs/qa/phase4/source-inventory.json'),'utf8'));
+const root=path.resolve(__dirname,'../src/SafePermit.Web/wwwroot');
+const manifest=JSON.parse(fs.readFileSync(path.join(root,'../../../docs/qa/phase4/source-inventory.json'),'utf8'));
 const read=file=>fs.readFileSync(path.join(root,file),'utf8');
 function ratio(a,b){const light=c=>c.map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4;}).reduce((s,v,i)=>s+v*[.2126,.7152,.0722][i],0);const [lo,hi]=[light(a),light(b)].sort((a,b)=>a-b);return (hi+.05)/(lo+.05);}
 function rgb(s){if(s.startsWith('#'))return s.slice(1).match(/../g).map(v=>parseInt(v,16));return s.match(/[\d.]+/g).slice(0,3).map(Number);}
@@ -39,6 +39,8 @@ test('Phase 4: browser design, focus, motion and populated-component checks',{ti
     const pairs=await b.eval(()=>['success','warning','danger','info','focus'].map(kind=>{const el=document.createElement('span');el.style.color='var(--color-'+kind+(kind==='focus'?'':'-text')+')';el.style.backgroundColor=kind==='focus'?'var(--color-surface)':'var(--color-'+kind+'-bg)';document.body.append(el);const s=getComputedStyle(el);const pair=[s.color,s.backgroundColor];el.remove();return pair;}));
     for(const pair of pairs)assert.ok(ratio(...pair.map(rgb))>=4.5,JSON.stringify({theme,pair}));
     await b.goto('/supervisor/review-queue/');
+    // The page ships no sample rows: add one badge of each level to the table so the contrast of the real styles is measured.
+    await b.eval(()=>{const body=document.querySelector('.queue-table tbody')||document.querySelector('.queue-table');for(const level of ['critical','high','medium','low'])body.insertAdjacentHTML('beforeend','<tr><td><span class="queue-risk queue-risk--'+level+'">'+level+'</span></td></tr>');});
     const risks=await b.eval(()=>[...document.querySelectorAll('.queue-table .queue-risk')].filter(e=>e.getClientRects().length).map(e=>{const s=getComputedStyle(e);return [s.color,s.backgroundColor];}));
     assert.ok(risks.length);for(const pair of risks)assert.ok(ratio(...pair.map(rgb))>=4.5,JSON.stringify({theme,pair}));
    }

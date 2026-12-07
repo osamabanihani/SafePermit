@@ -3,8 +3,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const path = require('node:path');
-const source = fs.readFileSync(path.join(__dirname,'../admin/active-permits/active-permits.js'),'utf8');
-const html = fs.readFileSync(path.join(__dirname,'../admin/active-permits/index.html'),'utf8');
+const source = fs.readFileSync(path.join(__dirname,'../src/SafePermit.Web/wwwroot/admin/active-permits/active-permits.js'),'utf8');
+const html = fs.readFileSync(path.join(__dirname,'../src/SafePermit.Web/wwwroot/admin/active-permits/index.html'),'utf8');
 const start = source.indexOf('  function activationMessage(');
 const end = source.indexOf('  function isExpiring(',start);
 assert.ok(start>=0 && end>start);
@@ -15,7 +15,7 @@ const context={document:{documentElement:{lang:'en'}},window:{},localStorage:{
   removeItem:key=>storage.delete(key)},Promise,Map,Set};
 context.window=context;
 vm.createContext(context);
-vm.runInContext(fs.readFileSync(path.join(__dirname,'../shared/js/data-adapter.js'),'utf8'),context);
+vm.runInContext(fs.readFileSync(path.join(__dirname,'../src/SafePermit.Web/wwwroot/shared/js/data-adapter.js'),'utf8'),context);
 context.SafePermitWorkflow={getReview:async()=>({eligibleForDemoApproval:true,blockers:[]})};
 vm.runInContext(source.slice(start,end),context);
 const approved=(role,permitId='PTW-QA')=>({permitId,role:role==='safety'?'Safety Officer':role==='admin'?'Admin':'Supervisor',

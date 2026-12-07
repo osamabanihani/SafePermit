@@ -1,7 +1,7 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
 const storage=new Map();const context={console,Date,Math,JSON,Promise,localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)},dispatchEvent:()=>{},CustomEvent:class{constructor(n,a){this.type=n;this.detail=a.detail}},crypto:{randomUUID:()=>"QA-ID"}};
 context.window=context;context.globalThis=context;vm.createContext(context);
-vm.runInContext(fs.readFileSync(__dirname+'/../shared/js/safety-suite-store.js','utf8'),context);
+vm.runInContext(fs.readFileSync(__dirname+'/../src/SafePermit.Web/wwwroot/shared/js/safety-suite-store.js','utf8'),context);
 const api=context.SafePermitSafety;
 (async()=>{
  const base={id:'finding-qa',title:'Noncompliance',owner:'QA owner',controls:'Outstanding corrective action',status:'Open'};

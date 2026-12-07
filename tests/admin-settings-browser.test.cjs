@@ -1,7 +1,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),path=require('node:path');
 const {launch}=require('./helpers/browser.cjs');
 test('Admin settings only offer what they change: defaults for new tasks, notification choices, expiry alert, support contact',{timeout:150000},async()=>{
- const b=await launch(path.resolve(__dirname,'..'));
+ const b=await launch(path.resolve(__dirname,'../src/SafePermit.Web/wwwroot'));
  async function until(fn,arg){for(let i=0;i<120;i++){try{if(await b.eval(fn,arg))return}catch{}await b.delay(50)}throw Error('Timed out '+fn)}
  async function login(email,page){
   await b.goto('/auth/login/');

@@ -1,5 +1,5 @@
 const test=require('node:test'),assert=require('node:assert/strict'),path=require('node:path'),fs=require('node:fs');
-const {launch}=require('./helpers/browser.cjs');const root=path.resolve(__dirname,'..'),out=root+'/docs/qa/first-login';
+const {launch}=require('./helpers/browser.cjs');const root=path.resolve(__dirname,'../src/SafePermit.Web/wwwroot'),out=root+'/../../../docs/qa/first-login';
 test('Admin create → first sign-in → required password setup → subsequent direct sign-in for every role',{timeout:180000},async t=>{
  const b=await launch(root);fs.mkdirSync(out,{recursive:true});
  async function until(fn){for(let i=0;i<120;i++){try{if(await b.eval(fn))return;}catch{}await b.delay(40);}throw Error('Timed out '+fn);}
@@ -11,7 +11,7 @@ test('Admin create → first sign-in → required password setup → subsequent 
   await b.command('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
   await b.goto('/auth/login/');await b.eval(()=>{localStorage.clear();sessionStorage.clear()});await b.goto('/admin/users/');
   for(const [i,user]of users.entries()){
-   await b.eval(()=>document.getElementById('addUserButton').click());assert.ok(await b.eval(()=>document.getElementById('initialPassword').value.length>=8));await fields({fullName:'QA Created User '+i,employeeId:user.id,userEmail:user.email,userPhone:'+962790001100',userRole:user.label,userDepartment:'Operations',userSite:'Factory A',userStatus:'Active',initialPassword:'InitialDemo42'});
+   await b.eval(()=>document.getElementById('addUserButton').click());assert.ok(await b.eval(()=>document.getElementById('initialPassword').value.length>=8));await fields({fullName:'QA Created User '+i,employeeId:user.id,userEmail:user.email,userPhone:'+962790001100',userRole:user.label,userDepartment:'Operations',userSite:'All Sites',userStatus:'Active',initialPassword:'InitialDemo42'});
    if(i===0){await b.eval(()=>{window.originalWrite=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k==='safePermitAdminUsers')throw Error('Quota');return originalWrite.call(this,k,v)}});await b.eval(()=>document.getElementById('userForm').requestSubmit());await until(()=>!document.getElementById('userFormMessage').hidden&&!document.querySelector('#userForm [type=submit]').disabled);assert.equal(await b.eval(()=>document.getElementById('userModal').hidden),false);await b.eval(()=>Storage.prototype.setItem=originalWrite);}
    await b.eval(()=>document.getElementById('userForm').requestSubmit());await until(()=>document.getElementById('userModal').hidden);
    assert.equal(await b.eval(id=>SafePermitAccounts.listUsers().find(u=>u.id===id).mustChangePassword,user.id),true);

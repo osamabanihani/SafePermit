@@ -1,7 +1,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),path=require('node:path');
 const {launch}=require('./helpers/browser.cjs');
 test('Planned hazards: supervisor proposes, safety officer recommends, supervisor releases, worker receives them locked',{timeout:180000},async()=>{
- const b=await launch(path.resolve(__dirname,'..'));
+ const b=await launch(path.resolve(__dirname,'../src/SafePermit.Web/wwwroot'));
  async function until(fn,arg){for(let i=0;i<120;i++){try{if(await b.eval(fn,arg))return}catch{}await b.delay(50)}throw Error('Timed out '+fn)}
  async function login(email,page){
   await b.goto('/auth/login/');
@@ -42,7 +42,7 @@ test('Planned hazards: supervisor proposes, safety officer recommends, superviso
   await b.goto('/safety/notifications/');await until(()=>[...document.querySelectorAll('.safety-notification-item h2')].some(h=>/Task hazards awaiting your recommendation/.test(h.textContent)));
   await b.goto('/safety/review-queue/');await until(()=>!!document.querySelector('#taskHazardQueue:not([hidden]) .sp-th__card'));
   assert.match((await call("SafePermitAssignments.sendBack('"+id+"','no')")).message,/5 characters/);
-  await b.eval(()=>{document.querySelector('#taskHazardQueue .sp-th__card>textarea').value='Add the working-at-height hazard for the cable tray.';[...document.querySelectorAll('#taskHazardQueue .sp-btn--secondary')].find(x=>/Return/.test(x.textContent)).click()});
+  await b.eval(()=>{document.querySelector('#taskHazardQueue .sp-th__sub textarea').value='Add the working-at-height hazard for the cable tray.';[...document.querySelectorAll('#taskHazardQueue .sp-btn--secondary')].find(x=>/Return/.test(x.textContent)).click()});
   await until(()=>SafePermitAssignments.read()[0].stage==='returned');
   await login('s@example.test','/supervisor/assignments/');
   await until(()=>/Add the working-at-height hazard/.test(document.querySelector('.sp-task-baseline').textContent));

@@ -4,7 +4,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),path=requir
 const {launch}=require('./helpers/browser.cjs');
 
 test('Permit control, Activation checks and Stopped / on hold show their own counters and permits',{timeout:90000},async()=>{
- const b=await launch(path.resolve(__dirname,'..'));
+ const b=await launch(path.resolve(__dirname,'../src/SafePermit.Web/wwwroot'));
  try{
   await b.goto('/auth/login/');
   await b.eval(async()=>{localStorage.clear();sessionStorage.clear();const c=await SafePermitAccounts.createCredential('ViewSecret42');

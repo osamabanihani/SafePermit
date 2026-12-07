@@ -1,7 +1,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),path=require('node:path'),fs=require('node:fs');
 const {launch}=require('./helpers/browser.cjs');
 test('Native video hero: scroll reveal, responsive layout, playback preferences, failure and no-JS fallback',{timeout:110000},async t=>{
- const b=await launch(path.resolve(__dirname,'..')),out=path.resolve(__dirname,'../docs/qa/video-hero');fs.mkdirSync(out,{recursive:true});
+ const b=await launch(path.resolve(__dirname,'../src/SafePermit.Web/wwwroot')),out=path.resolve(__dirname,'../docs/qa/video-hero');fs.mkdirSync(out,{recursive:true});
  async function until(fn){for(let i=0;i<100;i++){if(await b.eval(fn))return;await b.delay(50)}throw Error('Timed out: '+fn)}
  async function shot(name){const s=await b.command('Page.captureScreenshot',{format:'png'});fs.writeFileSync(path.join(out,name+'.png'),Buffer.from(s.data,'base64'))}
  async function progress(value){await b.eval(value=>{const r=document.querySelector('[data-sp-hero]'),stage=r.querySelector('.sp-hero__sticky'),header=parseFloat(getComputedStyle(r).getPropertyValue('--sp-hero-header'));scrollTo({top:r.getBoundingClientRect().top+scrollY-header+value*(r.offsetHeight-stage.offsetHeight),behavior:'instant'})},value);await b.delay(220)}

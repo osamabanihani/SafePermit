@@ -6,7 +6,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
-const root=path.resolve(__dirname,'..');
+const root=path.resolve(__dirname,'../src/SafePermit.Web/wwwroot');
 const read=f=>fs.readFileSync(path.join(root,f),'utf8');
 const en=JSON.parse(read('shared/locales/en.json')),ar=JSON.parse(read('shared/locales/ar.json'));
 const authCss=read('auth/auth.css'),siteCss=read('auth/worksite/worksite.css'),loginCss=read('auth/login/login.css'),resetCss=read('auth/reset-password/reset-password.css');

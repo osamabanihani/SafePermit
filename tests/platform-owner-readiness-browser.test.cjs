@@ -1,7 +1,7 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),path=require('node:path'),fs=require('node:fs');
 const {launch}=require('./helpers/browser.cjs');
 test('Owner UI handles unavailable/malformed backend DTOs, retry, field errors, unsaved edits and original sidebar controls',{timeout:60000},async()=>{
- const b=await launch(path.resolve(__dirname,'..')),out=path.resolve(__dirname,'../docs/qa/platform-owner');
+ const b=await launch(path.resolve(__dirname,'../src/SafePermit.Web/wwwroot')),out=path.resolve(__dirname,'../docs/qa/platform-owner');
  async function until(fn){for(let i=0;i<120;i++){try{if(await b.eval(fn))return;}catch(_){}await b.delay(40);}throw Error('Timed out: '+fn);}
  const shot=async n=>{fs.mkdirSync(out,{recursive:true});const r=await b.command('Page.captureScreenshot',{format:'png'});fs.writeFileSync(path.join(out,n+'.png'),Buffer.from(r.data,'base64'));};
  try{

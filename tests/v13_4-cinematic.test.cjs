@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
-const root=path.resolve(__dirname,'..');
+const root=path.resolve(__dirname,'../src/SafePermit.Web/wwwroot');
 const read=f=>fs.readFileSync(path.join(root,f),'utf8');
 const html=read('index.html');
 const journeyJs=read('landing/home-journey.js'), journeyCss=read('landing/home-journey.css');

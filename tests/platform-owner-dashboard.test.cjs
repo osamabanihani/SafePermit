@@ -1,5 +1,5 @@
 const {test}=require('node:test'),assert=require('node:assert/strict');
-const {model}=require('../platform-owner/owner-dashboard.js');
+const {model}=require('../src/SafePermit.Web/wwwroot/platform-owner/owner-dashboard.js');
 const empty=()=>({requests:[],quotes:[],payments:[],subscriptions:[],invoices:[],leadEvents:[]});
 test('Owner reporting uses UTC payment dates, exact minor units and separate currencies without mutating records',()=>{
  const d=empty();d.payments=[{currency:'JOD',totalMinor:123456,paidDate:'2026-11-04'},{currency:'USD',totalMinor:50000,paidDate:'2026-11-04'},{currency:'JOD',totalMinor:1000,paidDate:'2026-10-06'},{currency:'JOD',totalMinor:2000,paidDate:'2026-10-05'},{currency:'JOD',totalMinor:9999,paidDate:'2026-11-05'}];
@@ -15,7 +15,7 @@ test('Empty reporting has zero counts, no invented comparison or radar values; q
  m=model(d,{now,days:30,year:2026});assert.deepEqual(m.queue,[0,1,1,1,1]);assert.equal(m.quoteCount,0);assert.equal(m.months[11],2);assert.equal(model(d,{now,year:2027}).months[0],1);
 });
 test('Currency precision comes from Intl, comparison dates are explicit and an empty baseline is never a percentage',()=>{
- const {digits}=require('../platform-owner/owner-dashboard.js');
+ const {digits}=require('../src/SafePermit.Web/wwwroot/platform-owner/owner-dashboard.js');
  assert.equal(digits('JOD'),3);assert.equal(digits('USD'),2);
  const d=empty();d.payments=[{currency:'JOD',totalMinor:1,paidDate:'2026-11-04'},{currency:'JOD',totalMinor:3,paidDate:'2026-10-10'}];
  const m=model(d,{now:new Date('2026-11-04T10:00:00Z'),days:30,currency:'JOD'});

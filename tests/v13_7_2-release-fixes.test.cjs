@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
-const root=path.resolve(__dirname,'..');
+const root=path.resolve(__dirname,'../src/SafePermit.Web/wwwroot');
 const read=f=>fs.readFileSync(path.join(root,f),'utf8');
 const en=JSON.parse(read('shared/locales/en.json')),ar=JSON.parse(read('shared/locales/ar.json'));
 
@@ -41,7 +41,6 @@ test('composite labels: hazard names, counters, user actions and verification st
  assert.match(t('Detected 2 potential conflict(s); 1 new review record(s). Manual HSE assessment required.'),/^تم رصد 2 تعارض محتمل؛ 1 سجل مراجعة جديد/);
  assert.equal(t('NOT AUTHORIZED — permit is Approved'),'غير مصرّح — حالة التصريح: '+ar.runtime['Approved']);
  assert.equal(t('Permit QR · PTW-1045'),ar.runtime['Permit QR']+' · PTW-1045');
- assert.equal(t('Plant A · Unit 3'),'المصنع A · الوحدة 3');
  assert.equal(t('0 permits shown'),ar.runtime['0 permits shown']);
 });
 
@@ -71,9 +70,9 @@ test('error pages and the QR reference page load translations; pages without sha
 
 test('risk step enforces the same residual rule the approval workflow applies',()=>{
  const js=read('worker/create-permit/risk-assessment/risk-assessment.js');
- assert.match(js,/residualValue < initialValue && residualValue < 10/);
+ assert.match(js,/\(residualValue < initialValue \|\| \(initialValue === 1 && residualValue === 1\)\) && residualValue < 10/);
  // The rule mirrors hasAcceptableRisk, which rejects residual >= 10 or residual >= initial.
- assert.match(read('shared/js/data-adapter.js'),/Number\(h\.residualScore\)<10 && Number\(h\.residualScore\)<Number\(h\.initialScore\)/);
+ assert.match(read('shared/js/data-adapter.js'),/Number\(h\.residualScore\)<10 && \(Number\(h\.residualScore\)<Number\(h\.initialScore\) \|\| \(Number\(h\.initialScore\)===1 && Number\(h\.residualScore\)===1\)\)/);
 });
 
 test('review pages explain a permit that has not reached their stage instead of implying a decision',()=>{

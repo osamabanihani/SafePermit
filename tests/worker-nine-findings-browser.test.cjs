@@ -4,7 +4,7 @@ const {assignedFixture}=require('./helpers/assignment-fixture.cjs');
 const {basicInfo}=require('./qa-evidence-fixtures.cjs');
 
 test('Nine worker findings: real update feed, independent task context, immutable scope, truthful controls and distinct outcomes',{timeout:120000},async()=>{
- const root=path.resolve(__dirname,'..'),b=await launch(root),out=path.join(root,'docs/qa/worker-nine-findings');fs.mkdirSync(out,{recursive:true});
+ const root=path.resolve(__dirname,'../src/SafePermit.Web/wwwroot'),b=await launch(root),out=path.join(root,'../../../docs/qa/worker-nine-findings');fs.mkdirSync(out,{recursive:true});
  async function shot(name){const r=await b.command('Page.captureScreenshot',{format:'png'});fs.writeFileSync(path.join(out,name+'.png'),Buffer.from(r.data,'base64'));}
  try{
   await b.command('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});

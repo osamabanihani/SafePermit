@@ -14,26 +14,36 @@ function executable() {
     '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome']
     .find(file => file && fs.existsSync(file));
 }
-async function launch(root) {
+async function launch(root, options = {}) {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'safepermit-a11y-'));
   const mime = {'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css',
     '.json':'application/json','.svg':'image/svg+xml','.woff2':'font/woff2','.webp':'image/webp'};
+  // The site is served from src/SafePermit.Web/wwwroot, as the ASP.NET Core host does. Tests pass either the repository root or
+  // that wwwroot folder. Documentation under /docs is test-only (never published) and is read from the repository root.
+  const wwwroot = path.join(root,'src/SafePermit.Web/wwwroot');
+  const site = fs.existsSync(wwwroot) ? wwwroot : root;
+  const repo = fs.existsSync(wwwroot) ? root : (path.basename(root) === 'wwwroot' ? path.resolve(root,'../../..') : root);
   const server = http.createServer((req,res) => {
     try {
-      let file = path.resolve(root, '.' + decodeURIComponent(new URL(req.url, 'http://local').pathname));
-      if (file !== root && !file.startsWith(root + path.sep)) { res.writeHead(403); res.end(); return; }
+      const pathname = decodeURIComponent(new URL(req.url, 'http://local').pathname);
+      const base = /^\/docs(\/|$)/.test(pathname) ? repo : site;
+      let file = path.resolve(base, '.' + pathname);
+      if (file !== base && !file.startsWith(base + path.sep)) { res.writeHead(403); res.end(); return; }
       if(fs.statSync(file).isDirectory()) file=path.join(file,'index.html');
       res.writeHead(200, {'content-type':mime[path.extname(file)] || 'application/octet-stream'});
       fs.createReadStream(file).pipe(res);
     } catch { res.writeHead(404); res.end('Not found'); }
   });
   await new Promise(resolve => server.listen(0,'127.0.0.1',resolve));
-  const origin = `http://127.0.0.1:${server.address().port}`;
+  // Server-mode tests pass the origin of the real ASP.NET host; the static server is then unused.
+  const origin = options.origin || `http://127.0.0.1:${server.address().port}`;
   const child = spawn(executable(), ['--headless=new','--remote-debugging-port=0',`--user-data-dir=${profile}`,
     '--no-first-run','--no-default-browser-check','--disable-background-networking','--disable-gpu',
     '--no-sandbox','about:blank'], {stdio:['ignore','ignore','pipe'],windowsHide:true});
   let ws, next = 0; const pending = new Map(), listeners = new Map(), errors=[];
+  const loadTimes=[]; // opt-in evidence for slow-machine investigations: SP_TRACE_LOADS=<file> appends one line per browser with its slowest page load
   async function cleanup() {
+    if (process.env.SP_TRACE_LOADS && loadTimes.length) { const worst=loadTimes.reduce((m,x)=>x.ms>m.ms?x:m); try { require('node:fs').appendFileSync(process.env.SP_TRACE_LOADS, JSON.stringify({file:require('node:path').basename(process.argv[1]||''),loads:loadTimes.length,slowestMs:worst.ms,slowestRoute:worst.route})+String.fromCharCode(10)); } catch {} }
     if (ws) { try { await send('Browser.close',{},undefined,1500); } catch {} ws.close(); }
     child.kill();
     // Windows can retain the profile lock until Chromium has actually exited.
@@ -88,6 +98,7 @@ async function launch(root) {
     let navigationCount=0;
     async function goto(route) {
       errors.length=0;
+      const startedAt=Date.now();
       let handler,timer;
       const loaded=new Promise((resolve,reject)=>{
         handler=msg=>{if(msg.sessionId===sessionId){clearTimeout(timer);listeners.get('Page.loadEventFired').delete(handler);resolve();}};
@@ -104,6 +115,7 @@ async function launch(root) {
       try { await command('Page.navigate',{url:url.href}); }
       catch(error) { if(!navigationInterrupted(error))throw error; }
       await loaded;
+      loadTimes.push({route,ms:Date.now()-startedAt});
       const deadline=Date.now()+12000;
       while(Date.now()<deadline) {
         try {

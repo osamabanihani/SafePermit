@@ -3,7 +3,7 @@ const {launch}=require('./helpers/browser.cjs');
 const {safety,basicInfo}=require('./qa-evidence-fixtures.cjs');
 
 test('Created Safety accounts use shared stored permits without sample rows and keep personal activity/read state separate',{timeout:100000},async()=>{
- const b=await launch(path.resolve(__dirname,'..'));
+ const b=await launch(path.resolve(__dirname,'../src/SafePermit.Web/wwwroot'));
  async function until(fn){for(let i=0;i<120;i++){try{if(await b.eval(fn))return}catch{}await b.delay(50)}throw Error('Timed out: '+fn)}
  async function login(email){await b.goto('/auth/login/');assert.equal((await b.eval(async email=>SafePermitAccounts.signIn(email,'SafetyScope42'),email)).ok,true)}
  async function queue(){await b.goto('/safety/review-queue/');await until(()=>document.getElementById('summaryWaiting').textContent==='2');assert.deepEqual(await b.eval(()=>[...document.querySelectorAll('#queueTableBody tr')].map(r=>r.dataset.id).sort()),['PTW-1042','PTW-QA-LEGACY']);assert.equal(await b.eval(()=>document.querySelector('#queueTableBody tr[data-id="PTW-1042"]').dataset.worker),'QA Worker');assert.equal(await b.eval(()=>document.querySelector('.safety-priority-banner').hidden),true);assert.equal(await b.eval(()=>getComputedStyle(document.querySelector('.safety-priority-banner')).display),'none')}

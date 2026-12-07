@@ -1,7 +1,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),path=require('node:path');
 const {launch}=require('./helpers/browser.cjs');
 test('Supervisor assignments are grouped by what needs attention, searchable, and long teams collapse',{timeout:120000},async()=>{
- const b=await launch(path.resolve(__dirname,'..'));
+ const b=await launch(path.resolve(__dirname,'../src/SafePermit.Web/wwwroot'));
  async function until(fn,arg){for(let i=0;i<120;i++){try{if(await b.eval(fn,arg))return}catch{}await b.delay(50)}throw Error('Timed out '+fn)}
  try{
   await b.goto('/auth/login/');
@@ -23,7 +23,7 @@ test('Supervisor assignments are grouped by what needs attention, searchable, an
   await b.goto('/supervisor/assignments/');await until(()=>document.querySelectorAll('.sp-supervisor-task').length===3);
   // Order: needs review, then in progress, then finished.
   assert.deepEqual(await b.eval(()=>[...document.querySelectorAll('.sp-task-group')].map(g=>g.dataset.group+':'+[...g.querySelectorAll('.sp-supervisor-task h3')].map(h=>h.textContent).join(','))),['review:Valve repair','open:Pump service','finished:Old inspection']);
-  assert.deepEqual(await b.eval(()=>[...document.querySelectorAll('.sp-task-filter')].map(c=>c.dataset.view+'='+c.textContent.split('·')[1].trim())),['all=3','review=1','hazards=0','open=1','finished=1']);
+  assert.deepEqual(await b.eval(()=>[...document.querySelectorAll('.sp-task-filter')].map(c=>c.dataset.view+'='+c.textContent.split('·')[1].trim())),['all=3','reports=0','review=1','hazards=0','open=1','finished=1','other=0']);
   // Inside a task, the worker whose permit waits comes first; a team of six shows four and expands on request.
   const team=await b.eval(()=>{const t=[...document.querySelectorAll('.sp-supervisor-task')].find(x=>x.querySelector('h3').textContent==='Valve repair');const rows=[...t.querySelectorAll('.sp-assignee')];return {first:rows[0].querySelector('strong').textContent,visible:rows.filter(r=>!r.hidden).length,total:rows.length,button:t.querySelector('.sp-assignees__more').textContent,expanded:t.querySelector('.sp-assignees__more').getAttribute('aria-expanded')}});
   assert.deepEqual(team,{first:'Worker 3',visible:4,total:6,button:'Show all 6 workers',expanded:'false'});

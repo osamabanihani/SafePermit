@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
-const root=path.resolve(__dirname,'..');
+const root=path.resolve(__dirname,'../src/SafePermit.Web/wwwroot');
 const read=f=>fs.readFileSync(path.join(root,f),'utf8');
 const exists=f=>fs.existsSync(path.join(root,f));
 const ctx={URLSearchParams};vm.createContext(ctx);vm.runInContext(read('shared/js/nav-config.js'),ctx);
@@ -75,7 +75,8 @@ test('Arabic parity for all English runtime strings',()=>{
 });
 test('Worker My Permits groups Stopped permits separately (not as Pending)',()=>{
  const src=read('worker/permits/permits.js');const fn=src.match(/function statusGroup\(status\)\{[^}]*\}/)[0];
- const statusGroup=vm.runInNewContext(fn+';statusGroup;');
+ const context=vm.createContext({window:{}});vm.runInContext(read('shared/js/permit-status-display.js'),context);
+ const statusGroup=vm.runInContext(fn+';statusGroup;',context);
  assert.equal(statusGroup('Stopped'),'stopped');assert.equal(statusGroup('Rejected'),'rejected');assert.equal(statusGroup('Pending Safety Review'),'pending');assert.equal(statusGroup('Active'),'approved');
 });
 test('active item: query-specific links win over the plain page link',()=>{

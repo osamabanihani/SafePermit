@@ -1,0 +1,665 @@
+{
+  "baselineCommit": "4699596b89433166ff2634bc9d90d255c46d7d9d",
+  "startedAt": "2026-11-10T18:40:30.852Z",
+  "completedAtUtc": "2026-11-11T00:06:46.376433+00:00",
+  "runner": "node tools/test-acceptance.cjs --out docs/qa/p9-b/acceptance-04 --concurrency 1,1",
+  "automaticRetries": 0,
+  "codeAndFixtureSnapshot": {
+    "files": 746,
+    "sha256": "b06d4c4cce28a08a32c90970abdb40e64de6422b3485c79dc74d3fb9a965eaa2"
+  },
+  "versions": {
+    "node": "v24.21.0",
+    "dotnet": "10.0.403"
+  },
+  "results": [
+    {
+      "id": "r1-frontend",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "--test",
+        "--test-reporter=tap",
+        "--test-concurrency=1",
+        "tests/*.test.cjs"
+      ],
+      "startedAt": "2026-11-10T18:40:30.854Z",
+      "durationMs": 999855,
+      "exitCode": 0,
+      "signal": null,
+      "counts": {
+        "tests": 535,
+        "pass": 535,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "log": "r1-frontend.log",
+      "logSha256": "e25b7c7074c6942703035f364a3b3b60a8d77c33e294075c88927131c4035cf5"
+    },
+    {
+      "id": "r1-server-browser",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "--test",
+        "--test-reporter=tap",
+        "--test-concurrency=1",
+        "tests/server/*.test.cjs"
+      ],
+      "startedAt": "2026-11-10T18:57:10.711Z",
+      "durationMs": 1416577,
+      "exitCode": 0,
+      "signal": null,
+      "counts": {
+        "tests": 191,
+        "pass": 191,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "log": "r1-server-browser.log",
+      "logSha256": "656588426158475fca3966fd16bc4239523cccd09b6378df458780fcd018a841"
+    },
+    {
+      "id": "r1-backend",
+      "command": [
+        "dotnet",
+        "test",
+        "tests/SafePermit.Web.Tests",
+        "-c",
+        "Release",
+        "--no-restore",
+        "--no-build",
+        "-v",
+        "quiet"
+      ],
+      "startedAt": "2026-11-10T19:20:47.289Z",
+      "durationMs": 248152,
+      "exitCode": 0,
+      "signal": null,
+      "counts": {
+        "tests": 677,
+        "pass": 677,
+        "fail": 0,
+        "skipped": 0
+      },
+      "log": "r1-backend.log",
+      "logSha256": "dfcfda658c674f303ff797599b174d65d6b4c6921017bb49d8635e66341491a0"
+    },
+    {
+      "id": "r1-recovery",
+      "command": [
+        "dotnet",
+        "test",
+        "tests/SafePermit.Recovery.Tests",
+        "-c",
+        "Release",
+        "--no-restore",
+        "--no-build",
+        "-v",
+        "quiet"
+      ],
+      "startedAt": "2026-11-10T19:24:55.441Z",
+      "durationMs": 1930,
+      "exitCode": 0,
+      "signal": null,
+      "counts": {
+        "tests": 126,
+        "pass": 126,
+        "fail": 0,
+        "skipped": 0
+      },
+      "log": "r1-recovery.log",
+      "logSha256": "bd0cc1b0ec4d3a4ed49fae7f495ab879aca0f8870757c6bf13aab5a767b02075"
+    },
+    {
+      "id": "r1-e2e-tasks",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "tools/e2e-tasks.cjs"
+      ],
+      "startedAt": "2026-11-10T19:24:57.371Z",
+      "durationMs": 52824,
+      "exitCode": 0,
+      "signal": null,
+      "counts": {
+        "checks": 13,
+        "pass": 13,
+        "fail": 0
+      },
+      "log": "r1-e2e-tasks.log",
+      "logSha256": "4c9eb7770888741a5672f32945ff3a888450316884a85ebb2edd3cdc69d07861"
+    },
+    {
+      "id": "r1-e2e-permits",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "tools/e2e-permits.cjs"
+      ],
+      "startedAt": "2026-11-10T19:25:50.195Z",
+      "durationMs": 120008,
+      "exitCode": 0,
+      "signal": null,
+      "counts": {
+        "checks": 40,
+        "pass": 40,
+        "fail": 0
+      },
+      "log": "r1-e2e-permits.log",
+      "logSha256": "5d9301a83b18f1e83f15c8d4ac5d92c4e63a0702e3d1e82b3e6d229eac1c75c9"
+    },
+    {
+      "id": "r1-e2e-server-mode",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "tools/e2e-server-mode.cjs"
+      ],
+      "startedAt": "2026-11-10T19:27:50.203Z",
+      "durationMs": 54451,
+      "exitCode": 0,
+      "signal": null,
+      "counts": {
+        "checks": 42,
+        "pass": 42,
+        "fail": 0
+      },
+      "log": "r1-e2e-server-mode.log",
+      "logSha256": "d4ac2010a562cee364ad9a17234260dc84f4327dc08474d2e24d3a8dd85d0b5b"
+    },
+    {
+      "id": "r2-frontend",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "--test",
+        "--test-reporter=tap",
+        "--test-concurrency=1",
+        "tests/*.test.cjs"
+      ],
+      "startedAt": "2026-11-10T19:28:44.654Z",
+      "durationMs": 907843,
+      "exitCode": 0,
+      "signal": null,
+      "counts": {
+        "tests": 535,
+        "pass": 535,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "log": "r2-frontend.log",
+      "logSha256": "ce1117e07ddf27abd0e4eee7ace4b7393a6742316544f2f3712e7dc2a4e0818f"
+    },
+    {
+      "id": "r2-server-browser",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "--test",
+        "--test-reporter=tap",
+        "--test-concurrency=1",
+        "tests/server/*.test.cjs"
+      ],
+      "startedAt": "2026-11-10T19:43:52.497Z",
+      "durationMs": 1406644,
+      "exitCode": 0,
+      "signal": null,
+      "counts": {
+        "tests": 191,
+        "pass": 191,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "log": "r2-server-browser.log",
+      "logSha256": "5ea32a3d349abe1546505867de0970ec946ab7b17df308444e52b1b38d5b3be5"
+    },
+    {
+      "id": "r2-backend",
+      "command": [
+        "dotnet",
+        "test",
+        "tests/SafePermit.Web.Tests",
+        "-c",
+        "Release",
+        "--no-restore",
+        "--no-build",
+        "-v",
+        "quiet"
+      ],
+      "startedAt": "2026-11-10T20:07:19.142Z",
+      "durationMs": 282820,
+      "exitCode": 0,
+      "signal": null,
+      "counts": {
+        "tests": 677,
+        "pass": 677,
+        "fail": 0,
+        "skipped": 0
+      },
+      "log": "r2-backend.log",
+      "logSha256": "4a907e0fc7c9cf903c6bc9a4c354c8f3206c0fb8a051a52b24a682e6072bad29"
+    },
+    {
+      "id": "r2-recovery",
+      "command": [
+        "dotnet",
+        "test",
+        "tests/SafePermit.Recovery.Tests",
+        "-c",
+        "Release",
+        "--no-restore",
+        "--no-build",
+        "-v",
+        "quiet"
+      ],
+      "startedAt": "2026-11-10T20:12:01.962Z",
+      "durationMs": 2123,
+      "exitCode": 0,
+      "signal": null,
+      "counts": {
+        "tests": 126,
+        "pass": 126,
+        "fail": 0,
+        "skipped": 0
+      },
+      "log": "r2-recovery.log",
+      "logSha256": "dced9afbff8076bb4b089db28d1d9778dcd0a64fe913673e9c0d5a054a458a38"
+    },
+    {
+      "id": "r2-e2e-tasks",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "tools/e2e-tasks.cjs"
+      ],
+      "startedAt": "2026-11-10T20:12:04.085Z",
+      "durationMs": 56495,
+      "exitCode": 0,
+      "signal": null,
+      "counts": {
+        "checks": 13,
+        "pass": 13,
+        "fail": 0
+      },
+      "log": "r2-e2e-tasks.log",
+      "logSha256": "27b0331c081e8f8006b817d44af1d9d4dcdb9a7651076d409b078366ab347bd2"
+    },
+    {
+      "id": "r2-e2e-permits",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "tools/e2e-permits.cjs"
+      ],
+      "startedAt": "2026-11-10T20:13:00.581Z",
+      "durationMs": 127143,
+      "exitCode": 0,
+      "signal": null,
+      "counts": {
+        "checks": 40,
+        "pass": 40,
+        "fail": 0
+      },
+      "log": "r2-e2e-permits.log",
+      "logSha256": "e578900bf269660a512720cfba4f099b0ee78ecf0ebaf5554306eae199d8a6b3"
+    },
+    {
+      "id": "r2-e2e-server-mode",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "tools/e2e-server-mode.cjs"
+      ],
+      "startedAt": "2026-11-10T20:15:07.725Z",
+      "durationMs": 61950,
+      "exitCode": 0,
+      "signal": null,
+      "counts": {
+        "checks": 42,
+        "pass": 42,
+        "fail": 0
+      },
+      "log": "r2-e2e-server-mode.log",
+      "logSha256": "0238d926d8e2a7f5a97daeecadbc1feaf95ea951c42976b37f7771e3a0355892"
+    }
+  ],
+  "targetedHistory": {
+    "docs/qa/p7-b/p9b-draft-initial.log": {
+      "sha256": "f5b2f2246496bf06cdbc300af1fe73f9817d9ad8205df72b7457a8403ef141bc",
+      "counts": {
+        "tests": 15,
+        "pass": 9,
+        "fail": 6,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      }
+    },
+    "docs/qa/p9-b/targeted-02.log": {
+      "sha256": "ce96513b9c183d291f26dee9b98ef0091c48b5d95c5a4be7b9b73402994af391",
+      "counts": {
+        "tests": 43,
+        "pass": 41,
+        "fail": 2,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      }
+    },
+    "docs/qa/p9-b/targeted-03-draft.log": {
+      "sha256": "8aebb03fa4e3307d226341a2aaef4dc4e82c78b7fc0d08ee081219f20c3d6c13",
+      "counts": {
+        "tests": 17,
+        "pass": 14,
+        "fail": 3,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      }
+    },
+    "docs/qa/p9-b/targeted-04.log": {
+      "sha256": "83fd610f76c2ea5f5d34e2a56acd5ffa8417efbf1dc7ab83e94115b7c24c860c",
+      "counts": {
+        "tests": 56,
+        "pass": 51,
+        "fail": 5,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      }
+    },
+    "docs/qa/p9-b/targeted-05.log": {
+      "sha256": "6030da161fdebffade77404655260d8d8e044244fde6025a2286c6a3811fb2fd",
+      "counts": {
+        "tests": 58,
+        "pass": 58,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      }
+    },
+    "docs/qa/p9-b/targeted-06-legacy-active.log": {
+      "sha256": "983d178e0f0a5eecaa6f0b188b8ba5bbe9dc9ab70d10fc76bbf1cc2eb95c0d9d",
+      "counts": {
+        "tests": 80,
+        "pass": 80,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      }
+    },
+    "docs/qa/p9-b/targeted-07-readiness-protocol.log": {
+      "sha256": "64f23c7fb8b01260eae693c938f6b06b9f7e22abb69f8466cc17eadbe5848b23",
+      "counts": {
+        "tests": 19,
+        "pass": 19,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      }
+    },
+    "docs/qa/p9-b/targeted-08-protocol-order.log": {
+      "sha256": "5c1671646570c00eb2c38973e14a1498f0c584581eab11aeeef8de666aedbaf9",
+      "counts": {
+        "tests": 8,
+        "pass": 8,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      }
+    },
+    "docs/qa/p9-b/targeted-09-workflow-budget.log": {
+      "sha256": "0e816b8a11c7bd58372bcb18dc3bda3af2867ee9bc1823bd62b29f94c2d96645",
+      "counts": {
+        "tests": 11,
+        "pass": 11,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      }
+    },
+    "docs/qa/p9-b/targeted-10-loader.log": {
+      "sha256": "6f94b78147de132c1690959591032c23dfb263dcf5d245bd7458fb7918a89c26",
+      "counts": {
+        "tests": 8,
+        "pass": 8,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      }
+    },
+    "docs/qa/p9-b/targeted-11-loader-load.log": {
+      "sha256": "70a1c66de722ec5a9b3651bec49c2de7313f3c026bae99ef01bb4717abc07bbc",
+      "counts": {
+        "tests": 8,
+        "pass": 8,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      }
+    },
+    "docs/qa/p9-b/targeted-12-loader-home.log": {
+      "sha256": "3d3d100ec457d1917740b62d9d3c354c4bb8df7596153cb6869aab0c892c5de2",
+      "counts": {
+        "tests": 14,
+        "pass": 12,
+        "fail": 2,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      }
+    },
+    "docs/qa/p9-b/targeted-13-loader-serial.log": {
+      "sha256": "1fb2475682320fae7eebde14cd73d52430f6201b245f719cbfdbb081f85b3637",
+      "counts": {
+        "tests": 14,
+        "pass": 14,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      }
+    }
+  },
+  "originalSkips": {
+    "count": 25,
+    "directlyReenabled": 0,
+    "authenticatedReplacements": 22,
+    "replacementsByOriginalClass": {
+      "M": 11,
+      "G": 11
+    },
+    "retiredObsolete": 3,
+    "remainingInheritedSkips": 0,
+    "originalSourceArchive": "tests/legacy/p9b-inherited-scenarios.json",
+    "archiveSha256": "3bdf7eb53108221827676be939a132d770e58e7a19bd9b873c976bcdb6b03ce0"
+  },
+  "build": {
+    "errors": 0,
+    "inheritedWarnings": 5,
+    "logSha256": "055bb03f41aba426ef09018d975d5169382524a5d0b8dccdd20288ae04191bbd"
+  },
+  "preservedBaselinePaths": [
+    "src/SafePermit.Web/Permits",
+    "src/SafePermit.Web/Security",
+    "src/SafePermit.Data",
+    "src/SafePermit.Web/Controllers",
+    "src/SafePermit.Web/wwwroot/shared/js/safety-workflow.js",
+    "src/SafePermit.Web/wwwroot/shared/js/risk-engine.js",
+    "src/SafePermit.Web/wwwroot/shared/js/data-adapter.js",
+    "src/SafePermit.Web/wwwroot/shared/js/permit-safety-evidence.js",
+    "tools/test-acceptance.cjs"
+  ],
+  "screenshots": [
+    {
+      "file": "docs/qa/p9-b/qr-ar-dark-320.png",
+      "sha256": "f8c551288f6129e863b1f54793ee59c92938621c9f02991aa318f0d2903331b6"
+    },
+    {
+      "file": "docs/qa/p9-b/qr-ar-light-320.png",
+      "sha256": "7a48dc9defd87e4c9a3066a085cc23de1839f9da69cb86a43889bf36c2d0fec9"
+    },
+    {
+      "file": "docs/qa/p9-b/qr-en-dark-320.png",
+      "sha256": "7d46c1dec178851fd1a304a34c2cc3d3fa5326b7166b6885bbdd21fdae5ee4d3"
+    },
+    {
+      "file": "docs/qa/p9-b/qr-en-light-320.png",
+      "sha256": "c199c1faad4eff8284c3cb5dd3a8174d621b2473dc2366994fc77e2e8cff97ff"
+    }
+  ],
+  "scope": {
+    "developmentDatabaseTouched": false,
+    "productionDatabaseTouched": false,
+    "migrationsToDev": false,
+    "policyOrPermissionChanges": false,
+    "realProviders": false,
+    "operationalAiActivated": false,
+    "testDatabases": "Existing guarded disposable synthetic fixtures only"
+  },
+  "limits": [
+    "No physical device, screen reader, actual QR camera/printing, Firefox/Safari acceptance",
+    "Expired/future browser display uses identified HTTP fixture; real expired SQL predicate covered independently by PermitQrTests",
+    "No live provider, independent security/load or qualified HSE certification",
+    "No deployment or production/Release A GO; P1-B remains NO-GO"
+  ],
+  "priorFullAttempts": {
+    "acceptance-01": {
+      "startedAt": "2026-11-10T17:35:21.985Z",
+      "configuration": "Release",
+      "browserConcurrency": [
+        2,
+        2
+      ],
+      "automaticRetries": 0,
+      "results": [
+        {
+          "id": "r1-frontend",
+          "command": [
+            "C:\\Program Files\\nodejs\\node.exe",
+            "--test",
+            "--test-reporter=tap",
+            "--test-concurrency=2",
+            "tests/*.test.cjs"
+          ],
+          "startedAt": "2026-11-10T17:35:21.986Z",
+          "durationMs": 515528,
+          "exitCode": 0,
+          "signal": null,
+          "counts": {
+            "tests": 526,
+            "pass": 526,
+            "fail": 0,
+            "cancelled": 0,
+            "skipped": 0,
+            "todo": 0
+          },
+          "log": "r1-frontend.log"
+        },
+        {
+          "id": "r1-server-browser",
+          "command": [
+            "C:\\Program Files\\nodejs\\node.exe",
+            "--test",
+            "--test-reporter=tap",
+            "--test-concurrency=2",
+            "tests/server/*.test.cjs"
+          ],
+          "startedAt": "2026-11-10T17:43:57.515Z",
+          "durationMs": 831171,
+          "exitCode": 1,
+          "signal": null,
+          "counts": {
+            "tests": 191,
+            "pass": 188,
+            "fail": 3,
+            "cancelled": 0,
+            "skipped": 0,
+            "todo": 0
+          },
+          "log": "r1-server-browser.log"
+        }
+      ]
+    },
+    "acceptance-02": {
+      "startedAt": "2026-11-10T18:03:28.521Z",
+      "configuration": "Release",
+      "browserConcurrency": [
+        2,
+        2
+      ],
+      "automaticRetries": 0,
+      "results": [
+        {
+          "id": "r1-frontend",
+          "command": [
+            "C:\\Program Files\\nodejs\\node.exe",
+            "--test",
+            "--test-reporter=tap",
+            "--test-concurrency=2",
+            "tests/*.test.cjs"
+          ],
+          "startedAt": "2026-11-10T18:03:28.523Z",
+          "durationMs": 679404,
+          "exitCode": 1,
+          "signal": null,
+          "counts": {
+            "tests": 526,
+            "pass": 525,
+            "fail": 0,
+            "cancelled": 1,
+            "skipped": 0,
+            "todo": 0
+          },
+          "log": "r1-frontend.log"
+        }
+      ]
+    },
+    "acceptance-03": {
+      "startedAt": "2026-11-10T18:21:55.984Z",
+      "configuration": "Release",
+      "browserConcurrency": [
+        2,
+        2
+      ],
+      "automaticRetries": 0,
+      "results": [
+        {
+          "id": "r1-frontend",
+          "command": [
+            "C:\\Program Files\\nodejs\\node.exe",
+            "--test",
+            "--test-reporter=tap",
+            "--test-concurrency=2",
+            "tests/*.test.cjs"
+          ],
+          "startedAt": "2026-11-10T18:21:55.987Z",
+          "durationMs": 821898,
+          "exitCode": 1,
+          "signal": null,
+          "counts": {
+            "tests": 535,
+            "pass": 533,
+            "fail": 2,
+            "cancelled": 0,
+            "skipped": 0,
+            "todo": 0
+          },
+          "log": "r1-frontend.log"
+        }
+      ]
+    }
+  },
+  "staticChecks": {
+    "changedFilesBeforeSelectedEvidence": 16,
+    "javascriptSyntaxChecks": 14,
+    "highConfidenceSecretPatterns": 0,
+    "backendSqlConfigChangePaths": []
+  }
+}

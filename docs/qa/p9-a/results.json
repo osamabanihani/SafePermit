@@ -1,0 +1,568 @@
+{
+  "phase": "P9-A",
+  "baseline": "64badf1",
+  "date": "2026-11-09",
+  "timezone": "Asia/Amman",
+  "environment": {
+    "node": "24.21.0",
+    "dotnetSdk": "10.0.403",
+    "chrome": "156.0.8078.80",
+    "configuration": "Release",
+    "testServerOverridePresent": false
+  },
+  "automaticRetries": 0,
+  "acceptance": {
+    "startedAt": "2026-11-09T17:22:32.490Z",
+    "configuration": "Release",
+    "browserConcurrency": [
+      1,
+      2
+    ],
+    "automaticRetries": 0,
+    "results": [
+      {
+        "id": "r1-frontend",
+        "command": [
+          "C:\\Program Files\\nodejs\\node.exe",
+          "--test",
+          "--test-reporter=tap",
+          "--test-concurrency=1",
+          "tests/*.test.cjs"
+        ],
+        "startedAt": "2026-11-09T17:22:32.491Z",
+        "durationMs": 757452,
+        "exitCode": 0,
+        "signal": null,
+        "counts": {
+          "tests": 547,
+          "pass": 522,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 25,
+          "todo": 0
+        },
+        "log": "r1-frontend.log"
+      },
+      {
+        "id": "r1-server-browser",
+        "command": [
+          "C:\\Program Files\\nodejs\\node.exe",
+          "--test",
+          "--test-reporter=tap",
+          "--test-concurrency=1",
+          "tests/server/*.test.cjs"
+        ],
+        "startedAt": "2026-11-09T17:35:09.944Z",
+        "durationMs": 897345,
+        "exitCode": 0,
+        "signal": null,
+        "counts": {
+          "tests": 134,
+          "pass": 134,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        },
+        "log": "r1-server-browser.log"
+      },
+      {
+        "id": "r1-backend",
+        "command": [
+          "dotnet",
+          "test",
+          "tests/SafePermit.Web.Tests",
+          "-c",
+          "Release",
+          "--no-restore",
+          "--no-build",
+          "-v",
+          "quiet"
+        ],
+        "startedAt": "2026-11-09T17:50:07.289Z",
+        "durationMs": 182139,
+        "exitCode": 0,
+        "signal": null,
+        "counts": {
+          "fail": 0,
+          "pass": 677,
+          "skipped": 0
+        },
+        "log": "r1-backend.log"
+      },
+      {
+        "id": "r1-recovery",
+        "command": [
+          "dotnet",
+          "test",
+          "tests/SafePermit.Recovery.Tests",
+          "-c",
+          "Release",
+          "--no-restore",
+          "--no-build",
+          "-v",
+          "quiet"
+        ],
+        "startedAt": "2026-11-09T17:53:09.428Z",
+        "durationMs": 1378,
+        "exitCode": 0,
+        "signal": null,
+        "counts": {
+          "fail": 0,
+          "pass": 126,
+          "skipped": 0
+        },
+        "log": "r1-recovery.log"
+      },
+      {
+        "id": "r1-e2e-tasks",
+        "command": [
+          "C:\\Program Files\\nodejs\\node.exe",
+          "tools/e2e-tasks.cjs"
+        ],
+        "startedAt": "2026-11-09T17:53:10.807Z",
+        "durationMs": 46119,
+        "exitCode": 0,
+        "signal": null,
+        "counts": {},
+        "log": "r1-e2e-tasks.log",
+        "checks": {
+          "passed": 13,
+          "total": 13
+        }
+      },
+      {
+        "id": "r1-e2e-permits",
+        "command": [
+          "C:\\Program Files\\nodejs\\node.exe",
+          "tools/e2e-permits.cjs"
+        ],
+        "startedAt": "2026-11-09T17:53:56.926Z",
+        "durationMs": 127877,
+        "exitCode": 0,
+        "signal": null,
+        "counts": {},
+        "log": "r1-e2e-permits.log",
+        "checks": {
+          "passed": 40,
+          "total": 40
+        }
+      },
+      {
+        "id": "r1-e2e-server-mode",
+        "command": [
+          "C:\\Program Files\\nodejs\\node.exe",
+          "tools/e2e-server-mode.cjs"
+        ],
+        "startedAt": "2026-11-09T17:56:04.803Z",
+        "durationMs": 54607,
+        "exitCode": 0,
+        "signal": null,
+        "counts": {},
+        "log": "r1-e2e-server-mode.log",
+        "checks": {
+          "passed": 42,
+          "total": 42
+        }
+      },
+      {
+        "id": "r2-frontend",
+        "command": [
+          "C:\\Program Files\\nodejs\\node.exe",
+          "--test",
+          "--test-reporter=tap",
+          "--test-concurrency=2",
+          "tests/*.test.cjs"
+        ],
+        "startedAt": "2026-11-09T17:56:59.410Z",
+        "durationMs": 405177,
+        "exitCode": 0,
+        "signal": null,
+        "counts": {
+          "tests": 547,
+          "pass": 522,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 25,
+          "todo": 0
+        },
+        "log": "r2-frontend.log"
+      },
+      {
+        "id": "r2-server-browser",
+        "command": [
+          "C:\\Program Files\\nodejs\\node.exe",
+          "--test",
+          "--test-reporter=tap",
+          "--test-concurrency=2",
+          "tests/server/*.test.cjs"
+        ],
+        "startedAt": "2026-11-09T18:03:44.587Z",
+        "durationMs": 476217,
+        "exitCode": 0,
+        "signal": null,
+        "counts": {
+          "tests": 134,
+          "pass": 134,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        },
+        "log": "r2-server-browser.log"
+      },
+      {
+        "id": "r2-backend",
+        "command": [
+          "dotnet",
+          "test",
+          "tests/SafePermit.Web.Tests",
+          "-c",
+          "Release",
+          "--no-restore",
+          "--no-build",
+          "-v",
+          "quiet"
+        ],
+        "startedAt": "2026-11-09T18:11:40.804Z",
+        "durationMs": 181096,
+        "exitCode": 0,
+        "signal": null,
+        "counts": {
+          "fail": 0,
+          "pass": 677,
+          "skipped": 0
+        },
+        "log": "r2-backend.log"
+      },
+      {
+        "id": "r2-recovery",
+        "command": [
+          "dotnet",
+          "test",
+          "tests/SafePermit.Recovery.Tests",
+          "-c",
+          "Release",
+          "--no-restore",
+          "--no-build",
+          "-v",
+          "quiet"
+        ],
+        "startedAt": "2026-11-09T18:14:41.900Z",
+        "durationMs": 1276,
+        "exitCode": 0,
+        "signal": null,
+        "counts": {
+          "fail": 0,
+          "pass": 126,
+          "skipped": 0
+        },
+        "log": "r2-recovery.log"
+      },
+      {
+        "id": "r2-e2e-tasks",
+        "command": [
+          "C:\\Program Files\\nodejs\\node.exe",
+          "tools/e2e-tasks.cjs"
+        ],
+        "startedAt": "2026-11-09T18:14:43.176Z",
+        "durationMs": 44871,
+        "exitCode": 0,
+        "signal": null,
+        "counts": {},
+        "log": "r2-e2e-tasks.log",
+        "checks": {
+          "passed": 13,
+          "total": 13
+        }
+      },
+      {
+        "id": "r2-e2e-permits",
+        "command": [
+          "C:\\Program Files\\nodejs\\node.exe",
+          "tools/e2e-permits.cjs"
+        ],
+        "startedAt": "2026-11-09T18:15:28.047Z",
+        "durationMs": 125439,
+        "exitCode": 0,
+        "signal": null,
+        "counts": {},
+        "log": "r2-e2e-permits.log",
+        "checks": {
+          "passed": 40,
+          "total": 40
+        }
+      },
+      {
+        "id": "r2-e2e-server-mode",
+        "command": [
+          "C:\\Program Files\\nodejs\\node.exe",
+          "tools/e2e-server-mode.cjs"
+        ],
+        "startedAt": "2026-11-09T18:17:33.487Z",
+        "durationMs": 54070,
+        "exitCode": 0,
+        "signal": null,
+        "counts": {},
+        "log": "r2-e2e-server-mode.log",
+        "checks": {
+          "passed": 42,
+          "total": 42
+        }
+      }
+    ]
+  },
+  "assertionAudit": {
+    "tests/animated-theme-toggler.test.cjs": {
+      "baselineAssertCalls": 24,
+      "finalAssertCalls": 24
+    },
+    "tests/server/commercial-payments.test.cjs": {
+      "baselineAssertCalls": 35,
+      "finalAssertCalls": 35
+    },
+    "tests/server/p7-journey.test.cjs": {
+      "baselineAssertCalls": 44,
+      "finalAssertCalls": 44
+    }
+  },
+  "inheritedSkips": {
+    "total": 25,
+    "obsoleteDemoAssertions": 3,
+    "fixtureModernization": 11,
+    "missingExactReplacementCoverage": 11,
+    "conditional": 0,
+    "changedSkipDeclarations": 0
+  },
+  "postFullRunArtifactOnlyCheck": {
+    "changedFile": "tests/server/p7-journey.test.cjs",
+    "change": "Unique output directory only, prepared before fixture setup",
+    "pass": 6,
+    "fail": 0,
+    "cancelled": 0,
+    "skipped": 0,
+    "durationMs": 41704.8788,
+    "newImages": 7,
+    "changedTrackedP7Images": 0,
+    "includedInTwoFullRuns": false
+  },
+  "negativeCliChecks": {
+    "concurrentRunner": {
+      "expectedExit": 1,
+      "actualExit": 1,
+      "createdOutputDirectory": false
+    },
+    "existingEvidenceDirectory": {
+      "expectedExit": 1,
+      "actualExit": 1,
+      "resultsHashUnchanged": true
+    }
+  },
+  "scope": {
+    "applicationFileChanges": 0,
+    "devWrites": 0,
+    "devMigrations": 0,
+    "recoveryProvisioning": false,
+    "realBackupRestore": false,
+    "liveProviders": false,
+    "operationalAiActivation": false,
+    "push": false,
+    "deploy": false
+  },
+  "retainedWarnings": [
+    "5 pre-existing C#/xUnit build warnings",
+    "Node DEP0190 from unchanged shell-based fixture helpers"
+  ],
+  "limits": [
+    "25 inherited skips remain and are not passes",
+    "Original P7 per-request network trace was not available; the DOM/readiness race was reproduced deterministically",
+    "Exact machine resource attribution of the historical theme delay is unproven",
+    "No physical device, screen-reader, Firefox/Safari, live-provider or HSE certification"
+  ],
+  "testSourceHashes": {
+    "tests/animated-theme-toggler.test.cjs": "82afe0d0a9c5f1cfa11caf1c0b6647864c348e1cbe87731f42486ba3b9941534",
+    "tests/server/commercial-payments.test.cjs": "964a97c6c0625ae1a1da142c9a5c00f4d925dc3f84b1ec75625e1ba17173a45b",
+    "tests/server/p7-journey.test.cjs": "fd35d387dcd9006d25f5191c9a6c20e0d59f7f237b3e186eac9031fe044d16a8",
+    "tests/helpers/billing-ready.cjs": "fe72418277ecf51306db7ccf18f3e536a04696ecd8c45230213b078206897eb2",
+    "tests/server/commercial-readiness.test.cjs": "6228990bcb31e5ca9ac57b7afe14d05ab7408d16f381ad5027a3ec1b74b2bfc0",
+    "tests/qa-acceptance-runner.test.cjs": "edcb54399d2f29736144d7524cf660997a0ab039dfe97be76c37561041a816d1",
+    "tools/test-acceptance.cjs": "0ddf3532a53253e708e2be71deb2ca7476b0d69c4a96792699fe5eb75e0ab632"
+  },
+  "localIgnoredArtifacts": [
+    {
+      "path": "docs/qa/p7-a/runs/run-RZijk1/after-supervisor-ar-dark-phone.png",
+      "bytes": 64316,
+      "sha256": "35dac08ccaf0001f1821cbc40d9933d9da45fcb452d2d0f144d929f2be5c0ed2"
+    },
+    {
+      "path": "docs/qa/p7-a/runs/run-RZijk1/after-supervisor-assignments.png",
+      "bytes": 146778,
+      "sha256": "ce0f5ee6855f52dacc04c2ccd947706d8317e1689f66544fe48ba54e5c7dc3e2"
+    },
+    {
+      "path": "docs/qa/p7-a/runs/run-RZijk1/after-supervisor-report-queue.png",
+      "bytes": 137341,
+      "sha256": "a5964fa2ee2c270480c28fbbab3f2898960e0c9257eb165aad5b9533ec9d16e4"
+    },
+    {
+      "path": "docs/qa/p7-a/runs/run-RZijk1/after-worker-ar-dark-phone.png",
+      "bytes": 79884,
+      "sha256": "504ba528ff7a441721a26e032dd9adf40abaaefab8604ba473bb36d1cd3971bf"
+    },
+    {
+      "path": "docs/qa/p7-a/runs/run-RZijk1/after-worker-assignments.png",
+      "bytes": 237618,
+      "sha256": "83f5d4b1f63610aa2e00a0bbd0f3bf8e4e5fcd5c008210e6925bc464e4197c27"
+    },
+    {
+      "path": "docs/qa/p7-a/runs/run-RZijk1/after-worker-draft.png",
+      "bytes": 354937,
+      "sha256": "b38d12c110cbc2e5c6a979c86fe7ab075b92df161ae2f2eb29b4cc2ab6856c96"
+    },
+    {
+      "path": "docs/qa/p7-a/runs/run-RZijk1/after-worker-final-report.png",
+      "bytes": 141477,
+      "sha256": "94f5014b33f393f308e64ee75cee14a4c70e8e78381cb32992ce39077f098eac"
+    },
+    {
+      "path": "docs/qa/p9-a/acceptance-01/r1-backend.log",
+      "bytes": 342,
+      "sha256": "dbc0e4548dd6264da00b8458f86a8a1c4db6f1311a1d6f559a86e2279e4c20e8"
+    },
+    {
+      "path": "docs/qa/p9-a/acceptance-01/r1-e2e-permits.log",
+      "bytes": 3506,
+      "sha256": "78521a0a4c81033b2d77ce2da790fe508373c7e0b4b827e55bd5ed54b1bcb39d"
+    },
+    {
+      "path": "docs/qa/p9-a/acceptance-01/r1-e2e-server-mode.log",
+      "bytes": 2806,
+      "sha256": "6d091bd0a56de81a0d04cd5f5101ae88fdd40d08ad50e8d07afed8a463428ecf"
+    },
+    {
+      "path": "docs/qa/p9-a/acceptance-01/r1-e2e-tasks.log",
+      "bytes": 1073,
+      "sha256": "ba5b78ec184a4e5aa888e228c15e130b9037cfbb6edfbf19e6c9d2edeb5a32de"
+    },
+    {
+      "path": "docs/qa/p9-a/acceptance-01/r1-frontend-loads.jsonl",
+      "bytes": 5876,
+      "sha256": "920796e746aa5cd00e93a0e90ee83a63decc3af674ac1763b5378ea523d6b48f"
+    },
+    {
+      "path": "docs/qa/p9-a/acceptance-01/r1-frontend.log",
+      "bytes": 125759,
+      "sha256": "2c7ed0b81cadf8fde2842649458e4529368a96fbc2c7bba46f62fbbb424623a3"
+    },
+    {
+      "path": "docs/qa/p9-a/acceptance-01/r1-recovery.log",
+      "bytes": 368,
+      "sha256": "8cebb3b33e1d99c8507c19da7c694b496ff6e5504ad1a6489a4de76ebdb5e4a3"
+    },
+    {
+      "path": "docs/qa/p9-a/acceptance-01/r1-server-browser-loads.jsonl",
+      "bytes": 2149,
+      "sha256": "162828c92c3143bc065f909c02df138355222be22d843834c1d0955b4f91f7c7"
+    },
+    {
+      "path": "docs/qa/p9-a/acceptance-01/r1-server-browser.log",
+      "bytes": 41549,
+      "sha256": "d81c32102438fd10bfb1de5d0d07354f01856ee31839880c2ccdaf3b696683e2"
+    },
+    {
+      "path": "docs/qa/p9-a/acceptance-01/r2-backend.log",
+      "bytes": 347,
+      "sha256": "1e9b29939d26ad51ddde0945447462bdbad09c56a27f4b3fe50cc9f2bcb6c801"
+    },
+    {
+      "path": "docs/qa/p9-a/acceptance-01/r2-e2e-permits.log",
+      "bytes": 3506,
+      "sha256": "7138f375efdde1590417bf2d626b24ae30c5f0be672495c2210ee59d87542ada"
+    },
+    {
+      "path": "docs/qa/p9-a/acceptance-01/r2-e2e-server-mode.log",
+      "bytes": 2806,
+      "sha256": "19557849152fef2ba8be8d64b49b64f2eb8e376e81417e26e1e398a6ca7d051d"
+    },
+    {
+      "path": "docs/qa/p9-a/acceptance-01/r2-e2e-tasks.log",
+      "bytes": 1074,
+      "sha256": "36bb5e2a2485219fd249da20afef391858cedb341fb02334e77b7ee383b6b71e"
+    },
+    {
+      "path": "docs/qa/p9-a/acceptance-01/r2-frontend-loads.jsonl",
+      "bytes": 5877,
+      "sha256": "5b018552b5f8399273c2917f8b5992ff9ab16f44e8083d8c88fef23dab58af21"
+    },
+    {
+      "path": "docs/qa/p9-a/acceptance-01/r2-frontend.log",
+      "bytes": 125766,
+      "sha256": "59e124d928a2d60e7ee0e3f9c3a6a57475527a7fd31f3dac8dd87a357e13f1cd"
+    },
+    {
+      "path": "docs/qa/p9-a/acceptance-01/r2-recovery.log",
+      "bytes": 368,
+      "sha256": "2a3538eb6cca223cb30facba822aa847eb97204f97ffe2db91d7cc7a00c719da"
+    },
+    {
+      "path": "docs/qa/p9-a/acceptance-01/r2-server-browser-loads.jsonl",
+      "bytes": 2149,
+      "sha256": "46a8851314c7e31aa5bdf1def358f0ec3eb6e4ee753dc5587f345685e2079646"
+    },
+    {
+      "path": "docs/qa/p9-a/acceptance-01/r2-server-browser.log",
+      "bytes": 41540,
+      "sha256": "bb7e5b254203f0dfa3b1f6b213633c196edea74eb001dae1f0d14432a79ec823"
+    },
+    {
+      "path": "docs/qa/p9-a/acceptance-01/results.json",
+      "bytes": 5917,
+      "sha256": "39ddd36c2cf912e454cf86b4532897bd2c7deb7414a4ffa0ecdc356824507559"
+    },
+    {
+      "path": "docs/qa/p9-a/artifact-collision-refusal.log",
+      "bytes": 112,
+      "sha256": "b93a6b41f835f437366cf1b2312198c2b9127e44ba1093368989b13bfe3ced52"
+    },
+    {
+      "path": "docs/qa/p9-a/baseline-controlled.log",
+      "bytes": 2629,
+      "sha256": "0b613fa091ba0931d9b961a61d083c750da5f3b58e0d964940df17646c033751"
+    },
+    {
+      "path": "docs/qa/p9-a/baseline-loads.jsonl",
+      "bytes": 297,
+      "sha256": "d92fa04a0e1a7ad76ceccb0f0557f4c309664f9eb3c26c49d285e8859341c2de"
+    },
+    {
+      "path": "docs/qa/p9-a/baseline-readiness-reproduction.cjs",
+      "bytes": 3058,
+      "sha256": "0e592743b9a9155b3dcaa54666280f0d45430fa9448585072f8f32985f3393c9"
+    },
+    {
+      "path": "docs/qa/p9-a/build.log",
+      "bytes": 3972,
+      "sha256": "938f4cd744b12919f945dda68e69def9628325ab76a451453cce969654a2fb40"
+    },
+    {
+      "path": "docs/qa/p9-a/concurrent-refusal.log",
+      "bytes": 99,
+      "sha256": "9dc29bdd3b12d72564767b71779f3559209fce877a76f9aa4210524a0e424a8e"
+    },
+    {
+      "path": "docs/qa/p9-a/final-p7-artifacts-loads.jsonl",
+      "bytes": 89,
+      "sha256": "0913c7c4184a31a146eaf50e567a3807634069564d3d55feae0ff8576a544bba"
+    },
+    {
+      "path": "docs/qa/p9-a/final-p7-artifacts.log",
+      "bytes": 2134,
+      "sha256": "356379e2c5e174928ecfdd116628f2aad678a75cfef639ad72ab2c5d2e9db1fa"
+    },
+    {
+      "path": "docs/qa/p9-a/source-audit.json",
+      "bytes": 493,
+      "sha256": "e1daa0b861ad47662ce26dc7ea0f9a90f25b05d8cfffc496d3795f5a5fc52a39"
+    }
+  ]
+}

@@ -1,7 +1,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),path=require('node:path');
 const {launch}=require('./helpers/browser.cjs');
 test('Restored original home keeps six sections and an exclusive, interactive 3D helmet renderer',{timeout:65000},async()=>{
- const b=await launch(path.resolve(__dirname,'..'));
+ const b=await launch(path.resolve(__dirname,'../src/SafePermit.Web/wwwroot'));
  async function until(fn){for(let i=0;i<120;i++){if(await b.eval(fn))return;await b.delay(50)}throw Error('Timed out '+fn)}
  try{
   await b.command('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});

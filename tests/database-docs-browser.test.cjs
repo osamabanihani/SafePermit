@@ -2,7 +2,7 @@ const {test}=require('node:test'),assert=require('node:assert/strict'),path=requ
 const {launch}=require('./helpers/browser.cjs');
 const data=(()=>{global.window={};require(path.resolve(__dirname,'../docs/database/database-data.js'));const d=global.window.DB_DATA;delete global.window;return d;})();
 test('Database documentation renders all five views from the data file and its controls work',{timeout:120000},async()=>{
- const b=await launch(path.resolve(__dirname,'..')),out=path.resolve(__dirname,'../docs/qa/database');
+ const b=await launch(path.resolve(__dirname,'../src/SafePermit.Web/wwwroot')),out=path.resolve(__dirname,'../docs/qa/database');
  async function shot(name){fs.mkdirSync(out,{recursive:true});const r=await b.command('Page.captureScreenshot',{format:'png'});fs.writeFileSync(path.join(out,name+'.png'),Buffer.from(r.data,'base64'));}
  const tab=id=>b.eval(`(()=>{document.querySelector('#tab-${id}').click();return document.querySelector('#panel-${id}').hidden;})()`);
  try{

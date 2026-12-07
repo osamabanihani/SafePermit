@@ -1,12 +1,12 @@
 const assert=require('node:assert/strict'),fs=require('fs'),vm=require('vm'),path=require('path');
-const shared=file=>fs.readFileSync(path.join(__dirname,'../shared/js',file),'utf8');
+const shared=file=>fs.readFileSync(path.join(__dirname,'../src/SafePermit.Web/wwwroot/shared/js',file),'utf8');
 const future={startDate:'2030-01-01',startTime:'08:00',endDate:'2030-01-01',endTime:'16:00'};
 const past={startDate:'2020-01-01',startTime:'08:00',endDate:'2020-01-01',endTime:'16:00'};
 const basic=(dates,extra)=>({permitType:'hot-work',workTitle:'Pipe repair',description:'Controlled repair',site:'Plant B',area:'utility-area',supervisor:'s1',workerCount:'1',...dates,...extra});
 function engine(files,extra){
   const mem=new Map();
   const root={localStorage:{getItem:k=>mem.get(k)??null,setItem:(k,v)=>mem.set(k,String(v)),removeItem:k=>mem.delete(k)},dispatchEvent(){},
-    CustomEvent:class{constructor(type,options){this.type=type;this.detail=options?.detail}},console,...extra};
+    URL,URLSearchParams,CustomEvent:class{constructor(type,options){this.type=type;this.detail=options?.detail}},console,...extra};
   root.window=root;root.globalThis=root;vm.createContext(root);
   files.forEach(file=>vm.runInContext(shared(file),root));
   return {root,mem};
@@ -113,7 +113,7 @@ function reassignAfterRelease(){
 
 // Fix 2 + 4: Admin cancel with a reason, and a closure gate with a recorded closer.
 async function adminCancelAndClose(){
-  const code=fs.readFileSync(path.join(__dirname,'../admin/active-permits/active-permits.js'),'utf8');
+  const code=fs.readFileSync(path.join(__dirname,'../src/SafePermit.Web/wwwroot/admin/active-permits/active-permits.js'),'utf8');
   const nodes=new Map();
   const node=id=>{if(!nodes.has(id))nodes.set(id,{value:'',textContent:'',innerHTML:'',dataset:{},listeners:{},addEventListener(type,cb){this.listeners[type]=cb},
     setAttribute(){},focus(){},classList:{add(){},remove(){}}});return nodes.get(id)};
@@ -124,7 +124,8 @@ async function adminCancelAndClose(){
   const window={SafePermitData:{repository:{listKnownPermits:async()=>records.map(r=>({...r})),getPermit:async id=>{const r=records.find(p=>p.id===id);return r&&{...r}},
       savePermit:async p=>{saves.push(p);const i=records.findIndex(r=>r.id===p.id);records[i]=p;return p}}},
     SafePermitSafety:{list:async()=>stops},SafePermitAccounts:{sessionAccount:()=>({id:'a1',name:'Ada Admin'})},addEventListener(){}};
-  const ctx={window,document:{documentElement:{lang:'en'},getElementById:node},localStorage:{getItem:()=>null,setItem(){}},console};
+  const ctx={window,document:require('./helpers/admin-view-dom.cjs').adminViewDom(node),URLSearchParams,location:{search:''},CSS:{escape:String},localStorage:{getItem:()=>null,setItem(){}},console};
+  vm.runInNewContext(shared("permit-status-display.js"),ctx);
   vm.runInNewContext(code,ctx);
   await new Promise(resolve=>setImmediate(resolve));
   const html=()=>node('activePermitList').innerHTML;
@@ -158,6 +159,8 @@ async function adminCancelAndClose(){
   assert.equal(feedback().dataset.state,'error');assert.match(feedback().textContent,/stop-work/i);
   assert.equal(saves.length,before);assert.equal(records.find(r=>r.id==='PTW-9200').status,'Active');
   stops=[{id:'SW-1',permitId:'PTW-9200',status:'Resolved'}];
+  await node('header').children.find(child=>child.tagName==='BUTTON').onclick();
+  await new Promise(resolve=>setImmediate(resolve));
   await click('confirm-close','PTW-9200','Work completed and the site was left clean.');
   const closed=records.find(r=>r.id==='PTW-9200');
   assert.equal(closed.status,'Closed');assert.equal(closed.closedBy,'Ada Admin');assert.equal(closed.closedById,'a1');
@@ -206,15 +209,15 @@ async function submissionExpiry(){
 // A cancelled permit must read as cancelled to the worker, never as "under review".
 async function workerSeesCancelled(){
   const worker={id:'w1',createdAt:'t1',role:'Worker',name:'Wael Worker'};
-  const {root}=engine(['data-adapter.js','worker-updates.js'],{
+  const {root}=engine(['data-adapter.js','permit-status-display.js','worker-updates.js'],{
     addEventListener(){},document:{addEventListener(){},documentElement:{lang:'en'},querySelector:()=>null},
     SafePermitAccounts:{sessionAccount:()=>worker},SafePermitAssignments:{list:()=>[],workerPermit:()=>null}});
   await root.SafePermitData.repository.savePermit({id:'PTW-9300',status:'Cancelled',cancelReason:'Work package withdrawn',
     updatedAt:new Date().toISOString(),basicInfo:basic(future)});
   const rows=root.SafePermitWorkerUpdates.list().filter(row=>/PTW-9300/.test(row.body));
   assert.equal(rows.length,1);assert.equal(rows[0].title,'Permit cancelled');assert.match(rows[0].body,/Work package withdrawn/);
-  const source=fs.readFileSync(path.join(__dirname,'../worker/permits/permits.js'),'utf8');
-  const statusGroup=vm.runInNewContext('('+/function statusGroup\(status\)\{[^\n]*\}/.exec(source)[0].replace('function statusGroup','function')+')');
+  const source=fs.readFileSync(path.join(__dirname,'../src/SafePermit.Web/wwwroot/worker/permits/permits.js'),'utf8');
+  const statusGroup=vm.runInNewContext('('+/function statusGroup\(status\)\{[^\n]*\}/.exec(source)[0].replace('function statusGroup','function')+')',{window:root});
   assert.equal(statusGroup('Cancelled'),'cancelled');
   assert.equal(statusGroup('Rejected'),'rejected');assert.equal(statusGroup('Pending Safety Review'),'pending');
 }

@@ -1,5 +1,5 @@
 -- SafePermit — SQL Server (T-SQL) schema, generated from database-data.js
--- 74 tables, 834 columns, 204 foreign keys. Tables are ordered so each follows the ones it references.
+-- 79 tables, 880 columns, 207 foreign keys. Tables are ordered so each follows the ones it references.
 -- FOR REVIEW AND DOWNLOAD ONLY: this script has not been executed against any database.
 -- Each table is tagged [historical] (in the existing EF database) or [proposed] (added for the backend; the browser prototype already stores that data).
 -- Columns marked /* proposed */ would be ALTER TABLE additions on an existing table. Composite tenant-consistency keys of the historical schema are not repeated.
@@ -56,7 +56,7 @@ CREATE TABLE [roles] (
     [updated_at] datetime2(3) NOT NULL DEFAULT (SYSUTCDATETIME()),
     CONSTRAINT [PK_roles] PRIMARY KEY ([id]),
     CONSTRAINT [UQ_roles_key] UNIQUE ([key]),
-    CONSTRAINT [CK_roles_key] CHECK ([key] IN (N'WORKER', N'SITE_SUPERVISOR', N'SAFETY_MANAGER', N'ORG_ADMIN', N'SYSTEM_ADMIN'))
+    CONSTRAINT [CK_roles_key] CHECK ([key] IN (N'WORKER', N'SITE_SUPERVISOR', N'SAFETY_MANAGER', N'ORG_ADMIN', N'SYSTEM_ADMIN', N'PLATFORM_OWNER'))
 );
 
 -- users [historical]
@@ -94,6 +94,27 @@ CREATE TABLE [users] (
     CONSTRAINT [UQ_users_email] UNIQUE ([email])
 );
 
+-- email_outbox [proposed]
+CREATE TABLE [email_outbox] (
+    [id] char(36) NOT NULL DEFAULT (CONVERT(char(36), NEWID())),
+    [kind] nvarchar(40) NOT NULL,
+    [dedupe_key] nvarchar(120) NOT NULL,
+    [to_address] nvarchar(254) NOT NULL,
+    [subject] nvarchar(200) NOT NULL,
+    [body_text] nvarchar(max) NULL,
+    [status] nvarchar(12) NOT NULL DEFAULT N'PENDING',
+    [attempts] int NOT NULL DEFAULT 0,
+    [next_attempt_at] datetime2(3) NOT NULL,
+    [last_error] nvarchar(60) NULL,
+    [created_at] datetime2(3) NOT NULL DEFAULT (SYSUTCDATETIME()),
+    [sent_at] datetime2(3) NULL,
+    CONSTRAINT [PK_email_outbox] PRIMARY KEY ([id]),
+    CONSTRAINT [UQ_email_outbox_dedupe_key] UNIQUE ([dedupe_key]),
+    CONSTRAINT [CK_email_outbox_status] CHECK ([status] IN (N'PENDING', N'SENT', N'DEAD')),
+    CONSTRAINT [CK_email_outbox_attempts] CHECK ([attempts] >= 0)
+);
+CREATE INDEX [IX_email_outbox_status_next_attempt_at] ON [email_outbox] ([status], [next_attempt_at]);
+
 -- commercial_requests [proposed]
 CREATE TABLE [commercial_requests] (
     [id] char(36) NOT NULL DEFAULT (CONVERT(char(36), NEWID())),
@@ -111,7 +132,31 @@ CREATE TABLE [commercial_requests] (
     [created_at] datetime2(3) NOT NULL DEFAULT (SYSUTCDATETIME()),
     CONSTRAINT [PK_commercial_requests] PRIMARY KEY ([id]),
     CONSTRAINT [CK_commercial_requests_kind] CHECK ([kind] IN (N'DEMO', N'QUOTATION', N'RENEWAL')),
-    CONSTRAINT [CK_commercial_requests_kind] CHECK (([kind] = N'DEMO' AND [contact_name] IS NOT NULL AND [sites] IS NOT NULL AND [people] IS NOT NULL AND [consent] = 1) OR ([kind] <> N'DEMO' AND [owner_key] IS NOT NULL))
+    CONSTRAINT [CK_commercial_requests_kind_fields] CHECK (([kind] = N'DEMO' AND [contact_name] IS NOT NULL AND [sites] IS NOT NULL AND [people] IS NOT NULL AND [consent] = 1) OR ([kind] <> N'DEMO' AND [owner_key] IS NOT NULL))
+);
+
+-- commercial_billing_profiles [proposed]
+CREATE TABLE [commercial_billing_profiles] (
+    [owner_key] nvarchar(300) NOT NULL,
+    [legal_name] nvarchar(120) NOT NULL,
+    [billing_email] nvarchar(100) NOT NULL,
+    [address] nvarchar(300) NULL,
+    [updated_at] datetime2(3) NOT NULL DEFAULT (SYSUTCDATETIME()),
+    CONSTRAINT [PK_commercial_billing_profiles] PRIMARY KEY ([owner_key]),
+    CONSTRAINT [CK_commercial_billing_profiles_name] CHECK (LEN([legal_name]) >= 1)
+);
+
+-- payment_webhook_events [proposed]
+CREATE TABLE [payment_webhook_events] (
+    [id] nvarchar(100) NOT NULL,
+    [provider] nvarchar(20) NOT NULL DEFAULT N'STRIPE',
+    [event_type] nvarchar(100) NOT NULL,
+    [outcome] nvarchar(30) NOT NULL,
+    [detail] nvarchar(500) NULL,
+    [received_at] datetime2(3) NOT NULL DEFAULT (SYSUTCDATETIME()),
+    CONSTRAINT [PK_payment_webhook_events] PRIMARY KEY ([id]),
+    CONSTRAINT [CK_payment_webhook_events_provider] CHECK ([provider] IN (N'STRIPE')),
+    CONSTRAINT [CK_payment_webhook_events_outcome] CHECK ([outcome] IN (N'APPLIED', N'IGNORED', N'REJECTED'))
 );
 
 -- commercial_audit_events [proposed]
@@ -474,6 +519,7 @@ CREATE TABLE [permit_types] (
     [id] char(36) NOT NULL DEFAULT (CONVERT(char(36), NEWID())),
     [code] nvarchar(40) NOT NULL,
     [color_hex] nchar(7) NULL,
+    [control_level] nvarchar(20) NOT NULL DEFAULT N'STANDARD' /* proposed */,
     [created_at] datetime2(3) NOT NULL DEFAULT (SYSUTCDATETIME()),
     [default_validity_hours] int NOT NULL DEFAULT 8,
     [description] nvarchar(1000) NULL,
@@ -487,6 +533,7 @@ CREATE TABLE [permit_types] (
     [updated_at] datetime2(3) NOT NULL DEFAULT (SYSUTCDATETIME()),
     CONSTRAINT [PK_permit_types] PRIMARY KEY ([id]),
     CONSTRAINT [UQ_permit_types_organization_id_code] UNIQUE ([organization_id], [code]),
+    CONSTRAINT [CK_permit_types_control_level] CHECK ([control_level] IN (N'STANDARD', N'HIGH')),
     CONSTRAINT [FK_permit_types_organization_id_organizations] FOREIGN KEY ([organization_id]) REFERENCES [organizations] ([id]),
     CONSTRAINT [FK_permit_types_risk_matrix_id_risk_matrices] FOREIGN KEY ([risk_matrix_id]) REFERENCES [risk_matrices] ([id])
 );
@@ -862,6 +909,26 @@ CREATE INDEX [IX_permits_organization_id_permit_type_id_status] ON [permits] ([o
 CREATE INDEX [IX_permits_organization_id_planned_end_at] ON [permits] ([organization_id], [planned_end_at]);
 CREATE INDEX [IX_permits_organization_id_site_id_status] ON [permits] ([organization_id], [site_id], [status]);
 
+-- task_meetings [proposed]
+CREATE TABLE [task_meetings] (
+    [id] char(36) NOT NULL DEFAULT (CONVERT(char(36), NEWID())),
+    [task_id] char(36) NOT NULL,
+    [provider] nvarchar(20) NOT NULL DEFAULT N'ZOOM',
+    [provider_meeting_id] nvarchar(40) NOT NULL,
+    [topic] nvarchar(200) NOT NULL,
+    [starts_at] datetime2(3) NOT NULL,
+    [duration_minutes] int NOT NULL,
+    [join_url] nvarchar(500) NOT NULL,
+    [created_by_id] char(36) NOT NULL,
+    [created_at] datetime2(3) NOT NULL DEFAULT (SYSUTCDATETIME()),
+    CONSTRAINT [PK_task_meetings] PRIMARY KEY ([id]),
+    CONSTRAINT [UQ_task_meetings_task_id] UNIQUE ([task_id]),
+    CONSTRAINT [CK_task_meetings_provider] CHECK ([provider] IN (N'ZOOM')),
+    CONSTRAINT [CK_task_meetings_duration] CHECK ([duration_minutes] BETWEEN 15 AND 240),
+    CONSTRAINT [FK_task_meetings_task_id_tasks] FOREIGN KEY ([task_id]) REFERENCES [tasks] ([id]),
+    CONSTRAINT [FK_task_meetings_created_by_id_users] FOREIGN KEY ([created_by_id]) REFERENCES [users] ([id])
+);
+
 -- task_workers [proposed]
 CREATE TABLE [task_workers] (
     [task_id] char(36) NOT NULL,
@@ -919,6 +986,7 @@ CREATE TABLE [payments] (
     [total_minor] bigint NOT NULL,
     [currency] nchar(3) NOT NULL,
     [method] nvarchar(20) NOT NULL DEFAULT N'BANK_TRANSFER',
+    [provider_ref] nvarchar(100) NULL,
     [reference] nvarchar(100) NOT NULL,
     [note] nvarchar(500) NOT NULL,
     [paid_date] date NOT NULL,
@@ -927,11 +995,34 @@ CREATE TABLE [payments] (
     CONSTRAINT [UQ_payments_invoice_id] UNIQUE ([invoice_id]),
     CONSTRAINT [UQ_payments_reference] UNIQUE ([reference]),
     CONSTRAINT [CK_payments_currency] CHECK ([currency] IN (N'JOD', N'USD')),
-    CONSTRAINT [CK_payments_method] CHECK ([method] IN (N'BANK_TRANSFER')),
+    CONSTRAINT [CK_payments_method] CHECK ([method] IN (N'BANK_TRANSFER', N'ONLINE_CARD')),
     CONSTRAINT [CK_payments_amount] CHECK ([total_minor] > 0 AND [total_minor] <= 1000000000000),
     CONSTRAINT [CK_payments_text] CHECK (LEN([reference]) >= 5 AND LEN([note]) >= 10),
     CONSTRAINT [FK_payments_invoice_id_invoices] FOREIGN KEY ([invoice_id]) REFERENCES [invoices] ([id])
 );
+CREATE UNIQUE INDEX [UQ_payments_provider_ref] ON [payments] ([provider_ref]) WHERE [provider_ref] IS NOT NULL;
+
+-- payment_checkout_sessions [proposed]
+CREATE TABLE [payment_checkout_sessions] (
+    [id] char(36) NOT NULL DEFAULT (CONVERT(char(36), NEWID())),
+    [invoice_id] char(36) NOT NULL,
+    [provider] nvarchar(20) NOT NULL DEFAULT N'STRIPE',
+    [provider_session_id] nvarchar(100) NOT NULL,
+    [amount_minor] bigint NOT NULL,
+    [currency] nchar(3) NOT NULL,
+    [status] nvarchar(20) NOT NULL DEFAULT N'OPEN',
+    [requested_by] nvarchar(100) NOT NULL,
+    [created_at] datetime2(3) NOT NULL DEFAULT (SYSUTCDATETIME()),
+    [completed_at] datetime2(3) NULL,
+    CONSTRAINT [PK_payment_checkout_sessions] PRIMARY KEY ([id]),
+    CONSTRAINT [UQ_payment_checkout_sessions_provider_session_id] UNIQUE ([provider_session_id]),
+    CONSTRAINT [CK_payment_checkout_sessions_provider] CHECK ([provider] IN (N'STRIPE')),
+    CONSTRAINT [CK_payment_checkout_sessions_currency] CHECK ([currency] IN (N'JOD', N'USD')),
+    CONSTRAINT [CK_payment_checkout_sessions_status] CHECK ([status] IN (N'OPEN', N'COMPLETED', N'EXPIRED')),
+    CONSTRAINT [CK_payment_checkout_sessions_amount] CHECK ([amount_minor] > 0 AND [amount_minor] <= 1000000000000),
+    CONSTRAINT [FK_payment_checkout_sessions_invoice_id_invoices] FOREIGN KEY ([invoice_id]) REFERENCES [invoices] ([id])
+);
+CREATE INDEX [IX_payment_checkout_sessions_invoice_id_status] ON [payment_checkout_sessions] ([invoice_id], [status]);
 
 -- incidents [historical]
 CREATE TABLE [incidents] (
@@ -1382,6 +1473,7 @@ CREATE TABLE [permit_completion_reports] (
     [incident_level] nvarchar(20) NOT NULL DEFAULT N'NONE',
     [incident_id] char(36) NULL,
     [site_left_safe] bit NOT NULL,
+    [notes] nvarchar(500) NULL /* proposed */,
     [submitted_by_id] char(36) NOT NULL,
     [submitted_at] datetime2(3) NOT NULL DEFAULT (SYSUTCDATETIME()),
     [reviewed_by_id] char(36) NULL,

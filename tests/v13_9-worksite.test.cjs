@@ -5,7 +5,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
-const root=path.resolve(__dirname,'..');
+const root=path.resolve(__dirname,'../src/SafePermit.Web/wwwroot');
 const read=f=>fs.readFileSync(path.join(root,f),'utf8');
 const W=read('auth/worksite/worksite-scene.js');
 const body=(name,next)=>W.slice(W.indexOf(name),W.indexOf(next,W.indexOf(name)));
@@ -92,11 +92,11 @@ test('attach(): without WebGL or the vendor build, the static image shows and co
  assert.equal(d,1);
 });
 
-test('pages: the prototype controls and simulated success are gone; demo disclosure stays',()=>{
+test('pages: the prototype controls and simulated success are gone; no demo disclosure or quick roles remain',()=>{
  for(const p of ['auth/login/index.html','auth/reset-password/index.html']){
   const h=read(p);
   assert.ok(!/spw-tools|data-spw-action|Simulate|Prototype|Replay entrance/.test(h),p);
-  assert.match(h,/spg-demo-note__badge/,p+' keeps its demo disclosure');
+  assert.ok(!/data-sp-demo-only|data-demo-role|auth-demo/.test(h),p+' has no demo disclosure or quick role entry');
   assert.match(h,/\?v=13\.9\.0/,p+' cache-busts the new release');
  }
  for(const f of ['auth/login/login.js','auth/login/login-scene.js','auth/reset-password/reset-password.js','auth/reset-password/reset-scene.js','auth/worksite/worksite-scene.js'])

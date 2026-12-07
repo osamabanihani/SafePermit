@@ -6,7 +6,7 @@ const memory = new Map();
 const localStorage = { getItem:k=>memory.has(k)?memory.get(k):null, setItem:(k,v)=>memory.set(k,String(v)), removeItem:k=>memory.delete(k) };
 const ctx={localStorage, console, Promise, Map, Set, CustomEvent:class{constructor(type,options){this.type=type;this.detail=options.detail;}}, dispatchEvent() {}};
 ctx.window=ctx;vm.createContext(ctx);
-vm.runInContext(fs.readFileSync(path.join(__dirname,'../shared/js/data-adapter.js'),'utf8'), ctx);
+vm.runInContext(fs.readFileSync(path.join(__dirname,'../src/SafePermit.Web/wwwroot/shared/js/data-adapter.js'),'utf8'), ctx);
 (async()=>{
   // Starting point of a demo-only permit promoted to a canonical record on Safety decision.
   const original={id:'PTW-1037', status:'Pending Safety Review', basicInfo:{permitType:'hot-work', site:'plant-b',area:'Utility Area',workerName:'Yazan Saleh'}};

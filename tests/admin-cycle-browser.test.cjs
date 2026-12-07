@@ -2,7 +2,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),path=requir
 const {launch}=require('./helpers/browser.cjs');
 const {basicInfo}=require('./qa-evidence-fixtures.cjs');
 test('Admin cycle: no lockout, no sample rows or audit events for a signed-in account, activation is audited',{timeout:90000},async()=>{
- const b=await launch(path.resolve(__dirname,'..'));
+ const b=await launch(path.resolve(__dirname,'../src/SafePermit.Web/wwwroot'));
  async function until(fn,arg){for(let i=0;i<100;i++){try{if(await b.eval(fn,arg))return}catch{}await b.delay(50)}throw Error('Timed out '+fn)}
  try{
   await b.goto('/auth/login/');
@@ -23,7 +23,7 @@ test('Admin cycle: no lockout, no sample rows or audit events for a signed-in ac
   await b.goto('/admin/reports-audit/');await until(()=>document.readyState==='complete'&&!!document.getElementById('auditSearch'));
   assert.equal(await b.eval(()=>/Rana Haddad|PTW-1039/.test(document.body.textContent)),false);
   // Source guards for lifecycle audit and the honest permit-type / settings wiring.
-  const fs=require('fs'),read=f=>fs.readFileSync(path.join(__dirname,'..',f),'utf8');
+  const fs=require('fs'),read=f=>fs.readFileSync(path.join(__dirname,'../src/SafePermit.Web/wwwroot',f),'utf8');
   assert.match(read('admin/active-permits/active-permits.js'),/PERMIT_ACTIVATED/);
   assert.match(read('admin/reports-audit/reports-audit.js'),/lifecycleEvents/);
   assert.match(read('shared/js/work-assignments.js'),/typeAvailable\(basic\.permitType\)/);

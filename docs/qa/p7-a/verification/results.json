@@ -1,0 +1,85 @@
+{
+  "phase": "P7-A",
+  "date": "2026-11-09",
+  "baseline": "df09981",
+  "separateG1Commit": "d7ec069",
+  "backend": {
+    "skipped": 0,
+    "failed": 0,
+    "passed": 677,
+    "exitCode": 0,
+    "retained": "backend.trx"
+  },
+  "build": {
+    "errors": 0,
+    "exitCode": 0,
+    "warnings": 0
+  },
+  "serverBrowser": {
+    "failed": 7,
+    "exitCode": 1,
+    "skipped": 0,
+    "total": 133,
+    "log": "server-browser.log",
+    "failure": "Commercial billing profile feedback timeout, followed by dependent invoice checks and parent failure",
+    "passed": 126,
+    "cancelled": 0
+  },
+  "frontend": {
+    "failed": 0,
+    "exitCode": 1,
+    "skipped": 25,
+    "total": 541,
+    "log": "frontend.log",
+    "passed": 514,
+    "limitation": "Existing theme parent timed out at 90 seconds; inherited Phase-6 skips retained",
+    "cancelled": 2
+  },
+  "targetedReruns": {
+    "billing": {
+      "log": "billing-recheck.log",
+      "failed": 0,
+      "passed": 10,
+      "exitCode": 0
+    },
+    "p7InFullRun": {
+      "failed": 0,
+      "passed": 6
+    },
+    "theme": {
+      "log": "theme-recheck.log",
+      "failed": 0,
+      "passed": 7,
+      "exitCode": 0
+    }
+  },
+  "e2e": {
+    "passed": 95,
+    "tasks": 13,
+    "failed": 0,
+    "permits": 40,
+    "evidence": "Completion outputs observed in this task. Earlier OS-temp E2E raw logs no longer available at packaging.",
+    "serverMode": 42
+  },
+  "syntaxAndWhitespace": "Passed",
+  "designScan": {
+    "inheritedFindings": 130,
+    "newGuidanceFileFindings": 0,
+    "suppressionsAdded": 0
+  },
+  "safety": {
+    "operationalAiEnabled": false,
+    "devWrites": 0,
+    "deployment": false,
+    "push": false,
+    "devMigrations": 0,
+    "liveProviderActions": 0
+  },
+  "limitations": [
+    "Broad browser runs were not wholly green; unchanged individual reruns passed, original timing cause remains unproven.",
+    "25 inherited frontend skips are not passes.",
+    "No physical touch-device or screen-reader, Firefox/Safari, industrial HSE or regulatory acceptance.",
+    "Raw logs and TRX are local ignored artifacts, not committed."
+  ],
+  "screenshots": 10
+}

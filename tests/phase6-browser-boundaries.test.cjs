@@ -2,14 +2,14 @@ const test=require('node:test'),assert=require('node:assert/strict'),path=requir
 const {launch}=require('./helpers/browser.cjs'),{decision,safety}=require('./qa-evidence-fixtures.cjs');
 const values={permitType:'electrical',workTitle:'QA panel',description:'Inspect isolated panel',site:'factory-a',area:'electrical-room',startDate:'2020-01-01',startTime:'08:00',endDate:'2099-10-20',endTime:'12:00',supervisor:'sup-001',workerCount:'51'};
 test('Phase 6 browser mutation boundaries and localized save feedback',{timeout:180000},async t=>{
- const b=await launch(path.resolve(__dirname,'..'));
+ const b=await launch(path.resolve(__dirname,'../src/SafePermit.Web/wwwroot'));
  b.on('Page.javascriptDialogOpening',()=>{b.command('Page.handleJavaScriptDialog',{accept:true}).catch(()=>{});});
  async function seed(data={}) {await b.goto('/auth/login/');await b.eval(data=>{localStorage.clear();for(const[k,v]of Object.entries(data))localStorage.setItem(k,typeof v==='string'?v:JSON.stringify(v));},data);}
  try {
   await b.command('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
-  for(const recovered of [false,true])await t.test((recovered?'recovered':'direct')+' invalid draft cannot submit',async()=>{
+  // P9-B 25: authenticated replacements / retirement are traced in docs/ptw-audit/d3/28-p9-b-test-coverage-modernization.md.
+  await t.test('direct invalid draft cannot submit',async()=>{
    const s=safety('PTW-X');await seed({safePermitDraftBasicInfo:values,safePermitDraftRiskAssessment:s.riskAssessment,safePermitDraftSafetyChecklist:s.safetyChecklist});
-   if(recovered){await b.goto('/worker/create-permit/basic-info/');await b.eval(()=>document.getElementById('recoverDraft').click());assert.equal(await b.eval(()=>document.getElementById('workerCount').value),'51');await b.eval(()=>document.getElementById('saveDraftButton').click());}
    await b.goto('/worker/create-permit/review-submit/');await b.eval(()=>{document.getElementById('submitConfirmation').checked=true;document.getElementById('submitPermitButton').click();});
    assert.equal(await b.eval(()=>localStorage.getItem('safePermitSubmittedPermits')),null);
    assert.equal(await b.eval(()=>document.activeElement.id),'reviewMessage');
@@ -23,7 +23,8 @@ test('Phase 6 browser mutation boundaries and localized save feedback',{timeout:
    const before=await b.eval(()=>localStorage.getItem('safePermitSubmittedPermits'));
    await b.eval(()=>document.querySelector('[data-action=activate]').click());await b.delay(200);
    assert.equal(await b.eval(()=>localStorage.getItem('safePermitSubmittedPermits')),before);
-   assert.match(await b.eval(()=>document.getElementById('activationFeedback').textContent),/Basic Info/);
+   assert.equal(await b.eval(()=>document.querySelector('[data-action=activate]').disabled),true);
+   assert.match(await b.eval(()=>document.querySelector('[data-readiness]').textContent),/Basic Info/);
   });
   for(const page of ['risk-assessment','safety-checklist'])for(const lang of ['en','ar'])for(const theme of ['light','dark'])for(const width of [375,1440])await t.test(`${page} ${lang} ${theme} ${width}: keyboard save and localized live failure`,async()=>{
    await seed({safePermitLanguage:lang,safePermitTheme:theme});await b.command('Emulation.setDeviceMetricsOverride',{width,height:1000,deviceScaleFactor:1,mobile:width<600});

@@ -2,7 +2,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),path=requir
 const {launch}=require('./helpers/browser.cjs');
 const {basicInfo}=require('./qa-evidence-fixtures.cjs');
 test('Activation waits for the start time; closing needs a note and released isolation; the worker can request and withdraw closure',{timeout:120000},async()=>{
- const b=await launch(path.resolve(__dirname,'..'));
+ const b=await launch(path.resolve(__dirname,'../src/SafePermit.Web/wwwroot'));
  async function until(fn,arg){for(let i=0;i<100;i++){try{if(await b.eval(fn,arg))return}catch{}await b.delay(50)}throw Error('Timed out '+fn)}
  async function login(email){
   await b.goto('/auth/login/');
@@ -56,6 +56,9 @@ test('Activation waits for the start time; closing needs a note and released iso
   await until(()=>/Isolation is still applied/.test(document.getElementById('activationFeedback').textContent));
   assert.equal(await b.eval(async()=>(await SafePermitData.repository.getPermit('PTW-QA-ACT')).status),'Active');
   await b.eval(async()=>{const [iso]=await SafePermitSafety.list('isolations');await SafePermitSafety.upsert('isolations',{...iso,status:'Closed'})});
+  // A refused/uncertain mutation is followed by a current read before retry.
+  await b.eval(()=>[...document.querySelectorAll('.admin-active-header button')].find(button=>/Refresh permits/.test(button.textContent)).click());
+  await until(()=>!!document.querySelector('[data-action=confirm-close]:not(:disabled)'));
   await close('Work completed and the panel area left clean and safe.');
   await until(async()=>(await SafePermitData.repository.getPermit('PTW-QA-ACT')).status==='Closed');
   const closed=await b.eval(async()=>{const p=await SafePermitData.repository.getPermit('PTW-QA-ACT');return {note:p.closureNote,trail:p.auditTrail.map(e=>e.type)}});

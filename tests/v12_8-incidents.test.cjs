@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict');const vm=require('node:vm');const fs=require('node:fs');const path=require('node:path');
-const root=path.join(__dirname,'..');const storage=new Map();const context={console,Date,Math,JSON,Promise,CustomEvent:class{constructor(type,options){this.type=type;this.detail=options?.detail}},localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)},dispatchEvent:()=>{},crypto:{randomUUID:()=>`id-${Math.random()}`}};context.window=context;context.globalThis=context;vm.createContext(context);
+const root=path.join(__dirname,'../src/SafePermit.Web/wwwroot');const storage=new Map();const context={console,Date,Math,JSON,Promise,CustomEvent:class{constructor(type,options){this.type=type;this.detail=options?.detail}},localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)},dispatchEvent:()=>{},crypto:{randomUUID:()=>`id-${Math.random()}`}};context.window=context;context.globalThis=context;vm.createContext(context);
 for(const name of ['safety-suite-store.js','incident-workflow.js'])vm.runInContext(fs.readFileSync(path.join(root,'shared/js',name),'utf8'),context);
 (async()=>{
  const store=context.SafePermitSafety, workflow=context.SafePermitIncidents;

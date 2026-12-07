@@ -3,7 +3,7 @@ const {launch}=require('./helpers/browser.cjs');
 const rgb=s=>s.match(/[\d.]+/g).slice(0,3).map(Number);
 function ratio(a,b){function L(c){return c.map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4}).reduce((s,v,i)=>s+v*[.2126,.7152,.0722][i],0)}const x=[L(a),L(b)].sort((a,b)=>a-b);return(x[1]+.05)/(x[0]+.05)}
 test('Home journey stays dark while Guardian and video follow live theme changes',{timeout:65000},async()=>{
- const b=await launch(path.resolve(__dirname,'..')),out=path.resolve(__dirname,'../docs/qa/home-themes');fs.mkdirSync(out,{recursive:true});
+ const b=await launch(path.resolve(__dirname,'../src/SafePermit.Web/wwwroot')),out=path.resolve(__dirname,'../docs/qa/home-themes');fs.mkdirSync(out,{recursive:true});
  try{
   await b.command('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});await b.goto('/');
   await b.eval(()=>{window.savedHelmet=document.querySelector('[data-sp-guardian-product]')||document.querySelector('.sp-guardian__product');window.savedVideo=document.getElementById('spHeroVideo');SafePermitGuardian.finishReveal()});

@@ -5,7 +5,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),path=requir
 const {launch}=require('./helpers/browser.cjs');const {assignedFixture}=require('./helpers/assignment-fixture.cjs');const {basicInfo}=require('./qa-evidence-fixtures.cjs');
 
 test('Signed-out visitors are sent to sign-in once accounts exist; the account-free demo is unchanged',{timeout:90000},async()=>{
- const b=await launch(path.resolve(__dirname,'..'));
+ const b=await launch(path.resolve(__dirname,'../src/SafePermit.Web/wwwroot'));
  try{
   await b.goto('/auth/login/');await b.eval(()=>{localStorage.clear();sessionStorage.clear();});
   // No accounts: demo mode keeps working without a sign-in.
@@ -28,7 +28,7 @@ test('Signed-out visitors are sent to sign-in once accounts exist; the account-f
 });
 
 test('Correcting a returned task permit opens an editable Basic Info form that continues to resubmission',{timeout:120000},async()=>{
- const b=await launch(path.resolve(__dirname,'..'));
+ const b=await launch(path.resolve(__dirname,'../src/SafePermit.Web/wwwroot'));
  async function until(fn){for(let i=0;i<140;i++){try{if(await b.eval(fn))return true}catch{}await b.delay(40)}return false}
  async function login(role){await b.goto('/auth/login/');assert.equal(await b.eval(async role=>(await SafePermitAccounts.signIn(role+'@example.test','CorrectSecret42')).ok,role),true);}
  try{

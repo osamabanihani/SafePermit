@@ -3,7 +3,7 @@ const {launch}=require('./helpers/browser.cjs');
 
 // Synthetic accounts and permits only, in a disposable browser profile.
 test('Supervisor cycle: assignment scope, honest figures, no markup injection and accurate history',{timeout:180000},async()=>{
- const root=path.resolve(__dirname,'..'),b=await launch(root);
+ const root=path.resolve(__dirname,'../src/SafePermit.Web/wwwroot'),b=await launch(root);
  async function until(fn,arg){for(let i=0;i<200;i++){try{if(await b.eval(fn,arg))return;}catch{}await b.delay(50);}throw Error('Timed out: '+fn);}
  const rawStatus=id=>b.eval(id=>JSON.parse(localStorage.getItem('safePermitSubmittedPermits')).find(p=>p.id===id)?.status,id);
  try{
@@ -90,7 +90,7 @@ test('Supervisor cycle: assignment scope, honest figures, no markup injection an
     status:r.querySelector('.sp-assignee__status').textContent,stage:r.querySelector('.sp-assignee__status').dataset.stage,
     action:[...r.querySelectorAll('.sp-assignee__side .sp-btn')].map(a=>a.textContent.trim()+':'+a.getAttribute('href'))}))};});
   assert.equal(assignment.cards,1);assert.equal(assignment.title,'Main panel inspection');
-  assert.deepEqual(assignment.badges,['1 of 1 permits submitted','1 awaiting your review']);
+  assert.deepEqual(assignment.badges,['1 of 1 individual permits recorded','1 awaiting your review']);
   assert.deepEqual(assignment.details,['Location','Work schedule']);assert.deepEqual(assignment.times,['ltr','ltr']);
   assert.equal(assignment.rows.length,1);assert.equal(assignment.rows[0].name,'Walid Worker');
   assert.equal(assignment.rows[0].stage,'Pending Supervisor Review');

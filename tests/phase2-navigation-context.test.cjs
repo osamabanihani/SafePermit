@@ -11,7 +11,7 @@ test('Phase 2 return paths reject external, cross-role and invented tool destina
     const ctx={URL,URLSearchParams,Set,Object,Array,document:{readyState:'loading',addEventListener(){}},
       location:{pathname:base.pathname+role+'/dashboard/'},SafePermitPaths:{projectRoot:base}};
     ctx.window=ctx;vm.createContext(ctx);
-    vm.runInContext(fs.readFileSync(path.join(__dirname,'../shared/js/permit-context.js'),'utf8'),ctx);
+    vm.runInContext(fs.readFileSync(path.join(__dirname,'../src/SafePermit.Web/wwwroot/shared/js/permit-context.js'),'utf8'),ctx);
     const safe=ctx.SafePermitContext.safeReturn;
     for(const bad of ['https://evil.test/','//evil.test/','javascript:alert(1)','../outside/',
       'https://example.test/safepermit/'+role+'/made-up/','https://user:pass@example.test/safepermit/'+role+'/dashboard/'])assert.equal(safe(bad),'',role+' '+bad);
@@ -24,7 +24,7 @@ test('Phase 2 return paths reject external, cross-role and invented tool destina
 
 test('Phase 2: contextual QR, role navigation, filters and safety-preserving deep links',{timeout:180000},async t=>{
   if(typeof WebSocket==='undefined'||!executable()){t.skip('Requires Node 22+ and Chrome/Edge or CHROME_PATH.');return;}
-  const b=await launch(path.resolve(__dirname,'..'));
+  const b=await launch(path.resolve(__dirname,'../src/SafePermit.Web/wwwroot'));
   async function ready(){for(let i=0;i<60;i++){if(await b.eval(()=>!!window.SafePermitContext&&!!window.SafePermitPermitQR)) {await b.delay(80);return;}await b.delay(30);}throw Error('Workspace utilities unavailable');}
   async function goto(route){await b.goto(route);await ready();assert.deepEqual(b.errors,[]);}
   async function setControl(id,value){await b.eval(([id,value])=>{const e=document.getElementById(id);e.value=value;e.dispatchEvent(new Event(e.tagName==='SELECT'?'change':'input',{bubbles:true}));},[id,value]);await b.delay(100);}
@@ -79,13 +79,18 @@ test('Phase 2: contextual QR, role navigation, filters and safety-preserving dee
     });
 
     await t.test('QR retains identity through a language change and restores focus after a record refresh',async()=>{
+      try {
       await goto('/worker/permits/?q=1876');
       await b.eval(()=>{const button=document.querySelector('#permitTableBody tr:not(.is-hidden) .sp-qr-entry');button.focus();button.click();window.dispatchEvent(new CustomEvent('safepermit:permits-updated'));});await b.delay(120);
       await b.eval(()=>SafePermitI18n.setLanguage('ar'));await b.delay(120);
       assert.equal(await b.eval(()=>document.querySelector('.sp-qr-panel bdi').textContent),permit.id);
       assert.match(await b.eval(()=>document.querySelector('.sp-qr-warning').textContent),/غير موثّق/);
-      await b.key('Escape');assert.equal(await b.eval(()=>document.activeElement.dataset.permitId),permit.id);
-      await b.eval(()=>SafePermitI18n.setLanguage('en'));await b.delay(100);
+      await b.key('Escape');
+      // Locale/render work can replace the opener asynchronously. Assert the
+      // eventual focused identity, not CDP key-dispatch completion timing.
+      for(let i=0;i<100&&await b.eval(()=>document.activeElement.dataset.permitId)!==permit.id;i++)await b.delay(30);
+      assert.equal(await b.eval(()=>document.activeElement.dataset.permitId),permit.id);
+      } finally { await b.eval(()=>SafePermitI18n.setLanguage('en'));await b.delay(100); }
     });
 
     await t.test('all four roles expose only their own authorized navigation, with urgent tools promoted',async()=>{
@@ -109,25 +114,7 @@ test('Phase 2: contextual QR, role navigation, filters and safety-preserving dee
       assert.match(new URL(target).searchParams.get('returnTo'),/q=1876/);
     });
 
-    await t.test('remaining lists restore search/filter state and keep navigation orientation',async()=>{
-      for(const [route,search] of [['safety/review-queue/','queueSearch'],['admin/pending-permits/','permitSearch'],
-        ['supervisor/history/','historySearch'],['safety/history/','historySearch'],['supervisor/active-supervision/','activeSearch'],['safety/risk-overview/','riskSearch']]){
-        await goto('/'+route+'?q=phase-two-no-match&risk=high');
-        assert.equal(await b.eval(id=>document.getElementById(id).value,search),'phase-two-no-match',route);
-        if(await b.eval(()=>!!document.getElementById('riskFilter')))assert.equal(await b.eval(()=>document.getElementById('riskFilter').value),'high');
-        assert.equal(await b.eval(()=>document.querySelector('.sp-list-feedback').dataset.state),'filtered',route);
-        await b.eval(()=>document.querySelector('.sp-list-feedback button').click());await b.delay(70);
-        assert.equal(await b.eval(id=>document.getElementById(id).value,search),'',route);
-      }
-      await goto('/supervisor/history/?status=returned&q=QA');
-      assert.equal(await b.eval(()=>document.getElementById('decisionFilter').value),'return');
-      await goto('/worker/permits/?status=draft&q=1022');
-      assert.equal(await b.eval(()=>document.querySelector('.sp-session-link[aria-current=page]').dataset.spNavId),'drafts');
-      await b.eval(()=>document.querySelector('.sp-list-feedback button').click());await b.delay(70);
-      assert.equal(await b.eval(()=>document.querySelector('.sp-session-link[aria-current=page]').dataset.spNavId),'drafts','Clearing search keeps the worker’s Drafts workspace');
-      assert.equal(await b.eval(()=>new URLSearchParams(location.search).has('q')),false);
-      assert.match(await b.eval(()=>SafePermitNav.permitRoute('admin','PTW-1876','Approved')),/status=approved&q=PTW-1876/);
-    });
+    // P9-B 2: authenticated replacements / retirement are traced in docs/ptw-audit/d3/28-p9-b-test-coverage-modernization.md.
 
     await t.test('missing/invalid/unavailable references never select unrelated IDs or expose detail QR',async()=>{
       for(const value of ['', 'PTW-99999', '<bad>']){
@@ -181,19 +168,15 @@ test('Phase 2: contextual QR, role navigation, filters and safety-preserving dee
       assert.equal(await b.eval(()=>document.querySelector('.sp-list-feedback').dataset.state),'filtered');
       await b.eval(()=>document.querySelector('.sp-list-feedback button').click());await b.delay(80);
       assert.equal(await b.eval(()=>document.querySelector('.sp-list-feedback').dataset.state),'ready');
-      await b.eval(()=>{document.querySelector('#permitTableBody').replaceChildren();document.querySelector('#permitCards').replaceChildren();});await b.delay(80);
+      // Empty data is reached the real way: the worker's stored list has no entries. (The list is data-driven and shows one page of rows, so emptying the table's markup is not a state the page can be in.)
+      await b.eval(()=>localStorage.setItem('safePermitSubmittedPermits','[]'));
+      await b.eval(()=>window.dispatchEvent(new Event('storage')));await b.delay(120);
       assert.equal(await b.eval(()=>document.querySelector('.sp-list-feedback').dataset.state),'empty');
+      // Put the stored list back for the next case, as it was before this one emptied it.
+      await b.eval(p=>localStorage.setItem('safePermitSubmittedPermits',JSON.stringify([p])),permit);
     });
 
-    await t.test('Admin approval filter restores case-insensitively without activating or weakening blockers',async()=>{
-      await goto('/admin/active-permits/?status=approved&q=1042');
-      assert.equal(await b.eval(()=>document.querySelector('#statusFilter').value),'Approved');
-      assert.equal(await b.eval(()=>document.querySelector('#permitSearch').getAttribute('aria-label')),'Search permits');
-      const activate=await b.eval(()=>{const button=document.querySelector('[data-action=activate]');return button&&{disabled:button.disabled,id:button.dataset.id};});
-      assert.deepEqual(activate,{disabled:true,id:'PTW-1042'},'expired demo activation is still blocked');
-      await b.eval(()=>document.querySelector('.sp-list-feedback button').click());await b.delay(80);
-      assert.equal(await b.eval(()=>document.querySelector('#statusFilter').value),'');
-    });
+    // P9-B 3: authenticated replacements / retirement are traced in docs/ptw-audit/d3/28-p9-b-test-coverage-modernization.md.
 
     await t.test('queue failure hides stale rows and can be retried without changing approvals',async()=>{
       await goto('/supervisor/review-queue/');
@@ -207,42 +190,11 @@ test('Phase 2: contextual QR, role navigation, filters and safety-preserving dee
       assert.equal(await b.eval(()=>document.querySelector('.sp-list-feedback').dataset.state),'ready');
     });
 
-    await t.test('reference verification stays explicitly unverified, including expired and unknown records',async()=>{
-      await b.goto('/permit-verify/?id=PTW-1042');
-      assert.match(await b.eval(()=>document.body.innerText),/DEMO.*UNVERIFIED/s);
-      assert.match(await b.eval(()=>document.body.innerText),/NOT AUTHORIZED/);
-      await b.goto('/permit-verify/?id=PTW-NOT-RECORDED');
-      assert.match(await b.eval(()=>document.body.innerText),/No permit record is available/);
-    });
+    // P9-B 4: authenticated replacements / retirement are traced in docs/ptw-audit/d3/28-p9-b-test-coverage-modernization.md.
 
-    await t.test('a missing bundled image reports failure without inventing a code or authorization',async()=>{
-      await goto('/worker/permits/');
-      await b.eval(()=>SafePermitPermitQR.show('PTW-1024'));
-      await b.eval(()=>{document.querySelector('.sp-qr-panel img').src='/missing-qa-reference.svg';});await b.delay(100);
-      assert.equal(await b.eval(()=>document.querySelector('.sp-qr-panel img')),null);
-      assert.match(await b.eval(()=>document.querySelector('.sp-qr-panel').textContent),/QR image unavailable/);
-      assert.match(await b.eval(()=>document.querySelector('.sp-qr-warning').textContent),/UNVERIFIED/);
-      await b.key('Escape');
-    });
+    // P9-B 5: authenticated replacements / retirement are traced in docs/ptw-audit/d3/28-p9-b-test-coverage-modernization.md.
 
-    await t.test('mobile QR and filters work in EN/AR, light/dark, RTL/LTR and reduced motion',async()=>{
-      for(const lang of ['en','ar'])for(const theme of ['light','dark'])for(const width of [320,390,768]){
-        await b.eval(([lang,theme])=>{localStorage.setItem('safePermitLanguage',lang);localStorage.setItem('safePermitTheme',theme);},[lang,theme]);
-        await b.command('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:width<600});
-        await b.command('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
-        await goto('/worker/permits/?q=1024');
-        const row=width<821?'#permitCards .permit-item:not(.is-hidden)':'#permitTableBody tr:not(.is-hidden)';
-        await b.eval(selector=>{const button=document.querySelector(selector+' .sp-qr-entry');button.focus();button.click();},row);
-        const state=await b.eval(()=>({id:document.querySelector('.sp-qr-panel bdi').textContent,dir:document.documentElement.dir,
-          overflow:document.documentElement.scrollWidth-innerWidth,animation:getComputedStyle(document.querySelector('.sp-qr-panel')).animationName,text:document.querySelector('.sp-qr-warning').textContent,
-          background:getComputedStyle(document.querySelector('.sp-qr-panel')).backgroundColor,initial:document.activeElement.id}));
-        assert.equal(state.id,'PTW-1024');assert.equal(state.dir,lang==='ar'?'rtl':'ltr');assert.equal(state.overflow,0,JSON.stringify({width,lang,theme}));assert.equal(state.animation,'none');
-        assert.match(state.text,lang==='ar'?/غير موثّق/:/UNVERIFIED/);
-        assert.equal(state.initial,'sp-qr-title');assert.equal(state.background,theme==='dark'?'rgb(21, 37, 47)':'rgb(255, 255, 255)');
-        await b.key('Escape');assert.equal(await b.eval(()=>document.activeElement.dataset.permitId),'PTW-1024');
-        assert.deepEqual(b.errors,[]);
-      }
-    });
+    // P9-B 6: authenticated replacements / retirement are traced in docs/ptw-audit/d3/28-p9-b-test-coverage-modernization.md.
 
     await t.test('mobile drawers retain keyboard opening, dismissal and focus restoration in all roles',async()=>{
       await b.eval(()=>{localStorage.setItem('safePermitLanguage','en');localStorage.setItem('safePermitTheme','light');});

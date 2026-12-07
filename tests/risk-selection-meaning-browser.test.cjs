@@ -1,7 +1,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),path=require('node:path'),fs=require('node:fs');
 const {launch}=require('./helpers/browser.cjs');
 test('Risk choices explain the selected meaning and show an honest before/after comparison without changing ratings',{timeout:65000},async()=>{
- const root=path.resolve(__dirname,'..'),b=await launch(root),out=path.join(root,'docs/qa/risk-selection-meaning');fs.mkdirSync(out,{recursive:true});
+ const root=path.resolve(__dirname,'../src/SafePermit.Web/wwwroot'),b=await launch(root),out=path.join(root,'../../../docs/qa/risk-selection-meaning');fs.mkdirSync(out,{recursive:true});
  async function shot(name){const r=await b.command('Page.captureScreenshot',{format:'png'});fs.writeFileSync(path.join(out,name+'.png'),Buffer.from(r.data,'base64'));}
  try{
   await b.command('Emulation.setDeviceMetricsOverride',{width:1440,height:1100,deviceScaleFactor:1,mobile:false});await b.command('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
