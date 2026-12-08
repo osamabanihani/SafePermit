@@ -1,5 +1,7 @@
 # خارطة طريق الذكاء الاصطناعي في SafePermit
 
+إضافة بتاريخ 2026-12-07: [خطة المساعد وبوابة الدفع](AI-AND-PAYMENTS-IMPLEMENTATION-PLAN.ar.md) تحدد شرائح N0–N6 وP0–P2 للإضافات الجديدة وقرارات المالك. لا تغيّر مراحل هذه الخارطة التاريخية ولا تتجاوز بوابات مساعد السلامة أو تفعّل أي مزود.
+
 الحالة: **مقترح هندسي للمراجعة**، بتاريخ 2026-11-23. لا يغيّر هذا الملف أي سلوك أو إعداد أو صلاحية، ولا يفعّل الذكاء الاصطناعي التشغيلي. الصياغة العربية غير مراجَعة من متخصص لغوي أو في السلامة.
 
 المصادر التي بُني عليها: `docs/ai/` (خاصة `AI-FOUNDATION.md` و`READINESS.md` و`ACTIVATION-READINESS.md` و`ACTIVATION-POLICY.md` و`EVALUATION-GATES.md` و`EXPERT-APPROVAL-REQUIREMENTS.md`)، ومجلد `src/SafePermit.Web/Ai`، وخارطة D3 العامة (`docs/ptw-audit/d3/16-master-development-and-production-roadmap.md`).

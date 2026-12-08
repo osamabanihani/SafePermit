@@ -18,6 +18,8 @@ A bilingual (English / العربية, LTR / RTL), role-based **Permit-to-Work (
 
 Read the [Arabic project handbook](docs/handbook/README.ar.md), or open its [offline HTML edition](docs/handbook/index.html). It covers architecture, roles, workflows, safety, integrations, data, operations, testing and development, with source-derived API, entity and page indexes. The handbook describes source inspected on 2026-12-07; it distinguishes the approved academic release from installation or activation on the existing database, which was not inspected. Older status snapshots below retain their historical context.
 
+Next additions are planned in the [system strengthening, AI assistant and payment plan (Arabic)](docs/ai/AI-AND-PAYMENTS-IMPLEMENTATION-PLAN.ar.md): strengthen account/session security, authorization, performance and operations; compare local and cloud AI before choosing; build a scoped assistant; prove Sandbox payments; and treat live payments as a separate launch. This is a plan, not an activation or installation approval.
+
 > [!IMPORTANT]
 > **Demonstration software — not an operational authorization system.** SafePermit records that named accounts took decisions in a fixed order. It does not verify that controls exist on site, that people are competent or appointed, or that any procedure meets a regulation or site standard. It is not certified and has not been accepted by any HSE authority. **No permit, approval, QR result or safety panel shown by this application authorizes real work.** Use synthetic data only.
 
